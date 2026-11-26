@@ -1,3 +1,7 @@
+.unfilled:is(:hover, :focus-visible):not(:disabled):not([aria-disabled='true']):not(.filled) {
+  background: var(--portfolio-shaded);
+}
+
 /* Filled actions are always red; pressed controls are red only when selected. */
 .filled:hover:not(:disabled):not([aria-disabled='true']),
 .pressed[aria-pressed='true']:hover:not(:disabled):not([aria-disabled='true']) {

@@ -530,6 +530,15 @@ export const portfolioSlides = PORTFOLIO_PROJECT_ORDER.map(slug => {
   return transformPortfolioProjectMarkdown(project)
 })
 
+export function authoredScreenshotDescriptions(): Record<string, string> {
+  const projects: PortfolioProject[] = rawPortfolioSlides
+  return Object.fromEntries(projects.flatMap(project =>
+    project.screenshots.flatMap(image =>
+      image.description ? [[image.src, image.description.trim()]] : [],
+    ),
+  ))
+}
+
 export function getPortfolioProject(slug: string) {
   return portfolioSlides.find(project => project.slug === slug)
 }

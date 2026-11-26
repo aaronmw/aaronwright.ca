@@ -1,8 +1,8 @@
 'use client'
 
-import type { HTMLAttributes } from 'react'
+import { useRef, type HTMLAttributes } from 'react'
 import { mosaicFont } from '@/lib/mosaicFonts'
-import Lightbox, { type Slide } from 'yet-another-react-lightbox'
+import Lightbox from 'yet-another-react-lightbox'
 import Video from 'yet-another-react-lightbox/plugins/video'
 import 'yet-another-react-lightbox/styles.css'
 import { MosaicViewerButton as ViewerButton } from './MosaicViewerButton'
@@ -18,11 +18,51 @@ import { MosaicVideoControls } from './MosaicVideoControls'
 import treatment from './mediaTreatment.module.css'
 import { MosaicMediaClip } from './MosaicMediaClip'
 import { MosaicAbout } from './MosaicAbout'
-import { MosaicProjectBlurb } from './MosaicProjectBlurb'
+import { MosaicComparison } from './MosaicComparison'
+import { projectViewerSlides } from './projectSlides'
+import { MosaicViewerChrome } from './MosaicViewerChrome'
+import { useMosaicViewerInput } from './useMosaicViewerInput'
+import { portfolioMotion } from '@/lib/portfolioTokens'
+import { useMosaicViewerComparison } from './useMosaicViewerComparison'
+import { prepareNotesClose, type NotesExitHandle } from './notesPresentation'
+
+function viewerClassName(
+  about: boolean,
+  navigation: boolean,
+  phase: 'opening' | 'open' | 'closing',
+) {
+  const phaseClass = {
+    opening: styles.opening,
+    open: '',
+    closing: styles.closing,
+  }
+  return [
+    styles.root,
+    theme.scope,
+    mosaicFont.className,
+    treatment.surface,
+    about && styles.aboutViewer,
+    navigation && styles.slidesViewer,
+    phaseClass[phase],
+  ]
+    .filter(Boolean)
+    .join(' ')
+}
 
 export function MosaicViewer(props: MosaicViewerProps) {
   const { project, index, open } = props
   const about = Boolean(project.about)
+  const navigation = Boolean(
+    props.projectSlides && !about && project.media.length > 1,
+  )
+  const { split, changeComparison, prepareClose } =
+    useMosaicViewerComparison(props)
+  const notes = useRef<NotesExitHandle>(null)
+  const prepareExit =
+    props.notesPresentation === 'gallery'
+      ? (signal: AbortSignal) =>
+          prepareNotesClose(signal, notes.current, prepareClose)
+      : prepareClose
   // Image/portrait transitions use the canvas directly. Only a video needs an
   // encoded poster URL; encoding a hovered portrait adds synchronous readback.
   const originPoster = useMosaicOriginPoster(
@@ -35,43 +75,25 @@ export function MosaicViewer(props: MosaicViewerProps) {
     beginOpen,
     handleView,
     requestClose,
-  } = useMosaicViewerTransition(props)
+  } = useMosaicViewerTransition(props, prepareExit)
 
-  const slides: Slide[] = project.media.map((media, mediaIndex) =>
-    media.video
-      ? {
-          type: 'video',
-          width: media.width,
-          height: media.height,
-          poster:
-            mediaIndex === 0 ? (originPoster ?? media.poster) : media.poster,
-          sources:
-            mediaIndex === index
-              ? [
-                  {
-                    src: media.src,
-                    type: /\.webm(?:$|[?#])/i.test(media.src)
-                      ? 'video/webm'
-                      : 'video/mp4',
-                  },
-                ]
-              : [],
-          autoPlay: open && phase === 'open' && !reducedMotion,
-          muted: true,
-          playsInline: true,
-          controls: false,
-          loop: false,
-          preload: 'none',
-        }
-      : {
-          src: media.src,
-          alt: media.alt,
-          width: media.width,
-          height: media.height,
-        },
+  const slides = projectViewerSlides(
+    project,
+    index,
+    open && phase === 'open' && !reducedMotion,
+    originPoster,
   )
+  function selectSlide(next: number) {
+    if (!navigation || unavailable || next < 0 || next >= slides.length) return
+    if (next > index) controller.current?.next({ count: next - index })
+    else if (next < index) controller.current?.prev({ count: index - next })
+  }
 
   const unavailable = !open || phase !== 'open'
+  const input = useMosaicViewerInput(
+    navigation,
+    Boolean(props.projectSlides && unavailable),
+  )
   return (
     <Lightbox
       open
@@ -79,10 +101,11 @@ export function MosaicViewer(props: MosaicViewerProps) {
       index={index}
       slides={slides}
       plugins={about ? [] : [Video]}
-      className={`${styles.root} ${theme.scope} ${mosaicFont.className} ${treatment.surface} ${about ? styles.aboutViewer : ''} ${phase === 'opening' ? styles.opening : ''} ${phase === 'closing' ? styles.closing : ''}`}
+      className={viewerClassName(about, navigation, phase)}
       portal={{
         container: {
           'data-interactive-pop': 'off',
+          ...input,
         } as HTMLAttributes<HTMLDivElement>,
       }}
       controller={{
@@ -91,20 +114,48 @@ export function MosaicViewer(props: MosaicViewerProps) {
         closeOnBackdropClick: false,
         closeOnPullDown: false,
         closeOnPullUp: false,
-        disableSwipeNavigation: true,
+        disableSwipeNavigation: !navigation || unavailable,
       }}
-      carousel={{ finite: true, preload: 0, padding: 0, spacing: 0 }}
-      animation={{ fade: 0 }}
+      carousel={{
+        finite: true,
+        preload: navigation ? 1 : 0,
+        padding: 0,
+        spacing: 0,
+      }}
+      animation={{
+        fade: 0,
+        swipe: reducedMotion ? 0 : portfolioMotion.viewerSwipe,
+        navigation: reducedMotion ? 0 : portfolioMotion.viewerNavigation,
+      }}
       toolbar={{ buttons: ['close'] }}
       render={{
         controls: () => (
-          <MosaicProjectBlurb
-            project={project}
-            video={project.media[index].video}
-            visible={!unavailable}
+          <MosaicViewerChrome
+            viewer={props}
+            notesRef={notes}
+            notesVisible={phase === 'open'}
+            split={split}
+            disabled={unavailable}
+            navigation={navigation}
+            change={changeComparison}
+            select={selectSlide}
           />
         ),
-        slide: about ? () => <MosaicAbout project={project} /> : undefined,
+        slide: ({ slide, offset }) => {
+          if (about) return <MosaicAbout project={project} />
+          const media = project.media[slides.indexOf(slide)]
+          if (!media?.comparison) return undefined
+          return (
+            <MosaicComparison
+              comparison={media.comparison}
+              interactive
+              value={split.value}
+              onChange={changeComparison}
+              disabled={unavailable || offset !== 0}
+              effectEnabled={phase === 'open' && offset === 0}
+            />
+          )
+        },
         slideContainer: ({ slide, children }) => (
           <MosaicMediaClip clip={project.media[slides.indexOf(slide)]?.clip}>
             {children}

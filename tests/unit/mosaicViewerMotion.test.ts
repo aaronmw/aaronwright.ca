@@ -4,6 +4,7 @@ vi.hoisted(() => {
 })
 import { gsap } from '@/components/mosaic/motion'
 import { createViewerMotion } from '@/components/mosaic/viewerMotion'
+import { addReturnCrossfade } from '@/components/mosaic/viewerReturn'
 import {
   prepareMosaicViewerVideo,
   waitForMosaicViewerVisual,
@@ -215,4 +216,43 @@ it('disconnects visual-readiness observation immediately on cancellation', async
   await pending
   expect(disconnect).toHaveBeenCalledOnce()
   expect(vi.getTimerCount()).toBe(0)
+})
+
+it('keeps both return faces on the same reversible clock and cleans up interrupted crossfades', () => {
+  const outgoing = { opacity: 1 },
+    incoming = { opacity: 0, transform: 'none', style: { transform: 'none' } }
+  const reached = vi.fn()
+  const motion = createViewerMotion(
+    false,
+    timeline => {
+      addReturnCrossfade(
+        timeline,
+        outgoing as unknown as HTMLElement,
+        incoming as unknown as HTMLElement,
+        0.36,
+        'none',
+      )
+    },
+    reached,
+  )
+  motion.timeline.pause().progress(0.4)
+  expect(outgoing.opacity).toBeCloseTo(0.6)
+  expect(incoming.opacity).toBeCloseTo(0.4)
+  const time = motion.timeline.time()
+  motion.setExpanded(true)
+  motion.timeline.pause()
+  expect(motion.timeline.time()).toBe(time)
+  expect(outgoing.opacity).toBeCloseTo(0.6)
+  motion.timeline.progress(0, false)
+  expect(outgoing.opacity).toBe(1)
+  expect(incoming.opacity).toBe(0)
+  motion.setExpanded(false)
+  motion.timeline.pause().progress(1, false)
+  expect(outgoing.opacity).toBe(0)
+  expect(incoming.opacity).toBe(1)
+  expect(reached).toHaveBeenLastCalledWith(false)
+  motion.context.revert()
+  expect(motion.timeline.parent).toBeNull()
+  expect(outgoing.opacity).toBe(1)
+  expect(incoming.opacity).toBe(0)
 })

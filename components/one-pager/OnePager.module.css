@@ -1,0 +1,255 @@
+.surface {
+  /* Contain the viewport-wide decoration without introducing sideways scrolling. */
+  overflow-x: clip;
+  background-color: #fff;
+}
+
+.page {
+  --one-pager-content-track: fit-content(100%);
+  --one-pager-page-padding: clamp(18px, 3.5vw, 45px);
+  --one-pager-card-size: 60vmin;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--one-pager-content-track) minmax(
+      0,
+      1fr
+    );
+  column-gap: 0;
+  --gallery-perspective: 1200px;
+  --gallery-duration: 400ms;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 80rem;
+  margin-inline: auto;
+  padding: 0 var(--one-pager-page-padding) 30vh;
+  color: var(--portfolio-text);
+}
+
+.page > button[data-mosaic-dev-trigger] {
+  position: fixed;
+}
+
+.intro {
+  --about-section-gap: clamp(48px, 3.9vw, 75px);
+  margin-bottom: clamp(90px, 12vw, 180px);
+}
+/* All sections inherit the same name-sized center track. Only the name has
+   intrinsic width; contained copy/media cannot enlarge that shared track. */
+.intro,
+.heroTrack,
+.heroSurface,
+.identity,
+.projects,
+.project {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  min-width: 0;
+}
+.heroTrack {
+  /* Keep the document height fixed while the inner surface collapses. Its
+     bottom releases the sticky hero once the collapse distance is consumed. */
+  height: 50vh;
+  min-height: min-content;
+}
+.heroSurface {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  height: var(--one-pager-hero-height, 50vh);
+  min-height: min-content;
+  align-content: center;
+}
+.identity {
+  align-content: center;
+  justify-items: center;
+  text-align: center;
+}
+.identity > *,
+.biography,
+.caption,
+.media {
+  grid-column: 2;
+}
+.logo {
+  color: var(--portfolio-accent-decoration);
+  margin-bottom: 27px;
+}
+.identity .name {
+  min-width: 0;
+  max-width: 100%;
+  font-size: clamp(2rem, 5vw, 3.5rem);
+  font-weight: 700;
+  line-height: 1.15;
+  text-transform: uppercase;
+  text-wrap: balance;
+  color: var(--portfolio-text);
+}
+.identity .role {
+  contain: inline-size;
+  width: 100%;
+  margin-top: 18px;
+  font-size: clamp(1rem, 2vw, 1.25rem);
+  font-weight: 400;
+  text-wrap: balance;
+  color: var(--portfolio-text);
+}
+.intro .headline {
+  /* The deck deliberately spans the page, independently of the center track. */
+  grid-column: 1 / -1;
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  width: 100%;
+  margin: 72px 0 clamp(72px, 12vw, 144px);
+  font-size: clamp(1.5rem, 3.5vw, 2.5rem);
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: normal;
+  text-align: center;
+  text-wrap: balance;
+}
+.headline::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset-block: -72px;
+  left: 50%;
+  width: 100vw;
+  transform: translateX(-50%);
+  background: color-mix(in srgb, var(--portfolio-text) 5%, transparent);
+  pointer-events: none;
+}
+.biography {
+  --about-body-size: 1.125rem;
+  --about-body-leading: 1.65;
+  --about-body-weight: 400;
+  --about-body-strong-weight: 700;
+  container: one-pager-copy / inline-size;
+  width: 100%;
+  font-size: var(--about-body-size);
+}
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 9px;
+  margin-top: var(--about-section-gap);
+  /* Compensate the icon slot's inset and the final label's trailing padding. */
+  margin-inline: calc(var(--input-height) * -0.125)
+    calc(var(--input-height) / -3);
+}
+.projects {
+  row-gap: 0;
+}
+.projectsTitle {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: clamp(2rem, 5vw, 3.5rem);
+  font-weight: 700;
+  line-height: 1.15;
+  text-align: center;
+  text-wrap: balance;
+}
+.project {
+  --one-pager-spotlight: 0.7;
+  min-height: 60vh;
+  row-gap: 36px;
+  align-content: center;
+  align-items: center;
+}
+.project > :is(.caption, .media) {
+  /* Transform only the content, keeping row height and scroll boundaries fixed. */
+  opacity: var(--one-pager-spotlight);
+  transform: scale(var(--one-pager-spotlight));
+  transform-origin: center;
+}
+.caption {
+  contain: inline-size;
+  min-width: 0;
+  font-size: 1.125rem;
+  line-height: 1.6;
+  color: var(--one-pager-project-text, var(--portfolio-text));
+}
+.projectHeading {
+  margin-bottom: 18px;
+}
+.projectType {
+  /* Rows share a changing background. A small contrast reserve keeps adjacent
+     project labels readable on every pale theme, not just their own. */
+  color: color-mix(
+    in srgb,
+    var(--one-pager-project-muted, var(--portfolio-text-dimmed)) 97%,
+    black
+  );
+  font-size: 0.875rem;
+  font-weight: 400;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.projectTitle {
+  margin: 0;
+  font-size: clamp(1.5rem, 2.5vw, 2rem);
+  font-weight: 700;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+.caption p {
+  margin: 0;
+}
+.media {
+  container-type: inline-size;
+  min-width: 0;
+  width: min(
+    var(--one-pager-card-size),
+    calc(100vw - var(--one-pager-page-padding) * 2)
+  );
+  justify-self: center;
+  display: grid;
+  justify-items: center;
+  /* Loading and loaded media share the same viewport-sized square limit. */
+  --gallery-width: 100cqw;
+}
+
+@media (min-width: 60rem) {
+  .page {
+    column-gap: 45px;
+  }
+  .projects {
+    /* Let projects grow beyond the intro's 80rem limit, while reserving readable
+       caption rails and keeping every media card on the page's centre line. */
+    width: calc(100vw - var(--one-pager-page-padding) * 2);
+    max-width: calc(var(--one-pager-card-size) + 40rem + 90px);
+    justify-self: center;
+    grid-template-columns:
+      minmax(0, 1fr)
+      min(var(--one-pager-card-size), calc(100% - 28rem - 90px))
+      minmax(0, 1fr);
+    column-gap: 45px;
+  }
+  .caption {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .project[data-caption-side='left'] .caption {
+    grid-column: 1;
+  }
+  .media {
+    grid-row: 1;
+    width: 100%;
+  }
+}
+
+@media (max-width: 42rem) {
+  .intro {
+    --about-section-gap: 32px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .heroSurface {
+    position: static;
+  }
+  .project > :is(.caption, .media) {
+    transform: none;
+  }
+}

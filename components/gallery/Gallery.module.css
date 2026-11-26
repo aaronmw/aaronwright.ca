@@ -1,0 +1,259 @@
+.root {
+  --gallery-height: max(
+    1px,
+    min(
+      var(--gallery-target-height),
+      calc(100svh - 168px),
+      calc(
+        (100cqw - 96px) / var(--gallery-max-ratio) / var(--gallery-hover-scale)
+      )
+    )
+  );
+  --gallery-perspective: 1200px;
+  --gallery-duration: 400ms;
+  position: relative;
+  container-type: inline-size;
+  height: 100dvh;
+  width: 100%;
+  overflow: hidden;
+  background: var(--portfolio-surface);
+}
+
+.root .logo {
+  top: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.viewport {
+  width: 100%;
+  height: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  scroll-behavior: smooth;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+  cursor: grab;
+}
+
+.viewport::-webkit-scrollbar {
+  display: none;
+}
+.viewport:focus-visible {
+  outline: 2px solid var(--portfolio-text);
+  outline-offset: -4px;
+}
+.viewport[data-locked] {
+  overflow-x: hidden;
+}
+.viewport[data-dragging],
+.viewport[data-scrolling] {
+  scroll-snap-type: none;
+}
+.viewport[data-dragging],
+.viewport[data-dragging] button {
+  cursor: grabbing;
+  user-select: none;
+}
+
+.track {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--gallery-gap);
+  width: max-content;
+  min-height: 100%;
+  padding-left: calc((100cqw - var(--gallery-height) * var(--first-ratio)) / 2);
+  padding-right: calc((100cqw - var(--gallery-height) * var(--last-ratio)) / 2);
+  transition:
+    gap var(--gallery-duration) ease,
+    padding var(--gallery-duration) ease;
+}
+
+.slot {
+  flex: none;
+  width: calc(var(--gallery-height) * var(--card-ratio));
+  height: var(--gallery-height);
+  scroll-snap-align: center;
+  perspective: var(--gallery-perspective);
+  transition:
+    width var(--gallery-duration) ease,
+    height var(--gallery-duration) ease;
+}
+
+.slot[data-sizing='square'] {
+  width: min(
+    var(--gallery-width),
+    calc(var(--gallery-width) * var(--card-ratio))
+  );
+  height: min(
+    var(--gallery-width),
+    calc(var(--gallery-width) / var(--card-ratio))
+  );
+}
+
+/* Keep the 3D owner free of opacity, clipping, filters and isolation. */
+.plane {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transform: rotateY(var(--card-angle));
+  transition: transform var(--gallery-duration) cubic-bezier(0.22, 0.68, 0, 1);
+}
+
+.plane[data-emphasized] {
+  transform: rotateY(
+      calc(var(--card-angle) + var(--pointer-x, 0) * var(--gallery-tilt))
+    )
+    rotateX(calc(var(--pointer-y, 0) * var(--gallery-tilt)))
+    scale(var(--gallery-hover-scale));
+}
+
+.plane[data-flat] {
+  transform: none;
+  transition-duration: 160ms;
+}
+
+.plane:has([data-mosaic-source-hidden]) {
+  visibility: hidden;
+}
+
+.face {
+  --mosaic-surface: var(--portfolio-surface);
+  box-shadow: 0 12px 28px rgb(0 0 0 / 0.12);
+  touch-action: pan-x pinch-zoom;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.face[data-scroll-axis='vertical'] {
+  touch-action: pan-y pinch-zoom;
+}
+
+.face img,
+.face video {
+  -webkit-user-drag: none;
+}
+
+/* Posters retain full-source framing before and after activation. Video frames
+   keep their authored segment composition when they replace the poster. */
+.face:has([data-mosaic-video-state]:not([data-showing-frame]))
+  :global([data-mosaic-media]),
+.face[data-emphasized] :global([data-mosaic-media]),
+.face[data-flat] :global([data-mosaic-media]) {
+  width: var(--fit-width);
+  height: var(--fit-height);
+  left: calc((100cqw - var(--fit-width)) / 2);
+  top: calc((100cqh - var(--fit-height)) / 2);
+}
+
+.edge {
+  position: absolute;
+  display: block;
+  background: color-mix(
+    in srgb,
+    var(--portfolio-surface),
+    var(--portfolio-text) 18%
+  );
+  transition:
+    opacity var(--gallery-duration) ease,
+    width var(--gallery-duration) ease,
+    height var(--gallery-duration) ease,
+    transform var(--gallery-duration) ease;
+}
+
+.edgeLeft,
+.edgeRight {
+  width: var(--gallery-thickness);
+  height: 100%;
+  top: 0;
+}
+.edgeLeft {
+  left: 0;
+  transform-origin: left center;
+  transform: rotateY(90deg);
+}
+.edgeRight {
+  right: 0;
+  transform-origin: right center;
+  transform: rotateY(-90deg);
+}
+.edgeTop,
+.edgeBottom {
+  width: 100%;
+  height: var(--gallery-thickness);
+  left: 0;
+}
+.edgeTop {
+  top: 0;
+  transform-origin: center top;
+  transform: rotateX(-90deg);
+  background: var(--portfolio-surface);
+}
+.edgeBottom {
+  bottom: 0;
+  transform-origin: center bottom;
+  transform: rotateX(90deg);
+}
+
+.badge {
+  position: absolute;
+  inset: 0;
+  transform: translateZ(1px);
+  pointer-events: none;
+}
+
+/* Dim the individual painted faces; group opacity would flatten the solid. */
+.plane[data-dimmed] > .face,
+.plane[data-dimmed] > .edge,
+.plane[data-dimmed] > .badge {
+  opacity: var(--gallery-inactive-opacity);
+}
+.badge {
+  transition: opacity var(--gallery-duration) ease;
+}
+
+.navigation {
+  position: absolute;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  background: var(--portfolio-surface);
+}
+
+.position {
+  min-width: 4ch;
+  text-align: center;
+  font-size: 14px;
+  color: var(--portfolio-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.tuningRange {
+  width: 160px;
+  padding-inline: 0;
+  accent-color: var(--portfolio-accent-decoration);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .viewport {
+    scroll-behavior: auto;
+  }
+  .plane,
+  .plane[data-emphasized],
+  .plane[data-flat] {
+    transform: none;
+  }
+  .track,
+  .slot,
+  .plane,
+  .edge,
+  .badge {
+    transition: none;
+  }
+}

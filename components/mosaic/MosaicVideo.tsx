@@ -6,6 +6,9 @@ import styles from './MosaicVideo.module.css'
 import type { MosaicPlaybackTempo } from './mosaicPlaybackTempo'
 
 export type MosaicVideoProps = {
+  /** Gallery activation defers the first video request and shows idle posters. */
+  active?: boolean
+  onPosterReady?: () => void
   tempo?: MosaicPlaybackTempo
   preview?: MosaicVideoPreview
   media: MosaicMedia
@@ -17,11 +20,14 @@ export type MosaicVideoProps = {
 
 export function MosaicVideo(props: MosaicVideoProps) {
   const { videoRef, frameRef, posterRef, state } = useMosaicVideoPlayback(props)
-  const showingFrame = state === 'playing' || state === 'paused'
+  const showingFrame =
+    props.active !== false && (state === 'playing' || state === 'paused')
   return (
     <span
       className={styles.root}
-      data-mosaic-video-state={state}
+      data-mosaic-video-state={props.active === false ? 'poster' : state}
+      data-deferred={props.active === undefined ? undefined : true}
+      data-showing-frame={showingFrame || undefined}
       data-mosaic-video-reason={showingFrame ? undefined : state}
       aria-hidden="true"
     >
@@ -47,15 +53,19 @@ export function MosaicVideo(props: MosaicVideoProps) {
         src={props.media.poster ?? '/portfolio/missing-media.svg'}
         alt=""
         draggable={false}
-        hidden={showingFrame}
+        hidden={props.active === undefined ? showingFrame : false}
         onLoad={() => {
+          props.onPosterReady?.()
           if (state !== 'loading') props.onReady?.()
         }}
         onError={event => {
           const fallback = '/portfolio/missing-media.svg'
           if (!event.currentTarget.src.endsWith(fallback))
             event.currentTarget.src = fallback
-          else props.onReady?.()
+          else {
+            props.onReady?.()
+            props.onPosterReady?.()
+          }
         }}
       />
     </span>

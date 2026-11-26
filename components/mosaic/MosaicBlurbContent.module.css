@@ -1,0 +1,50 @@
+.content {
+  position: relative;
+  display: grid;
+}
+.content > div {
+  grid-area: 1 / 1;
+  min-width: 0;
+  display: flow-root;
+}
+/* These wrappers are the Markdown roots; don't add paragraph margins to the
+   Notes panel's own outer spacing. Keep spacing between paragraphs intact. */
+.content > div > :first-child {
+  margin-top: 0;
+}
+.content > div > :last-child {
+  margin-bottom: 0;
+}
+.incoming {
+  animation: arrive 200ms ease both;
+}
+.outgoing {
+  position: absolute;
+  inset: 0 0 auto;
+  animation: leave 200ms ease both;
+  pointer-events: none;
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes leave {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .incoming {
+    animation: none;
+  }
+  .outgoing {
+    display: none;
+  }
+}

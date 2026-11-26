@@ -1,7 +1,4 @@
-import { Ubuntu_Sans } from 'next/font/google'
+import styles from './mosaicFonts.module.css'
 
-export const mosaicFont = Ubuntu_Sans({
-  subsets: ['latin'],
-  style: ['normal', 'italic'],
-  display: 'swap',
-})
+// Google Fonts is linked by the root layout, including for portaled viewers.
+export const mosaicFont = { className: styles.font }

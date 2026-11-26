@@ -1,6 +1,6 @@
 import type { MosaicProject } from './types'
 
-export type ExperimentBasePath = '/work'
+export type ExperimentBasePath = '/work' | '/gallery' | '/one-pager'
 export type MosaicSearchParams = Record<string, string | string[] | undefined>
 const viewerParameters = ['project', 'slide', 'modal', 'zoom']
 
@@ -17,8 +17,9 @@ export function findMosaicProject(slug: string, projects: MosaicProject[]) {
 export function readMosaicLocation(
   pathname: string,
   projects: MosaicProject[],
+  basePath: ExperimentBasePath = '/work',
 ) {
-  const match = /^\/work\/([^/]+)\/?$/.exec(pathname)
+  const match = new RegExp(`^${basePath}/([^/]+)/?$`).exec(pathname)
   if (!match) return null
   let slug: string
   try {
@@ -66,10 +67,11 @@ export function mosaicUrl(
 export function legacyMosaicRedirectUrl(
   search: MosaicSearchParams,
   projects: MosaicProject[],
+  basePath: ExperimentBasePath = '/work',
 ) {
   const params = mosaicSearchParams(search)
   const requested = params.get('project')
   const project = requested ? findMosaicProject(requested, projects) : undefined
   if (requested && !project) return null
-  return mosaicUrl('/work', project, params)
+  return mosaicUrl(basePath, project, params)
 }

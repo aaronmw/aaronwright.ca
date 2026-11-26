@@ -27,21 +27,25 @@ import { holdMosaicSource, restoreMosaicFocus } from './sourceVisual'
 import { useMosaicDevIndicatorHidden } from './useMosaicDevIndicatorHidden'
 import { useVisitedProjects } from './useVisitedProjects'
 import { mosaicFont } from '@/lib/mosaicFonts'
+import type { MosaicViewerProps } from './useMosaicViewerTransition'
 
 type Session = {
   project: MosaicProject
   index: number
   origin: MosaicOrigin | null
   open: boolean
+  initialComparisonValue?: number
 }
 
 export type ExperimentGalleryContext = {
   open: (
     project: MosaicProject,
-    origin: MosaicOrigin,
-    trigger: HTMLButtonElement,
+    origin: MosaicOrigin | null,
+    trigger: HTMLElement,
+    initialComparisonValue?: number,
   ) => void
   playbackPaused: boolean
+  viewerProjectId: string | null
   logoReady: boolean
   visitedProjects: readonly string[]
   clearViewHistory: () => void
@@ -68,7 +72,15 @@ export function ExperimentGallery({
   openingDisabled = false,
   toolbar,
   adjusting = false,
-}: {
+  logoClassName = '',
+  logoDisabled = false,
+  showLogo = true,
+  prepareRouteProject,
+  ...viewerOptions
+}: Pick<
+  MosaicViewerProps,
+  'viewerTools' | 'renderNote' | 'projectSlides' | 'notesPresentation'
+> & {
   projects: MosaicProject[]
   basePath: ExperimentBasePath
   galleryTitle: string
@@ -77,6 +89,10 @@ export function ExperimentGallery({
   openingDisabled?: boolean
   toolbar?: ReactNode
   adjusting?: boolean
+  logoClassName?: string
+  logoDisabled?: boolean
+  showLogo?: boolean
+  prepareRouteProject?: (project: MosaicProject, root: HTMLElement) => void
 }) {
   const [session, setSession] = useState<Session | null>(null)
   const { visitedProjects, markVisited, clearViewHistory } =
@@ -87,8 +103,16 @@ export function ExperimentGallery({
   const restoreFocusRef = useRef<HTMLElement | null>(null)
   const mainRef = useRef<HTMLElement | null>(null)
   const logoRef = useRef<HTMLAnchorElement | null>(null)
-  const [logoReady, setLogoReady] = useState(false)
+  const [logoReady, setLogoReady] = useState(!showLogo)
+  const sessionRef = useRef(session)
+  useLayoutEffect(() => {
+    sessionRef.current = session
+  }, [session])
   const aboutProject = projects.find(project => project.about)
+  const projectsRef = useRef(projects)
+  useLayoutEffect(() => {
+    projectsRef.current = projects
+  }, [projects])
 
   useEffect(() => {
     preloadMosaicViewer()
@@ -130,23 +154,42 @@ export function ExperimentGallery({
   }, [])
 
   const syncLocation = useCallback(() => {
-    const location = readMosaicLocation(window.location.pathname, projects)
+    const location = readMosaicLocation(
+      window.location.pathname,
+      projectsRef.current,
+      basePath,
+    )
+    // Position document-scrolling layouts before the viewer locks scrolling or
+    // measures its source. Reversing the same session never moves the page.
+    if (location && location.project.id !== sessionRef.current?.project.id) {
+      triggerRef.current = null
+      if (mainRef.current)
+        prepareRouteProject?.(location.project, mainRef.current)
+    }
     document.title = location?.project.pageTitle ?? galleryTitle
     setSession(current =>
       location
         ? {
             ...location,
+            // Reversing an unfinished close restores that live session; a new
+            // session (including Forward after exit) always starts at zero.
+            index:
+              current?.project.id === location.project.id ? current.index : 0,
             origin:
               current?.project.id === location.project.id
                 ? current.origin
                 : null,
             open: true,
+            initialComparisonValue:
+              current?.project.id === location.project.id
+                ? current.initialComparisonValue
+                : undefined,
           }
         : current
           ? { ...current, open: false }
           : null,
     )
-  }, [projects, galleryTitle])
+  }, [galleryTitle, basePath, prepareRouteProject])
 
   useEffect(() => {
     // Hydrate URL-owned state, then keep browser Back/Forward authoritative.
@@ -182,6 +225,7 @@ export function ExperimentGallery({
     project: MosaicProject,
     origin: MosaicOrigin | null,
     trigger: HTMLElement,
+    initialComparisonValue?: number,
   ) {
     if (session || openingDisabled || adjusting) return
     restoreKeyboardFocusRef.current = trigger.matches(':focus-visible')
@@ -193,7 +237,13 @@ export function ExperimentGallery({
       mosaicUrl(basePath, project, window.location.search),
     )
     document.title = project.pageTitle ?? project.title
-    setSession({ project, origin, index: 0, open: true })
+    setSession({
+      project,
+      origin,
+      index: 0,
+      open: true,
+      initialComparisonValue,
+    })
   }
 
   const requestClose = useCallback(() => {
@@ -210,11 +260,6 @@ export function ExperimentGallery({
 
   function changeSlide(index: number) {
     if (!session?.open || index === session.index) return
-    window.history.replaceState(
-      window.history.state,
-      '',
-      mosaicUrl(basePath, session.project, window.location.search),
-    )
     setSession(current => (current ? { ...current, index } : null))
   }
 
@@ -248,38 +293,60 @@ export function ExperimentGallery({
           value={{
             open,
             playbackPaused: session !== null,
+            viewerProjectId: session?.project.id ?? null,
             logoReady,
             visitedProjects,
             clearViewHistory,
           }}
         >
           {children}
-          <Link
-            ref={logoRef}
-            href={mosaicUrl(basePath, aboutProject)}
-            aria-label={aboutProject ? 'About Aaron Wright' : 'Aaron Wright — portfolio'}
-            aria-haspopup={aboutProject ? 'dialog' : undefined}
-            className={styles.logo}
-            data-mosaic-logo
-            prefetch={false}
-            onClick={event => {
-              if (
-                !aboutProject || event.defaultPrevented || event.button !== 0 ||
-                event.metaKey || event.ctrlKey || event.shiftKey || event.altKey
-              ) return
-              event.preventDefault()
-              open(aboutProject, null, event.currentTarget)
-            }}
-          >
-            <PortfolioLogoMark />
-          </Link>
+          {showLogo ? (
+            <Link
+              ref={logoRef}
+              href={mosaicUrl(basePath, aboutProject)}
+              aria-label={
+                aboutProject ? 'About Aaron Wright' : 'Aaron Wright — portfolio'
+              }
+              aria-haspopup={aboutProject ? 'dialog' : undefined}
+              className={`${styles.logo} ${logoClassName}`}
+              data-mosaic-logo
+              aria-disabled={logoDisabled || undefined}
+              tabIndex={logoDisabled ? -1 : undefined}
+              prefetch={false}
+              onClick={event => {
+                if (logoDisabled) {
+                  event.preventDefault()
+                  return
+                }
+                if (
+                  !aboutProject ||
+                  event.defaultPrevented ||
+                  event.button !== 0 ||
+                  event.metaKey ||
+                  event.ctrlKey ||
+                  event.shiftKey ||
+                  event.altKey
+                )
+                  return
+                event.preventDefault()
+                open(aboutProject, null, event.currentTarget)
+              }}
+            >
+              <PortfolioLogoMark />
+            </Link>
+          ) : null}
           {!session ? toolbar : null}
         </GalleryContext.Provider>
       </main>
       {session ? (
         <MosaicViewerLoader
           key={session.project.id}
-          project={session.project}
+          project={
+            projects.find(project => project.id === session.project.id) ??
+            session.project
+          }
+          initialComparisonValue={session.initialComparisonValue}
+          {...viewerOptions}
           index={session.index}
           open={session.open}
           origin={session.origin}

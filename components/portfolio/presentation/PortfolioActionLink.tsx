@@ -4,20 +4,22 @@ import styles from './PortfolioActionLink.module.css'
 
 type PortfolioActionLinkProps = Omit<ComponentProps<'a'>, 'target' | 'rel'> & {
   href: string
-  variant?: 'filled'
+  variant?: 'filled' | 'unfilled'
   tone?: 'accent' | 'linkedin' | 'figma'
   leadingIcon?: PortfolioIconName
   trailingIcon?: PortfolioIconName
   external?: boolean
+  compact?: boolean
 }
 
-/** Filled navigation actions share geometry; their destinations own the tone. */
+/** Navigation actions share geometry; their destinations own the tone. */
 export function PortfolioActionLink({
   variant = 'filled',
   tone = 'accent',
   leadingIcon,
   trailingIcon,
   external = false,
+  compact = false,
   children,
   className,
   ...props
@@ -25,7 +27,7 @@ export function PortfolioActionLink({
   return (
     <a
       {...props}
-      className={`${styles[variant]} ${className ?? ''}`}
+      className={`${styles.action} ${styles[variant]} ${compact ? styles.compact : ''} ${className ?? ''}`}
       data-tone={tone}
       data-leading-icon={leadingIcon ? true : undefined}
       data-trailing-icon={trailingIcon ? true : undefined}
@@ -43,9 +45,7 @@ export function PortfolioActionLink({
           <PortfolioIcon name={trailingIcon} />
         </span>
       ) : null}
-      {external ? (
-        <span className="sr-only"> (opens in a new tab)</span>
-      ) : null}
+      {external ? <span className="sr-only"> (opens in a new tab)</span> : null}
     </a>
   )
 }

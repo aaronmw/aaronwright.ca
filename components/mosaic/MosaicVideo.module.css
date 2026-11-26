@@ -23,3 +23,18 @@
 .frame[hidden] {
   display: none;
 }
+
+.root[data-deferred] .poster {
+  opacity: 1;
+  transition: opacity var(--portfolio-motion-mosaic-media-reveal) ease;
+}
+
+.root[data-deferred][data-showing-frame] .poster {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .root[data-deferred] .poster {
+    transition: none;
+  }
+}

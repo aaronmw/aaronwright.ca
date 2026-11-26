@@ -4,6 +4,7 @@ import Image from 'next/image'
 import { MosaicVideo } from './MosaicVideo'
 import { MosaicMediaClip } from './MosaicMediaClip'
 import { MosaicPortrait } from './MosaicPortrait'
+import { MosaicComparison } from './MosaicComparison'
 import type { MosaicMedia, MosaicVideoPreview } from './types'
 import treatment from './mediaTreatment.module.css'
 import type { MosaicPlaybackTempo } from './mosaicPlaybackTempo'
@@ -17,8 +18,12 @@ export function MosaicCoverMedia({
   preview,
   onReady,
   tempo,
+  active,
+  onPosterReady,
 }: {
   tempo?: MosaicPlaybackTempo
+  active?: boolean
+  onPosterReady?: () => void
   onReady?: () => void
   preview?: MosaicVideoPreview
   media: MosaicMedia
@@ -28,7 +33,15 @@ export function MosaicCoverMedia({
 }) {
   return (
     <MosaicMediaClip clip={media.clip}>
-      {media.video ? (
+      {media.comparison ? (
+        <MosaicComparison
+          comparison={media.comparison}
+          onReady={() => {
+            onReady?.()
+            onPosterReady?.()
+          }}
+        />
+      ) : media.video ? (
         <MosaicVideo
           media={media}
           preview={preview}
@@ -37,6 +50,8 @@ export function MosaicCoverMedia({
           onDuration={onDuration}
           onReady={onReady}
           tempo={tempo}
+          active={active}
+          onPosterReady={onPosterReady}
         />
       ) : media.id === 'about-portrait' ? (
         <MosaicPortrait onReady={onReady} />

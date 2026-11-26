@@ -15,6 +15,11 @@ import {
 } from '@/components/mosaic/rectangleMotion'
 import { gsap } from '@/components/mosaic/motion'
 import { MotionElement, motionInk } from './mosaicMotionFixture'
+import { galleryBlurbPaths } from '@/components/mosaic/galleryBlurbMotion'
+import {
+  prepareNotesClose,
+  type NotesPresentation,
+} from '@/components/mosaic/notesPresentation'
 
 const disposals: (() => void)[] = []
 afterEach(() => {
@@ -24,7 +29,12 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-function fixture(reduced = false, intro = false) {
+function fixture(
+  reduced = false,
+  intro = false,
+  presentation: NotesPresentation = 'default',
+  edge = 'left',
+) {
   const media = Object.assign(new EventTarget(), { matches: reduced })
   const window = new EventTarget()
   vi.stubGlobal('window', window)
@@ -34,9 +44,13 @@ function fixture(reduced = false, intro = false) {
     backgroundColor: 'rgb(255, 42, 0)',
   }))
   const disconnect = vi.fn()
+  let resized: ResizeObserverCallback = () => {}
   vi.stubGlobal(
     'ResizeObserver',
     class {
+      constructor(callback: ResizeObserverCallback) {
+        resized = callback
+      }
       observe() {}
       disconnect = disconnect
     },
@@ -45,20 +59,275 @@ function fixture(reduced = false, intro = false) {
     ...motionInk(),
     layer: new MotionElement({ left: 0, top: 0, width: 1920, height: 1080 }),
     panel: new MotionElement(),
+    content: new MotionElement(),
     toggle: new MotionElement({ left: 30, top: 1020, width: 30, height: 30 }),
     anchor: new MotionElement({ left: 30, top: 1020, width: 30, height: 30 }),
   }
+  // Model fixed CSS heights and bottom attachment without a browser. Natural
+  // copy size remains independent from the animated panel's scroll viewport.
+  const panelStyle = elements.panel.style as typeof elements.panel.style & {
+    height: string
+  }
+  panelStyle.height = ''
+  const removeProperty = panelStyle.removeProperty.bind(panelStyle)
+  panelStyle.removeProperty = name => {
+    if (name === 'height') panelStyle.height = ''
+    removeProperty(name)
+  }
+  const readBounds = elements.panel.getBoundingClientRect
+  const measure = vi
+    .spyOn(elements.panel, 'getBoundingClientRect')
+    .mockImplementation(() => {
+      const rect = readBounds()
+      const height = parseFloat(panelStyle.height) || rect.height
+      return { ...rect, height, top: rect.bottom - height }
+    })
   const complete = vi.fn(),
     moving = vi.fn()
+  elements.layer.dataset.horizontal = edge
   const motion = createBlurbMotion(elements as unknown as BlurbMotionElements, {
     intro,
     expanded: true,
+    presentation,
     onMoving: moving,
     onSettled: complete,
   })
   disposals.push(motion.dispose)
-  return { elements, complete, moving, motion, window, media, disconnect }
+  function notifyResize(height = elements.panel.bounds.height, copy = true) {
+    elements.panel.bounds.height = height
+    elements.panel.bounds.top = 940 - height
+    resized(
+      [
+        {
+          target: copy ? elements.content : elements.panel,
+        } as unknown as ResizeObserverEntry,
+      ],
+      {} as ResizeObserver,
+    )
+  }
+  return {
+    elements,
+    complete,
+    moving,
+    motion,
+    window,
+    media,
+    disconnect,
+    panelStyle,
+    notifyResize,
+    measure,
+  }
 }
+
+it('eases Gallery copy resizing without replaying the entrance or reading layout every frame', () => {
+  const { motion, elements, panelStyle, notifyResize, complete, measure } =
+    fixture(false, false, 'gallery')
+  complete.mockClear()
+  notifyResize(400)
+  const tween = gsap.getTweensOf(panelStyle)[0].pause()
+  expect(tween.duration()).toBeCloseTo(0.24)
+  expect(parseFloat(panelStyle.height)).toBe(240)
+  const reads = measure.mock.calls.length
+  tween.progress(0.5)
+  expect(parseFloat(panelStyle.height)).toBeGreaterThan(240)
+  expect(parseFloat(panelStyle.height)).toBeLessThan(320) // ease-in, not linear
+  notifyResize(400, false) // Our own height change must not rebuild the ink.
+  tween.progress(0.75)
+  expect(measure).toHaveBeenCalledTimes(reads)
+  expect(complete).not.toHaveBeenCalled()
+  expect(motion.timeline.progress()).toBe(1)
+  expect(elements.panel.opacity).toBe(1)
+  tween.progress(1)
+  expect(panelStyle.height).toBe('')
+  notifyResize(200)
+  const shrink = gsap.getTweensOf(panelStyle)[0].pause()
+  expect(parseFloat(panelStyle.height)).toBe(400)
+  shrink.progress(0.5)
+  expect(parseFloat(panelStyle.height)).toBeGreaterThan(200)
+  expect(parseFloat(panelStyle.height)).toBeLessThan(400)
+})
+
+it('retargets rapid copy changes from the current rendered height', () => {
+  const { panelStyle, notifyResize } = fixture(false, false, 'gallery')
+  notifyResize(400)
+  const first = gsap.getTweensOf(panelStyle)[0].pause().progress(0.5)
+  const current = panelStyle.height
+  notifyResize(180)
+  expect(first.parent).toBeNull()
+  expect(panelStyle.height).toBe(current)
+  gsap.getTweensOf(panelStyle)[0].pause().progress(1)
+  expect(panelStyle.height).toBe('')
+})
+
+it('freezes a resizing panel for exit and resumes its natural size after reversing', async () => {
+  const { motion, elements, panelStyle, notifyResize } = fixture(
+    false,
+    false,
+    'gallery',
+  )
+  notifyResize(400)
+  const sizing = gsap.getTweensOf(panelStyle)[0].pause().progress(0.5)
+  const height = parseFloat(panelStyle.height)
+  const abort = new AbortController()
+  const pending = motion.prepareExit(abort.signal)
+  expect(sizing.parent).toBeNull()
+  expect(parseFloat(panelStyle.height)).toBe(height)
+  motion.timeline.pause().seek('filled')
+  expect(elements.shape.getAttribute('d')).toBe(
+    galleryBlurbPaths(480, height, 'left').open[0],
+  )
+  abort.abort()
+  await pending
+  motion.setExpanded(true)
+  motion.timeline.pause().progress(1, false)
+  expect(gsap.getTweensOf(panelStyle)).toHaveLength(1)
+  gsap.getTweensOf(panelStyle)[0].pause().progress(1)
+  expect(panelStyle.height).toBe('')
+})
+
+it.each(['resize', 'reduced', 'dispose'] as const)(
+  'cancels Gallery size tweens on %s',
+  event => {
+    const { motion, panelStyle, notifyResize, window, media } = fixture(
+      false,
+      false,
+      'gallery',
+    )
+    notifyResize(400)
+    const sizing = gsap.getTweensOf(panelStyle)[0].pause().progress(0.5)
+    if (event === 'resize') window.dispatchEvent(new Event('resize'))
+    else if (event === 'reduced') {
+      media.matches = true
+      media.dispatchEvent(new Event('change'))
+    } else motion.dispose()
+    expect(sizing.parent).toBeNull()
+    expect(panelStyle.height).toBe('')
+  },
+)
+
+it('keeps Work resizing and reduced-motion Gallery resizing immediate', () => {
+  for (const [presentation, reduced] of [
+    ['default', false],
+    ['gallery', true],
+  ] as const) {
+    const { panelStyle, notifyResize, motion } = fixture(
+      reduced,
+      false,
+      presentation,
+    )
+    notifyResize(400)
+    expect(gsap.getTweensOf(panelStyle)).toHaveLength(0)
+    expect(panelStyle.height).toBe('')
+    expect(motion.timeline.progress()).toBe(1)
+  }
+})
+
+it.each(['left', 'right'] as const)(
+  'expands Gallery Notes from the %s edge at their final height, then reveals content',
+  edge => {
+    const { elements, motion } = fixture(false, true, 'gallery', edge)
+    const timeline = motion.timeline.pause()
+    const paths = galleryBlurbPaths(480, 240, edge)
+    expect(paths.closed[0]).toBe(
+      edge === 'left'
+        ? 'M 0 0 L 0 0 L 0 240 L 0 240 Z'
+        : 'M 480 0 L 480 0 L 480 240 L 480 240 Z',
+    )
+    expect(timeline.timeScale()).toBe(1)
+    expect(timeline.labels.filled).toBeCloseTo(0.36)
+    expect(timeline.duration()).toBeCloseTo(0.6)
+    timeline.seek(0.18)
+    const halfway = elements.shape.getAttribute('d')
+    const coordinates = halfway!.match(/-?\d+(?:\.\d+)?/g)!.map(Number)
+    expect(coordinates.filter((_value, index) => index % 2)).toEqual([
+      0, 0, 240, 240,
+    ])
+    const width = coordinates[2] - coordinates[0]
+    expect(width).toBeGreaterThan(0)
+    expect(width).toBeLessThan(480)
+    expect(elements.panel.opacity).toBe(0)
+    expect(elements.paint.getAttribute('fill-opacity')).toBe('1')
+    expect(elements.stroke.getAttribute('stroke-width')).toBe('0')
+    timeline.seek('filled')
+    expect(elements.shape.getAttribute('d')).toBe(paths.open[0])
+    expect(elements.panel.opacity).toBe(0)
+    timeline.seek(0.48)
+    expect(elements.panel.opacity).toBeGreaterThan(0)
+    expect(elements.panel.opacity).toBeLessThan(1)
+    timeline.seek('content')
+    expect(elements.panel.opacity).toBe(1)
+    motion.setExpanded(false)
+    timeline.pause().seek('filled')
+    expect(elements.panel.opacity).toBe(0)
+    expect(elements.shape.getAttribute('d')).toBe(paths.open[0])
+    timeline.seek(0.18)
+    expect(elements.shape.getAttribute('d')).toBe(halfway)
+  },
+)
+
+it('waits for Notes to finish reversing before preparing the media return', async () => {
+  const { motion } = fixture(false, false, 'gallery')
+  const media = vi.fn()
+  const pending = prepareNotesClose(new AbortController().signal, motion, media)
+  motion.timeline.pause().time(0.3)
+  await Promise.resolve()
+  expect(media).not.toHaveBeenCalled()
+  motion.timeline.time(0, false)
+  await pending
+  expect(media).toHaveBeenCalledOnce()
+  expect(motion.timeline.progress()).toBe(0)
+})
+
+it.each(['abort-first', 'resume-first'] as const)(
+  'preserves the playhead when history interrupts Notes exit: %s',
+  order => {
+    const { motion, complete } = fixture(false, false, 'gallery')
+    const abort = new AbortController()
+    const media = vi.fn()
+    const pending = prepareNotesClose(abort.signal, motion, media)
+    motion.timeline.pause().progress(0.45)
+    const time = motion.timeline.time()
+    complete.mockClear()
+    if (order === 'resume-first') motion.setExpanded(true)
+    abort.abort()
+    if (order === 'abort-first') motion.setExpanded(true)
+    expect(motion.timeline.time()).toBe(time)
+    expect(motion.timeline.reversed()).toBe(false)
+    expect(motion.timeline.paused()).toBe(false)
+    expect(complete).not.toHaveBeenCalled()
+    return pending.then(() => expect(media).not.toHaveBeenCalled())
+  },
+)
+
+it('adds no close delay for collapsed Notes or reduced motion', async () => {
+  for (const reduced of [false, true]) {
+    const { motion } = fixture(reduced, false, 'gallery')
+    if (!reduced) {
+      motion.setExpanded(false)
+      motion.timeline.pause().time(0, false)
+    }
+    const media = vi.fn()
+    await prepareNotesClose(new AbortController().signal, motion, media)
+    expect(media).toHaveBeenCalledOnce()
+    expect(motion.timeline.progress()).toBe(0)
+  }
+})
+
+it('settles new Gallery geometry and releases an interrupted exit on disposal', async () => {
+  const { motion, elements, window } = fixture(false, true, 'gallery')
+  motion.timeline.pause().progress(0.4)
+  elements.panel.bounds.height = 300
+  elements.layer.dataset.horizontal = 'right'
+  window.dispatchEvent(new Event('resize'))
+  expect(motion.timeline.progress()).toBe(1)
+  expect(elements.shape.getAttribute('d')).toBe(
+    galleryBlurbPaths(480, 300, 'right').open[0],
+  )
+  const pending = motion.prepareExit(new AbortController().signal)
+  motion.dispose()
+  await pending
+  expect(motion.timeline.parent).toBeNull()
+})
 
 it('reads browser-style rectangle accessors instead of spreading away dimensions', () => {
   class BrowserRect {

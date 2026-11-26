@@ -1,6 +1,6 @@
 /* Shared portfolio scope, including portaled viewers and transition layers. */
 .scope {
-  --mosaic-logo-size: calc(var(--logo-stroke-width) * 5);
+  --mosaic-logo-size: var(--input-height);
   --portfolio-list-marker-size: calc(var(--logo-stroke-width) * 5);
 }
 

@@ -1,7 +1,12 @@
 import { stopNavigationEventsPropagation } from 'yet-another-react-lightbox'
-import { ProjectNarrative } from '@/components/portfolio/presentation/PortfolioText'
+import {
+  PortfolioBiography,
+  PortfolioAboutName,
+  PortfolioAboutHeadline,
+  PortfolioAboutLinks,
+  PortfolioProfessionalTitle,
+} from '@/components/portfolio/presentation/PortfolioAboutContent'
 import { PortfolioLogoMark } from '@/components/portfolio/presentation/PortfolioLogoMark'
-import { PortfolioActionLink } from '@/components/portfolio/presentation/PortfolioActionLink'
 import { MosaicPortrait } from './MosaicPortrait'
 import type { MosaicProject } from './types'
 import styles from './MosaicViewer.module.css'
@@ -20,53 +25,20 @@ export function MosaicAbout({ project }: { project: MosaicProject }) {
         <div className={styles.aboutColumns}>
           <MosaicPortrait expanded />
           <article
-            className={`${styles.aboutCopy} ${styles.aboutBiography}`}
+            className={styles.aboutCopy}
             aria-label="Biography"
           >
             <header className={styles.aboutMasthead}>
               <div className={styles.aboutIdentity}>
                 <PortfolioLogoMark className={styles.aboutLogo} />
-                <span>Aaron M. Wright</span>
+                <PortfolioAboutName />
               </div>
-              <span className={styles.aboutRole}>
-                Principal Product Designer &amp; <span>Frontend Developer</span>
-              </span>
+              <PortfolioProfessionalTitle />
             </header>
-            <h1 className={styles.aboutHeadline}>
-              <span>I design and build interfaces</span>{' '}
-              <span className={styles.aboutHeadlineAccent}>
-                to empower and delight humans.
-              </span>
-            </h1>
-            <ProjectNarrative
-              narrative={{
-                sourceId: `project:${project.id}`,
-                bodyMarkdown: project.about.overviewMarkdown,
-              }}
-            />
+            <PortfolioAboutHeadline />
+            <PortfolioBiography markdown={project.about.overviewMarkdown} />
             <footer className={styles.aboutFooter}>
-              <PortfolioActionLink
-                href="https://www.linkedin.com/in/aaron-m-wright"
-                tone="linkedin"
-                leadingIcon="linkedin"
-                external
-              >
-                LinkedIn
-              </PortfolioActionLink>
-              <PortfolioActionLink
-                href="https://www.figma.com/@aaronmw"
-                tone="figma"
-                leadingIcon="figma"
-                external
-              >
-                Figma Community
-              </PortfolioActionLink>
-              <PortfolioActionLink
-                href="mailto:aaron@aaronwright.ca"
-                leadingIcon="email"
-              >
-                Email me
-              </PortfolioActionLink>
+              <PortfolioAboutLinks />
             </footer>
           </article>
         </div>

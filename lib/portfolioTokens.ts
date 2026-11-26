@@ -1,9 +1,11 @@
 import type { CSSProperties } from 'react'
 
 // Geometry shared by CSS layout and navigation calculations.
+// 44px controls snap to 45px so the five-cell logo has whole, odd 9px strokes.
+const inputHeightPx = 45
 export const portfolioGeometry = {
-  strokePx: 6,
-  controlSizeRem: 2.75,
+  inputHeightPx,
+  strokePx: inputHeightPx / 5,
   navigationSlotPx: 52,
 } as const
 
@@ -35,6 +37,8 @@ export const portfolioMotion = {
   scroll: 600,
   viewerTransform: 360,
   viewerChrome: 240,
+  galleryNotesExpand: 360,
+  galleryNotesReveal: 240,
   viewerFade: 120,
   viewerControlsEnter: 140,
   viewerControlsReducedEnter: 100,
@@ -82,8 +86,10 @@ function tokenName(name: string) {
 
 // Render once on <html>; portals inherit the same tokens as the main portfolio.
 export const portfolioTokenStyle = {
-  '--logo-stroke-width': `${portfolioGeometry.strokePx}px`,
-  '--portfolio-control-size': `${portfolioGeometry.controlSizeRem}rem`,
+  '--input-height': `${portfolioGeometry.inputHeightPx}px`,
+  '--logo-stroke-width': 'calc(var(--input-height) / 5)',
+  '--portfolio-logo-size': 'var(--input-height)',
+  '--portfolio-control-size': 'var(--input-height)',
   '--portfolio-navigation-content-size': `${portfolioGeometry.navigationSlotPx}px`,
   ...Object.fromEntries(
     Object.entries(portfolioMotion).map(([name, milliseconds]) => [

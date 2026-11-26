@@ -78,6 +78,31 @@ const config = {
   paused: false,
 }
 
+it('defers an untouched gallery video and retains its controller across activation changes', async () => {
+  const video = new PendingSeekVideo()
+  const state = vi.fn()
+  const controller = createMosaicVideoPlayback(
+    video as unknown as HTMLVideoElement,
+    { ...config, active: false },
+    state,
+  )
+  expect(state).toHaveBeenLastCalledWith('poster')
+  expect(video.src).toBe('')
+  expect(video.load).not.toHaveBeenCalled()
+  expect(video.play).not.toHaveBeenCalled()
+  controller.update({ ...config, active: true })
+  expect(video.src).toBe(config.media.src)
+  expect(video.load).toHaveBeenCalledTimes(1)
+  video.settle()
+  await Promise.resolve()
+  video.present(1.1)
+  controller.update({ ...config, active: false })
+  expect(video.paused).toBe(true)
+  controller.update({ ...config, active: true })
+  expect(video.load).toHaveBeenCalledTimes(1)
+  controller.destroy()
+})
+
 beforeEach(() => {
   vi.useFakeTimers()
   vi.stubGlobal('document', Object.assign(new EventTarget(), { hidden: false }))

@@ -7,6 +7,7 @@ const lanDevOrigins = Object.values(networkInterfaces())
 
 module.exports = {
   allowedDevOrigins: [
+    ...(process.env.BOOTSTRAPPER_PREVIEW_HOST ? [process.env.BOOTSTRAPPER_PREVIEW_HOST] : []),
     'aaronwright-dot-ca.localhost',
     '127.0.0.1',
     ...lanDevOrigins,

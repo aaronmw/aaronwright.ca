@@ -87,7 +87,7 @@ export async function waitForMosaicViewerVisual(
     }
     const check = () => {
       const visual = viewer.querySelector<HTMLElement>(
-        '.yarl__slide_current img.yarl__slide_image:not(.yarl__slide_image_loading), .yarl__slide_current img[data-mosaic-about-portrait], .yarl__slide_current video, .yarl__slide_current .yarl__slide_error',
+        '.yarl__slide_current [data-image-comparison]:not([data-comparison-state="loading"]), .yarl__slide_current img.yarl__slide_image:not(.yarl__slide_image_loading), .yarl__slide_current img[data-mosaic-about-portrait], .yarl__slide_current video, .yarl__slide_current .yarl__slide_error',
       )
       if (
         !current() ||

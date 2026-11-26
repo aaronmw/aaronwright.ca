@@ -1,4 +1,5 @@
 import type { PortfolioMediaClip, PortfolioProject } from '@/lib/portfolio'
+import type { ComparisonImage, ComparisonPair } from '../comparison/types'
 
 export type MosaicPoint = { x: number; y: number }
 
@@ -32,13 +33,21 @@ export type MosaicMedia = {
   slug: string
   src: string
   alt: string
+  /** Markdown for this expanded slide; omission inherits the project blurb. */
+  description?: string
   width: number
   height: number
   poster?: string
   clip?: PortfolioMediaClip
   video: boolean
   segments?: MosaicSegment[]
+  comparison?: MosaicComparison
 }
+
+export type MosaicComparisonImage = ComparisonImage
+export type MosaicComparison = ComparisonPair
+export type ComparisonState = 'midpoint' | 'before' | 'after'
+export type ComparisonBlurbs = Record<ComparisonState, string>
 
 export type MosaicBlurbPosition = {
   vertical: 'top' | 'bottom'
@@ -50,6 +59,7 @@ export type MosaicProjectCopy = {
   summary: string
   /** Markdown shown over the expanded project. */
   longSummary?: string
+  comparisonBlurbs?: ComparisonBlurbs
   blurbPosition?: MosaicBlurbPosition
 }
 

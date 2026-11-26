@@ -18,10 +18,7 @@
 .toolbar[popover] {
   position: fixed;
   inset: auto max(16px, env(safe-area-inset-right))
-    calc(
-      max(16px, env(safe-area-inset-bottom)) +
-        var(--portfolio-control-size, 44px) + 8px
-    )
+    calc(max(16px, env(safe-area-inset-bottom)) + var(--input-height) + 8px)
     auto;
   margin: 0;
   border: 0;
@@ -130,9 +127,9 @@
 }
 
 .iconOnly {
-  width: var(--portfolio-control-size, 44px);
-  height: var(--portfolio-control-size, 44px);
-  min-height: var(--portfolio-control-size, 44px);
+  width: var(--input-height);
+  height: var(--input-height);
+  min-height: var(--input-height);
   padding: 0;
 }
 .button:focus-visible,

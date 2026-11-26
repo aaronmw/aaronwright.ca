@@ -1,4 +1,12 @@
+import { captureComparisonSurface } from '../comparison/snapshot'
 import type { MosaicOrigin } from './types'
+
+export function captureComparisonCanvas(
+  root: HTMLElement,
+): HTMLCanvasElement | null {
+  const comparison = root.querySelector<HTMLElement>('[data-image-comparison]')
+  return comparison ? captureComparisonSurface(comparison) : null
+}
 
 /** Preserve both portrait layers, even when opening or closing mid-crossfade. */
 export function capturePortraitCanvas(
@@ -69,7 +77,7 @@ export function captureMosaicOrigin(
   const videoTime = showingVideo ? video.currentTime : undefined
   const frame = showingVideo
     ? captureVideoCanvas(video)
-    : capturePortraitCanvas(tile)
+    : (captureComparisonCanvas(tile) ?? capturePortraitCanvas(tile))
   return {
     tile: tile.getBoundingClientRect().toJSON(),
     media: (media ?? tile).getBoundingClientRect().toJSON(),

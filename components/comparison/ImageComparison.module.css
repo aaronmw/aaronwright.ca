@@ -1,0 +1,211 @@
+.frame {
+  --comparison-control-size: var(--input-height, 45px);
+  --comparison-handle-half: calc(var(--comparison-control-size) / 2);
+  position: relative;
+  width: 100%;
+  flex: none;
+  isolation: isolate;
+  background: white;
+  color: #171717;
+}
+.frame:not([data-interactive]) {
+  overflow: hidden;
+}
+.surface {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.imageLayer {
+  position: absolute;
+  inset: 0;
+  background: white;
+}
+.imageLayer[data-comparison-side='before'] {
+  clip-path: inset(
+    0 clamp(0%, calc(100% - var(--comparison-before)), 100%) 0 0
+  );
+}
+.imageLayer img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: none;
+  max-width: none;
+}
+.dissolve {
+  z-index: 1;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.dissolve[hidden] {
+  display: none;
+}
+.dissolvePixel {
+  position: absolute;
+  width: var(
+    --comparison-pixel-size,
+    var(--mosaic-logo-size, var(--comparison-control-size))
+  );
+  height: var(
+    --comparison-pixel-size,
+    var(--mosaic-logo-size, var(--comparison-control-size))
+  );
+  visibility: hidden;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .dissolve {
+    display: none;
+  }
+}
+.divider {
+  z-index: 2;
+  position: absolute;
+  inset-block: 0;
+  left: var(--comparison-before);
+  width: var(--logo-stroke-width, 9px);
+  transform: translateX(-50%);
+  background: var(--portfolio-accent-decoration, #f20);
+  pointer-events: none;
+}
+.handle {
+  z-index: 3;
+  position: absolute;
+  top: 50%;
+  left: clamp(
+    var(--comparison-handle-half),
+    var(--comparison-before),
+    calc(100% - var(--comparison-handle-half))
+  );
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  width: var(--comparison-control-size);
+  height: var(--comparison-control-size);
+  border: 0;
+  border-radius: 0;
+  color: var(--portfolio-neutral-50, #fff);
+  background: var(--portfolio-accent-decoration, #f20);
+  pointer-events: none;
+}
+.controls {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.controls[data-viewport] {
+  left: calc(50% - 50vw);
+  right: auto;
+  width: 100vw;
+}
+.handle > svg {
+  display: block;
+  width: 24px;
+  height: 24px;
+}
+.range {
+  z-index: 4;
+  appearance: none;
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: 100%;
+  /* Clipping also limits hit testing; the rest of the image belongs to its carousel. */
+  --handle-x: clamp(
+    var(--comparison-handle-half),
+    var(--comparison-before),
+    calc(100% - var(--comparison-handle-half))
+  );
+  clip-path: inset(
+    0 max(0px, calc(100% - var(--handle-x) - var(--comparison-handle-half))) 0
+      max(0px, calc(var(--handle-x) - var(--comparison-handle-half)))
+  );
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: ew-resize;
+  pointer-events: auto;
+  touch-action: none;
+}
+.range::-webkit-slider-runnable-track {
+  height: var(--comparison-control-size);
+  background: transparent;
+  border: 0;
+}
+.range::-moz-range-track {
+  height: var(--comparison-control-size);
+  background: transparent;
+  border: 0;
+}
+.range::-webkit-slider-thumb {
+  appearance: none;
+  width: var(--comparison-control-size);
+  height: var(--comparison-control-size);
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: none;
+}
+.range::-moz-range-thumb {
+  width: var(--comparison-control-size);
+  height: var(--comparison-control-size);
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: none;
+}
+.range:focus {
+  outline: none;
+}
+.frame:has(.range:focus-visible) .handle {
+  outline: 3px solid #171717;
+  outline-offset: 3px;
+}
+.frame:has(.range:disabled) .handle {
+  opacity: 0.4;
+}
+.range:disabled {
+  cursor: default;
+}
+.status {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background: #fff;
+  font-size: 14px;
+}
+.status button {
+  width: auto;
+  padding: 8px 16px;
+  border: 0;
+  color: var(--portfolio-neutral-50, #fff);
+  background: var(--portfolio-accent-decoration, #f20);
+  cursor: pointer;
+}
+.loading {
+  width: 40%;
+  height: 12px;
+  border-radius: 6px;
+  background: #eee;
+}
+@media (forced-colors: active) {
+  .handle,
+  .divider {
+    background: Canvas;
+    color: CanvasText;
+    border: 1px solid CanvasText;
+  }
+  .frame:has(.range:focus-visible) .handle {
+    outline-color: Highlight;
+  }
+}

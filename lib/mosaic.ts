@@ -125,8 +125,8 @@ const projectLongSummaries: Record<string, string> = {
 }
 
 const projectUrls: Record<string, string> = {
-  loopio: 'https://loopio.com',
-  freshbooks: 'https://www.freshbooks.com',
+  'loopio': 'https://loopio.com',
+  'freshbooks': 'https://www.freshbooks.com',
   'informal-systems': 'https://staging.informal.systems',
 }
 
@@ -272,7 +272,7 @@ const aboutFallback: PortfolioScreenshot = {
   alt: aboutPortrait.alt,
 }
 
-function toMosaicMedia(screenshot: PortfolioScreenshot): MosaicMedia {
+export function toMosaicMedia(screenshot: PortfolioScreenshot): MosaicMedia {
   // These new demos belong to the grid; preserve the legacy portfolio's media.
   if (screenshot.id === 'loopio-cover')
     screenshot = {

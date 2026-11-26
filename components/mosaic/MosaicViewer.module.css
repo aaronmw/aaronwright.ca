@@ -1,9 +1,10 @@
 .root {
+  --slide-strip-space: 0px;
   --yarl__container_background_color: var(--portfolio-surface);
   --mosaic-viewer-control-background: var(--portfolio-surface-translucent);
   --mosaic-viewer-control-color: var(--portfolio-text);
   --mosaic-viewer-control-edge: var(--portfolio-logo-size);
-  --portfolio-logo-size: calc(var(--logo-stroke-width) * 5);
+  --portfolio-logo-size: var(--input-height);
   --mosaic-viewer-left: max(
     var(--mosaic-viewer-control-edge),
     env(safe-area-inset-left)
@@ -20,6 +21,132 @@
     var(--mosaic-viewer-control-edge),
     env(safe-area-inset-bottom)
   );
+}
+
+.comparison[data-interactive] {
+  width: min(
+    calc(100vw - 48px),
+    calc(
+      (100dvh - 96px - var(--slide-strip-space, 0px)) * var(--comparison-ratio)
+    ),
+    var(--comparison-source-width)
+  );
+  max-width: 100%;
+}
+/* The portal clips at the viewport. Keep each slide's horizontal clipping,
+   but allow its decorative divider to continue behind the viewer chrome. */
+.root :global(.yarl__container):has(.comparison) {
+  overflow: visible;
+}
+.root :global(.yarl__slide):has(.comparison) {
+  overflow: visible;
+  clip-path: inset(-100dvh 0);
+}
+.comparison[data-interactive] [data-comparison-divider] {
+  top: calc(50% - 100dvh);
+  bottom: auto;
+  height: 200dvh;
+}
+.slidesViewer {
+  --slide-thumbnail-height: clamp(24px, 5dvh, 56px);
+  --slide-strip-space: calc(
+    max(var(--input-height), var(--slide-thumbnail-height)) +
+      var(--logo-stroke-width) * 4 + var(--mosaic-viewer-bottom)
+  );
+}
+.root.slidesViewer :global(.yarl__container) {
+  bottom: var(--slide-strip-space);
+}
+.root.slidesViewer:has(.blurb) :global(.yarl__container) {
+  touch-action: auto;
+}
+.slidesViewer {
+  background: var(--portfolio-surface);
+}
+.slideNavigation {
+  z-index: 1;
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--portfolio-motion-viewer-chrome, 240ms);
+}
+.slideNavigation[data-visible] {
+  opacity: 1;
+}
+.thumbnails {
+  position: absolute;
+  bottom: var(--mosaic-viewer-bottom);
+  left: var(--mosaic-viewer-left);
+  right: var(--mosaic-viewer-right);
+  display: flex;
+  gap: var(--logo-stroke-width);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  padding: var(--logo-stroke-width);
+  pointer-events: auto;
+  touch-action: pan-x;
+}
+.thumbnail {
+  composes: unfilled from '../portfolio/presentation/PortfolioButtonHover.module.css';
+  display: grid;
+  place-items: center;
+  flex: none;
+  min-width: var(--input-height);
+  min-height: var(--input-height);
+  padding: 0;
+  border: 0;
+  background: var(--portfolio-surface);
+  cursor: pointer;
+  transition:
+    outline-color var(--portfolio-motion-feedback, 150ms),
+    background-color var(--portfolio-motion-feedback, 150ms);
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+}
+.thumbnail:first-child {
+  margin-left: auto;
+}
+.thumbnail:last-child {
+  margin-right: auto;
+}
+.thumbnail[aria-current] {
+  outline-color: var(--portfolio-accent-decoration);
+}
+.thumbnail:focus-visible {
+  outline-color: var(--portfolio-text);
+}
+.thumbnail:disabled {
+  cursor: default;
+}
+.thumbnailMedia {
+  display: block;
+  justify-self: center;
+  height: var(--slide-thumbnail-height);
+}
+.thumbnailMedia > img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.previousSlide,
+.nextSlide {
+  position: absolute;
+  top: calc((100% - var(--slide-strip-space)) / 2);
+  transform: translateY(-50%);
+  pointer-events: auto;
+}
+.previousSlide {
+  left: var(--mosaic-viewer-left);
+}
+.nextSlide {
+  right: var(--mosaic-viewer-right);
+}
+@media (prefers-reduced-motion: reduce) {
+  .slideNavigation,
+  .thumbnail {
+    transition: none;
+  }
 }
 
 .root :global(.yarl__toolbar) {
@@ -43,15 +170,18 @@
 }
 
 .button {
-  width: var(--portfolio-logo-size);
-  height: var(--portfolio-logo-size);
+  composes: unfilled from '../portfolio/presentation/PortfolioButtonHover.module.css';
+  width: var(--input-height);
+  height: var(--input-height);
   flex-shrink: 0;
   padding: 0;
   border: 0;
   color: var(--mosaic-viewer-control-color);
   background: var(--mosaic-viewer-control-background);
   cursor: pointer;
-  transition: opacity var(--portfolio-motion-feedback, 150ms);
+  transition:
+    opacity var(--portfolio-motion-feedback, 150ms),
+    background-color var(--portfolio-motion-feedback, 150ms);
 }
 
 .button:disabled {
@@ -171,7 +301,7 @@
   left: calc(var(--mosaic-video-controls-left) + var(--portfolio-logo-size));
   right: var(--mosaic-viewer-right);
   bottom: var(--mosaic-viewer-bottom);
-  height: var(--portfolio-logo-size);
+  height: var(--input-height);
   min-width: 0;
   pointer-events: auto;
 }
@@ -251,6 +381,35 @@
   overflow-y: auto;
   overscroll-behavior: contain;
 }
+.blurbLayer[data-notes='gallery'] {
+  /* Notes belong to the viewport, not the carousel's thumbnail clearance. */
+  position: fixed;
+  padding-inline: 0;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.blurbLayer[data-notes='gallery'] .blurb {
+  --portfolio-text: var(--portfolio-neutral-50);
+  --portfolio-text-body: var(--portfolio-neutral-50);
+  --portfolio-accent: var(--portfolio-neutral-50);
+  width: calc(100% - var(--mosaic-viewer-left) - var(--mosaic-viewer-right));
+  border: 0;
+  background: var(--portfolio-neutral-950);
+}
+.blurbLayer[data-notes='gallery']
+  .blurbContent
+  :global(.portfolio-list-bullet) {
+  color: var(--portfolio-neutral-50);
+}
+.blurbLayer[data-notes='gallery'] .blurbContent {
+  scrollbar-gutter: stable;
+  --tw-prose-bullets: var(--portfolio-neutral-50);
+  --tw-prose-counters: var(--portfolio-neutral-50);
+  --tw-prose-quote-borders: var(--portfolio-neutral-50);
+}
+.blurbLayer[data-notes='gallery'] .blurb .blurbContent :global(a:any-link) {
+  color: var(--portfolio-neutral-50);
+  text-decoration-line: underline;
+}
 .blurbContent:focus-visible {
   outline: 2px solid var(--portfolio-text);
   outline-offset: -3px;
@@ -258,14 +417,18 @@
 .projectLink {
   margin: 0 var(--logo-stroke-width) var(--logo-stroke-width);
 }
+.blurbLayer[data-notes='gallery'] .projectLink {
+  flex-shrink: 0;
+  margin-top: auto;
+}
 .blurbAnchor,
 .blurbToggle {
   /* One fixed viewport anchor for the control and both animation endpoints. */
   position: absolute;
   left: var(--mosaic-viewer-left);
   bottom: var(--mosaic-viewer-bottom);
-  width: var(--portfolio-logo-size);
-  height: var(--portfolio-logo-size);
+  width: var(--input-height);
+  height: var(--input-height);
   visibility: hidden;
   pointer-events: none;
 }
@@ -291,6 +454,10 @@
 .blurbLayer[data-controls-ready] .blurbToggle {
   visibility: visible;
   pointer-events: auto;
+}
+.blurbLayer[data-notes='gallery'] .blurbToggle[aria-expanded='true'] {
+  opacity: 0;
+  pointer-events: none;
 }
 .blurbLayer[data-collapsed] .blurb {
   opacity: 0;
@@ -367,17 +534,6 @@
   }
 }
 
-/* The footer's section gap owns the space after the final paragraph. */
-.aboutBiography :global([data-portfolio-selectable-text]) {
-  padding-bottom: 0;
-}
-
-.aboutBiography {
-  font-size: clamp(18px, 1.25vw, 24px);
-  line-height: 1.5;
-  font-weight: 300;
-}
-
 .aboutMasthead {
   display: flex;
   align-items: center;
@@ -385,9 +541,6 @@
   flex-wrap: wrap;
   gap: var(--about-gutter);
   margin-bottom: var(--about-section-gap);
-  font-size: clamp(16px, 0.9375vw, 18px);
-  line-height: 1.5;
-  color: var(--portfolio-text-body);
 }
 
 .aboutIdentity {
@@ -398,48 +551,6 @@
 
 .aboutLogo {
   color: var(--portfolio-accent-decoration);
-}
-
-.aboutRole {
-  color: var(--portfolio-text-dimmed);
-}
-
-.aboutHeadline {
-  container: about-headline / inline-size;
-  margin: 0 0 var(--about-section-gap);
-  font-size: clamp(32px, 2.917vw, 56px);
-  line-height: 1.2;
-  font-weight: 300;
-  letter-spacing: -0.015em;
-  text-transform: none;
-}
-
-/* Leave room for both phrases at the headline's current font size. */
-@container about-headline (min-width: 15em) {
-  .aboutHeadline > span {
-    display: block;
-  }
-}
-
-.aboutHeadlineAccent {
-  color: var(--portfolio-accent-decoration);
-}
-
-/* This editorial treatment inherits the shared Markdown semantics and colours. */
-.aboutBiography :global(.portfolio-markdown) {
-  font-weight: inherit;
-}
-
-.aboutBiography :global(.portfolio-markdown p) {
-  margin-bottom: 0.9em;
-}
-
-.aboutBiography :global(.portfolio-markdown p:last-child) {
-  margin-bottom: 0;
-}
-
-.aboutBiography :global(.portfolio-markdown strong) {
-  font-weight: 600;
 }
 
 @media (max-width: 64rem) {
@@ -472,16 +583,13 @@
   .aboutPage {
     --about-section-gap: 32px;
   }
-
-  .aboutRole > span {
-    display: block;
-  }
-
 }
 
 @media (prefers-reduced-motion: reduce) {
   .aboutCopy,
   .blurbLayer,
+  .button,
+  .thumbnail,
   .videoControls {
     transition: none;
   }

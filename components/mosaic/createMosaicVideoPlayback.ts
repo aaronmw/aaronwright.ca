@@ -11,6 +11,7 @@ import {
 
 export type VideoState =
   | 'loading'
+  | 'poster'
   | 'playing'
   | 'paused'
   | 'reduced-motion'
@@ -55,7 +56,11 @@ export function createMosaicVideoPlayback(
   const surface = video.parentElement
 
   const allowed = () =>
-    !config.paused && !document.hidden && !motion.matches && !previewComplete
+    config.active !== false &&
+    !config.paused &&
+    !document.hidden &&
+    !motion.matches &&
+    !previewComplete
   const publish = (next: VideoState) => {
     if (!destroyed) onState(next)
   }
@@ -484,6 +489,11 @@ export function createMosaicVideoPlayback(
 
   function synchronize() {
     if (destroyed) return
+    // Untouched gallery stills must not request even video metadata.
+    if (config.active === false && !attached) {
+      publish('poster')
+      return
+    }
     framing.apply(segments()?.[segmentIndex]?.composition)
     const shouldAttach = !motion.matches || config.inspect
     if (!shouldAttach) {
@@ -638,7 +648,12 @@ export function createMosaicVideoPlayback(
     const rangeChanged =
       JSON.stringify(next.media.segments) !==
         JSON.stringify(config.media.segments) || previewChanged
-    if ((config.paused && !next.paused) || rangeChanged) denied = false
+    if (
+      (config.paused && !next.paused) ||
+      (config.active === false && next.active !== false) ||
+      rangeChanged
+    )
+      denied = false
     if (rangeChanged) {
       segmentIndex = next.preview?.mode === 'segment' ? next.preview.index : 0
       previewComplete = false

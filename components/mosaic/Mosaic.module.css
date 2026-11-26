@@ -200,6 +200,10 @@
   font-weight: 700;
   line-height: 1.15;
 }
+
+.label[data-revealed] {
+  transform: translateY(-100%);
+}
 .labelSummary {
   font-size: clamp(12px, 3.5cqw, 14px);
   line-height: 1.4;
