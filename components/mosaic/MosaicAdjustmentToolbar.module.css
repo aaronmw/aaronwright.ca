@@ -17,14 +17,14 @@
 
 .toolbar[popover] {
   position: fixed;
-  inset: auto max(16px, env(safe-area-inset-right))
-    calc(max(16px, env(safe-area-inset-bottom)) + var(--input-height) + 8px)
+  inset: auto var(--mosaic-viewer-right)
+    calc(var(--mosaic-viewer-bottom) + var(--input-height) + 8px)
     auto;
   margin: 0;
   border: 0;
   width: max-content;
-  max-width: min(440px, calc(100vw - 32px));
-  max-height: calc(100dvh - 96px);
+  max-width: min(440px, calc(100vw - var(--mosaic-viewer-right) - var(--mosaic-viewer-left)));
+  max-height: calc(100dvh - var(--mosaic-viewer-top) - var(--mosaic-viewer-bottom) - var(--input-height) - 8px);
   opacity: 0;
   transition: opacity var(--portfolio-motion-state, 200ms) ease-out;
 }
@@ -53,12 +53,11 @@
   }
 }
 
-.button.devToolsTrigger {
-  position: absolute;
+.devToolsTrigger {
+  position: fixed;
   z-index: 2;
-  right: max(16px, env(safe-area-inset-right));
-  bottom: max(16px, env(safe-area-inset-bottom));
-  color: var(--portfolio-text);
+  right: var(--mosaic-viewer-right);
+  bottom: var(--mosaic-viewer-bottom);
 }
 
 .devToolsTooltip {

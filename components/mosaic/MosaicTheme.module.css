@@ -1,7 +1,32 @@
 /* Shared portfolio scope, including portaled viewers and transition layers. */
 .scope {
+  --mosaic-viewer-control-background: var(--portfolio-surface-translucent);
+  --mosaic-viewer-control-color: var(--portfolio-text);
+  --mosaic-viewer-control-edge: var(--input-height);
+  --mosaic-viewer-left: max(
+    var(--mosaic-viewer-control-edge),
+    env(safe-area-inset-left)
+  );
+  --mosaic-viewer-right: max(
+    var(--mosaic-viewer-control-edge),
+    env(safe-area-inset-right)
+  );
+  --mosaic-viewer-top: max(
+    var(--mosaic-viewer-control-edge),
+    env(safe-area-inset-top)
+  );
+  --mosaic-viewer-bottom: max(
+    var(--mosaic-viewer-control-edge),
+    env(safe-area-inset-bottom)
+  );
   --mosaic-logo-size: var(--input-height);
   --portfolio-list-marker-size: calc(var(--logo-stroke-width) * 5);
+}
+
+@media (max-width: 42rem) {
+  .scope {
+    --mosaic-viewer-control-edge: var(--logo-stroke-width);
+  }
 }
 
 .scope :global(.portfolio-markdown a:not(:hover):not(:focus-visible)),

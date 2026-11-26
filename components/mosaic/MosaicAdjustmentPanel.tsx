@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react'
-import { faGear } from '@fortawesome/free-solid-svg-icons'
-import { AdjustmentButton } from './MosaicAdjustmentButton'
+import { PortfolioIcon } from '../portfolio/presentation/PortfolioIcon'
+import { MosaicViewerButton } from './MosaicViewerButton'
 import styles from './MosaicAdjustmentToolbar.module.css'
 
 /** The development panel becomes the existing editor dock once editing starts. */
@@ -30,16 +30,15 @@ export function MosaicAdjustmentPanel({
   return (
     <>
       {!editing ? (
-        <AdjustmentButton
-          ref={entryRef}
-          icon={faGear}
-          iconOnly
+        <MosaicViewerButton
+          buttonRef={entryRef}
+          label="Project development tools"
           className={styles.devToolsTrigger}
           data-mosaic-dev-trigger
-          aria-label="Project development tools"
           aria-describedby={tooltipId}
           popoverTarget={panelId}
         >
+          <PortfolioIcon name="settings" />
           <span
             id={tooltipId}
             role="tooltip"
@@ -47,7 +46,7 @@ export function MosaicAdjustmentPanel({
           >
             Adjust project layout and media
           </span>
-        </AdjustmentButton>
+        </MosaicViewerButton>
       ) : null}
       <aside
         ref={panelRef}

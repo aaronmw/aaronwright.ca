@@ -6,6 +6,7 @@ const ICON_CLASSES = {
   left: 'fa-caret-left',
   right: 'fa-caret-right',
   close: 'fa-xmark',
+  settings: 'fa-gear',
   collapse: 'fa-minus-large',
   notes: 'fa-notes',
   external: 'fa-arrow-up-right-from-square',

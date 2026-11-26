@@ -1,26 +1,7 @@
 .root {
   --slide-strip-space: 0px;
   --yarl__container_background_color: var(--portfolio-surface);
-  --mosaic-viewer-control-background: var(--portfolio-surface-translucent);
-  --mosaic-viewer-control-color: var(--portfolio-text);
-  --mosaic-viewer-control-edge: var(--portfolio-logo-size);
   --portfolio-logo-size: var(--input-height);
-  --mosaic-viewer-left: max(
-    var(--mosaic-viewer-control-edge),
-    env(safe-area-inset-left)
-  );
-  --mosaic-viewer-right: max(
-    var(--mosaic-viewer-control-edge),
-    env(safe-area-inset-right)
-  );
-  --mosaic-viewer-top: max(
-    var(--mosaic-viewer-control-edge),
-    env(safe-area-inset-top)
-  );
-  --mosaic-viewer-bottom: max(
-    var(--mosaic-viewer-control-edge),
-    env(safe-area-inset-bottom)
-  );
 }
 
 .comparison[data-interactive] {
@@ -305,6 +286,13 @@
   min-width: 0;
   pointer-events: auto;
 }
+/* The dev gear shares this row on single-slide videos. */
+.root:not(.slidesViewer):has([data-mosaic-dev-trigger]) .videoScrubber {
+  right: calc(var(--mosaic-viewer-right) + var(--input-height) + var(--logo-stroke-width));
+}
+.slidesViewer:has([data-mosaic-dev-trigger]) .thumbnails {
+  padding-inline: calc(var(--input-height) + var(--logo-stroke-width));
+}
 .root:has(.blurbLayer[data-video]) .videoControls {
   --mosaic-video-controls-left: calc(
     var(--mosaic-viewer-left) + var(--portfolio-logo-size) +
@@ -564,10 +552,6 @@
 }
 
 @media (max-width: 42rem) {
-  .root {
-    --mosaic-viewer-control-edge: var(--logo-stroke-width);
-  }
-
   .blurbLayer {
     padding-bottom: calc(
       var(--mosaic-viewer-bottom) + var(--portfolio-logo-size) +
