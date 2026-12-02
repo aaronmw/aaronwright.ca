@@ -3,7 +3,9 @@ import type { MosaicSegment } from './types'
 
 /** Apply the frame synchronously before playback; CSS still owns its geometry. */
 export function createSegmentFraming(video: HTMLVideoElement) {
-  const tile = video.closest<HTMLElement>('[data-mosaic-project]')
+  const tile = video.closest<HTMLElement>(
+    '[data-mosaic-project], [data-card-video-preview]',
+  )
   const media = tile?.querySelector<HTMLElement>('[data-mosaic-media]')
   let previous = '{}'
   let properties: Record<string, number> = {}

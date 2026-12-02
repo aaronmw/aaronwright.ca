@@ -11,6 +11,7 @@ export type PortfolioScreenshot = {
   slug: string
   src: string
   alt: string
+  title?: string
   width?: number
   height?: number
   description?: string

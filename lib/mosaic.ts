@@ -317,6 +317,7 @@ export function toMosaicMedia(screenshot: PortfolioScreenshot): MosaicMedia {
     slug: screenshot.slug,
     src: screenshot.src,
     alt: screenshot.alt,
+    title: screenshot.title,
     clip: screenshot.clip,
     ...dimensions,
     video: isVideoScreenshot(screenshot),

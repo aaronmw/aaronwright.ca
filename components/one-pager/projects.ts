@@ -1,5 +1,7 @@
 import type { MosaicProject } from '../mosaic/types'
 import { galleryProject } from '../gallery/projects'
+import { applyMediaChanges, publishedMedia } from './publishedMedia'
+import { onePagerThemes, surfaceColors } from './themes'
 
 export const onePagerGroups = [
   {
@@ -25,14 +27,23 @@ export const onePagerGroups = [
 ] as const
 
 /** Authored order is independent of the Gallery shelf; media stays shared. */
-export function onePagerProjects(projects: MosaicProject[]) {
-  return onePagerGroups.flatMap(group =>
+export function onePagerProjects(projects: MosaicProject[], media = publishedMedia) {
+  const ordered = onePagerGroups.flatMap(group =>
     group.projects.map(id => {
       const project = projects.find(project => project.id === id)
       if (!project) throw new Error(`Missing one-pager project: ${id}`)
-      return galleryProject(project)
+      const theme = onePagerThemes[id]
+      return {
+        ...galleryProject(project),
+        accentStyle: theme.accentStyle,
+        viewerAccentStyle: {
+          ...('viewerAccentStyle' in theme ? theme.viewerAccentStyle : theme.accentStyle),
+          ...surfaceColors(theme),
+        },
+      }
     }),
   )
+  return applyMediaChanges(ordered, media)
 }
 
 export function positionOnePagerProject(

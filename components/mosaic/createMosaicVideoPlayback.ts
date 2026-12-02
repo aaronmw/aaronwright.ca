@@ -55,11 +55,12 @@ export function createMosaicVideoPlayback(
   const framing = createSegmentFraming(video)
   const surface = video.parentElement
 
+  const reduceMotion = () => motion.matches && !config.preview?.userInitiated
   const allowed = () =>
     config.active !== false &&
     !config.paused &&
     !document.hidden &&
-    !motion.matches &&
+    !reduceMotion() &&
     !previewComplete
   const publish = (next: VideoState) => {
     if (!destroyed) onState(next)
@@ -495,7 +496,7 @@ export function createMosaicVideoPlayback(
       return
     }
     framing.apply(segments()?.[segmentIndex]?.composition)
-    const shouldAttach = !motion.matches || config.inspect
+    const shouldAttach = !reduceMotion() || config.inspect
     if (!shouldAttach) {
       pause()
       cancelSeek()
@@ -515,7 +516,7 @@ export function createMosaicVideoPlayback(
       video.src = config.media.src
       video.load()
     }
-    if (motion.matches) {
+    if (reduceMotion()) {
       pause()
       cancelSeek()
       prepared = ''

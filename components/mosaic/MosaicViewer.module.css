@@ -1,19 +1,29 @@
 .root {
-  --slide-strip-space: 0px;
-  --yarl__container_background_color: var(--portfolio-surface);
+  --yarl__container_background_color: transparent;
+  background-color: light-dark(
+    var(--one-pager-light-surface, #fff),
+    var(--one-pager-dark-surface, #0c0a09)
+  );
+  background-image: var(--portfolio-project-glow);
+  background-blend-mode: overlay;
   --portfolio-logo-size: var(--input-height);
 }
 
 .comparison[data-interactive] {
   width: min(
-    calc(100vw - 48px),
+    calc(var(--viewer-stage-width, 100vw) - 48px),
     calc(
-      (100dvh - 96px - var(--slide-strip-space, 0px)) * var(--comparison-ratio)
+      (var(--viewer-stage-height, 100dvh) - 96px - var(--slide-strip-space, 0px))
+        * var(--comparison-ratio)
     ),
     var(--comparison-source-width)
   );
   max-width: 100%;
 }
+.root [data-project-viewer-stage] .slideNavigation {
+  position: absolute;
+}
+
 /* The portal clips at the viewport. Keep each slide's horizontal clipping,
    but allow its decorative divider to continue behind the viewer chrome. */
 .root :global(.yarl__container):has(.comparison) {
@@ -29,20 +39,13 @@
   height: 200dvh;
 }
 .slidesViewer {
-  --slide-thumbnail-height: clamp(24px, 5dvh, 56px);
-  --slide-strip-space: calc(
-    max(var(--input-height), var(--slide-thumbnail-height)) +
-      var(--logo-stroke-width) * 4 + var(--mosaic-viewer-bottom)
-  );
+  composes: withNavigation from './SlideNavigationLayout.module.css';
 }
 .root.slidesViewer :global(.yarl__container) {
   bottom: var(--slide-strip-space);
 }
 .root.slidesViewer:has(.blurb) :global(.yarl__container) {
   touch-action: auto;
-}
-.slidesViewer {
-  background: var(--portfolio-surface);
 }
 .slideNavigation {
   z-index: 1;
@@ -288,7 +291,9 @@
 }
 /* The dev gear shares this row on single-slide videos. */
 .root:not(.slidesViewer):has([data-mosaic-dev-trigger]) .videoScrubber {
-  right: calc(var(--mosaic-viewer-right) + var(--input-height) + var(--logo-stroke-width));
+  right: calc(
+    var(--mosaic-viewer-right) + var(--input-height) + var(--logo-stroke-width)
+  );
 }
 .slidesViewer:has([data-mosaic-dev-trigger]) .thumbnails {
   padding-inline: calc(var(--input-height) + var(--logo-stroke-width));
@@ -305,7 +310,7 @@
 .root:has(.blurb) :global(.yarl__container) {
   touch-action: pan-y pinch-zoom;
 }
-.root:not(.aboutViewer):has(.blurb) :global(.yarl__carousel) {
+.root:has(.blurb) :global(.yarl__carousel) {
   /* Keep media gestures with the viewer, while its sibling blurb scrolls natively. */
   touch-action: none;
 }
@@ -426,7 +431,7 @@
 .blurbMinimize,
 .blurbToggle,
 .videoPlayPause {
-  color: var(--portfolio-neutral-50);
+  color: var(--portfolio-on-accent, var(--portfolio-neutral-50));
   background: var(--portfolio-accent-decoration);
 }
 .blurbMinimize {
@@ -466,91 +471,6 @@
 }
 
 /* About reuses the viewer's modal/close lifecycle, with one content scroller. */
-.aboutViewer :global(.yarl__container) {
-  touch-action: pan-y pinch-zoom;
-}
-
-.aboutViewport {
-  width: 100%;
-  height: 100%;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-gutter: stable;
-  user-select: text;
-  touch-action: pan-y pinch-zoom;
-}
-
-.aboutPage {
-  --about-gutter: var(--portfolio-logo-size);
-  --about-section-gap: clamp(48px, 3.9vw, 75px);
-  display: grid;
-  align-content: center;
-  min-height: 100%;
-  color: var(--portfolio-text);
-  padding: max(var(--about-gutter), env(safe-area-inset-top))
-    max(var(--about-gutter), env(safe-area-inset-right))
-    max(var(--about-gutter), env(safe-area-inset-bottom))
-    max(var(--about-gutter), env(safe-area-inset-left));
-}
-
-.aboutColumns {
-  display: grid;
-  width: 100%;
-  max-width: 85.5rem;
-  margin-inline: auto;
-  grid-template-columns: minmax(0, 8fr) minmax(0, 15fr);
-  align-items: start;
-  gap: var(--about-section-gap);
-}
-
-.aboutCopy {
-  container: about-copy / inline-size;
-  min-width: 0;
-  opacity: 0;
-}
-
-.aboutFooter {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--portfolio-logo-size);
-  margin-top: var(--about-section-gap);
-}
-
-@container about-copy (min-width: 48rem) {
-  .aboutFooter {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
-.aboutMasthead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: var(--about-gutter);
-  margin-bottom: var(--about-section-gap);
-}
-
-.aboutIdentity {
-  display: flex;
-  align-items: center;
-  gap: var(--about-gutter);
-}
-
-.aboutLogo {
-  color: var(--portfolio-accent-decoration);
-}
-
-@media (max-width: 64rem) {
-  .aboutColumns {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-  }
-  .aboutMasthead {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-}
-
 @media (max-width: 42rem) {
   .blurbLayer {
     padding-bottom: calc(
@@ -558,19 +478,9 @@
         var(--logo-stroke-width)
     );
   }
-
-  .aboutColumns {
-    max-width: none;
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .aboutPage {
-    --about-section-gap: 32px;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .aboutCopy,
   .blurbLayer,
   .button,
   .thumbnail,

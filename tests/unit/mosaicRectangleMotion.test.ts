@@ -11,7 +11,6 @@ import {
   blurbMotionGeometry,
   createBlurbTimeline,
 } from '@/components/mosaic/blurbMotion'
-import { createMosaicEntranceGroup } from '@/components/mosaic/playMosaicEntrance'
 import { MOSAIC_ENTRANCE_TIMING } from '@/components/mosaic/entrance'
 import { MotionElement, motionInk } from './mosaicMotionFixture'
 
@@ -38,25 +37,11 @@ it.each([
   ['counter-clockwise', [3, 2, 1, 0]],
   ['random', [2, 0, 3, 1]],
 ] as const)(
-  'applies the shared %s setting to both actual timelines',
+  'applies the shared %s setting to the Notes timeline',
   (mode, order) => {
     rectangleMotionSettings.cornerOrder = mode
     vi.spyOn(Math, 'random').mockReturnValue(0.4)
-    const cell = motionInk(),
-      notes = motionInk()
-    const group = createMosaicEntranceGroup(1)
-    const unregister = group.register('project', {
-      ink: cell,
-      sequence: {
-        order: 0,
-        x: -200,
-        y: 130,
-        width: 400,
-        height: 200,
-        pixel: 6,
-      },
-      complete: () => {},
-    })
+    const notes = motionInk()
     const panel = new MotionElement({
       left: 0,
       top: 0,
@@ -73,7 +58,6 @@ it.each([
       ),
       'red',
     )
-    const cellTimeline = group.timeline!.pause()
     const targets = [
       [0, 0],
       [400, 0],
@@ -86,16 +70,13 @@ it.each([
     }
     for (let step = 1; step <= 4; step++) {
       const elapsed = ((MOSAIC_ENTRANCE_TIMING.corners / 1000) * step) / 4
-      cellTimeline.time(MOSAIC_ENTRANCE_TIMING.travel / 1000 + elapsed)
       notesTimeline.time(notesTimeline.labels.pixel + elapsed)
-      for (const ink of [cell, notes]) {
-        const corners = points(ink.shape.getAttribute('d'))
-        order.forEach((corner, index) => {
-          if (index < step || (ink === notes && corner === 3))
-            expect(corners[corner]).toEqual(targets[corner])
-          else expect(corners[corner]).not.toEqual(targets[corner])
-        })
-      }
+      const corners = points(notes.shape.getAttribute('d'))
+      order.forEach((corner, index) => {
+        if (index < step || corner === 3)
+          expect(corners[corner]).toEqual(targets[corner])
+        else expect(corners[corner]).not.toEqual(targets[corner])
+      })
     }
     notesTimeline.progress(1).reverse().pause()
     notesTimeline.time(
@@ -107,6 +88,5 @@ it.each([
         expect(reversed[corner]).toEqual(targets[corner])
       else expect(reversed[corner]).not.toEqual(targets[corner])
     })
-    unregister()
   },
 )

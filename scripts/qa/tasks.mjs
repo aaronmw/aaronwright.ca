@@ -1,34 +1,27 @@
 import { expect } from '@playwright/test'
 
-const project = 'loopio'
+const project = 'informal-systems'
 const projectPath = `/work/${project}`
-const notesSelector = '.yarl__root [data-controls-ready]'
+const notesSelector = '.yarl__root [data-project-details-dock]'
 
 async function activate(locator, touch) {
   if (touch) await locator.tap()
   else await locator.click()
 }
 
-// Readiness is observable UI state, not network-idle: nine background videos loop.
-// Sampling on animation frames avoids assertion retry backoff in timed journeys.
-export async function gridReady(page) {
+export async function portfolioReady(page) {
   await page.waitForFunction(
     () => {
-      const grid = document.querySelector('[data-mosaic-layout="packed"]')
-      const cells = grid?.querySelectorAll('[data-mosaic-cell]')
+      const cards = document.querySelectorAll(
+        '[data-one-pager-project] [data-mosaic-project]',
+      )
       return (
         document.fonts.status === 'loaded' &&
-        cells?.length === 10 &&
-        [...cells].every(cell => {
-          const tile = cell.querySelector('[data-mosaic-project]')
-          return (
-            cell.getAttribute('data-mosaic-entrance') === 'arrived' &&
-            cell.hasAttribute('data-mosaic-media-ready') &&
-            !tile?.closest('[inert]') &&
-            tile &&
-            getComputedStyle(tile.parentElement).opacity === '1'
-          )
-        })
+        cards.length === 9 &&
+        Array.from(cards).every(
+          card =>
+            !card.closest('[inert]') && card.getBoundingClientRect().width > 0,
+        )
       )
     },
     undefined,
@@ -43,6 +36,10 @@ export async function viewerReady(page) {
         '.yarl__root[data-mosaic-transition-state="open"]',
       )
       if (!root || root.querySelector('[data-animating]')) return false
+      const comparison = root.querySelector(
+        '.yarl__slide_current [data-image-comparison]',
+      )
+      if (comparison) return comparison.dataset.comparisonState === 'ready'
       const media = root.querySelector(
         '.yarl__slide_current video, .yarl__slide_current img',
       )
@@ -75,17 +72,23 @@ export async function viewerReady(page) {
 export async function notesReady(page, expanded) {
   await page.waitForFunction(
     ({ selector, expanded }) => {
-      const layer = document.querySelector(selector)
-      const panel = layer?.querySelector('aside')
-      const control = layer?.querySelector('button[aria-expanded]')
-      return (
-        layer &&
-        !layer.hasAttribute('data-animating') &&
-        layer.hasAttribute('data-collapsed') !== expanded &&
-        control?.getAttribute('aria-expanded') === String(expanded) &&
-        panel?.getAttribute('aria-hidden') === String(!expanded) &&
-        getComputedStyle(panel).opacity === (expanded ? '1' : '0')
-      )
+      const dock = document.querySelector(selector)
+      const toggle = dock?.querySelector('button[aria-controls][aria-expanded]')
+      if (!toggle || toggle.getAttribute('aria-expanded') !== String(expanded)) return false
+      const content = document.getElementById(toggle.getAttribute('aria-controls'))
+      const stage = document.querySelector('[data-project-viewer-stage]')
+      if (!content || !stage || content.inert === expanded) return false
+      const dockBox = dock.getBoundingClientRect()
+      const stageBox = stage.getBoundingClientRect()
+      const portrait = matchMedia('(orientation: portrait)').matches
+      const edge = portrait ? dockBox.top - stageBox.bottom : stageBox.left - dockBox.right
+      const thickness = portrait ? dockBox.height : dockBox.width
+      const logo = document.querySelector('[data-five-by-five="logo"]')
+      if (!logo || stage.parentElement.getAnimations().some(animation => animation.playState === 'running')) {
+        return false
+      }
+      const rail = parseFloat(getComputedStyle(logo).width)
+      return Math.abs(edge) < 1 && (expanded ? thickness > rail : Math.abs(thickness - rail) < 1)
     },
     { selector: notesSelector, expanded },
     { timeout: 15_000, polling: 'raf' },
@@ -94,7 +97,7 @@ export async function notesReady(page, expanded) {
 
 // Observe stable interaction surfaces for 200 ms. Do not inspect video pixels,
 // playback time, segmented background crops, or infinite animation timelines.
-// GSAP-owned viewer/Notes motion exposes its completion explicitly.
+// The viewer transition exposes its completion explicitly.
 export async function settled(page) {
   await page.evaluate(() => {
     delete window.__qaSettle
@@ -112,8 +115,8 @@ export async function settled(page) {
         return false
       }
       const elements = document.querySelectorAll(
-        '[data-mosaic-layout], [data-mosaic-cell], .yarl__root, ' +
-          '.yarl__slide_current, .yarl__root [data-controls-ready] aside, ' +
+        '[data-one-pager-hero], [data-one-pager-project], .yarl__root, ' +
+          '.yarl__slide_current, .yarl__root [data-project-details-dock], ' +
           '[data-mosaic-return-focus] [data-mosaic-media]',
       )
       if (!elements.length) return false
@@ -152,18 +155,18 @@ async function videoState(page, paused) {
 // Recovery happens outside measurement and cannot make a failed run eligible.
 export async function prepareTask(page, task) {
   const starts = {
-    'open-project': '/work',
+    'open-project': '/',
     'toggle-notes': projectPath,
     'video-controls': projectPath,
     'close-viewer': projectPath,
-    'open-about': '/work',
+    'read-biography': '/',
   }
   const path = starts[task]
   if (!path) return
   const current = new URL(page.url())
   if (current.pathname + current.search !== path) {
     await page.goto(path, { waitUntil: 'domcontentloaded' })
-    if (path === '/work') await gridReady(page)
+    if (path === '/') await portfolioReady(page)
     else await viewerReady(page)
     await settled(page)
   }
@@ -185,19 +188,16 @@ export async function runTasks({ page, profile, measure }) {
   await measure(
     'cold-entry',
     async () => {
-      await page.goto('/work', { waitUntil: 'domcontentloaded' })
-      await gridReady(page)
+      await page.goto('/', { waitUntil: 'domcontentloaded' })
+      await portfolioReady(page)
       await settled(page)
     },
     {
       navigation: true,
       verify: async () => {
-        await expect(page).toHaveURL('/work')
-        await expect(page.locator('[data-mosaic-project]')).toHaveCount(10)
-        await expect(page.locator('[data-mosaic-layout]')).toHaveAttribute(
-          'data-mosaic-layout',
-          'packed',
-        )
+        await expect(page).toHaveURL('/')
+        await expect(page.locator('[data-one-pager-project]')).toHaveCount(9)
+        await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
       },
     },
   )
@@ -217,7 +217,7 @@ export async function runTasks({ page, profile, measure }) {
         await expect(page).toHaveURL(projectPath)
         await expect(page.getByRole('dialog')).toBeVisible()
         await expect(
-          page.getByRole('region', { name: 'Loopio description' }),
+          page.getByRole('region', { name: 'Project details', exact: true }),
         ).toBeVisible()
       },
     },
@@ -227,7 +227,10 @@ export async function runTasks({ page, profile, measure }) {
     'toggle-notes',
     async () => {
       await activate(
-        page.getByRole('button', { name: 'Hide project details', exact: true }),
+        page.getByRole('button', {
+          name: 'Hide project details',
+          exact: true,
+        }),
         profile.touch,
       )
       await notesReady(page, false)
@@ -241,7 +244,7 @@ export async function runTasks({ page, profile, measure }) {
     {
       verify: async () => {
         await expect(
-          page.getByRole('region', { name: 'Loopio description' }),
+          page.getByRole('region', { name: 'Project details', exact: true }),
         ).toBeVisible()
         await expect(page).toHaveURL(projectPath)
       },
@@ -300,35 +303,33 @@ export async function runTasks({ page, profile, measure }) {
         undefined,
         { timeout: 15_000, polling: 'raf' },
       )
-      await gridReady(page)
+      await portfolioReady(page)
       await settled(page)
     },
     {
       verify: async () => {
-        await expect(page).toHaveURL('/work')
+        await expect(page).toHaveURL('/')
       },
     },
   )
 
   await measure(
-    'open-about',
+    'read-biography',
     async () => {
-      await activate(
-        page.locator('[data-mosaic-project="about-me"]'),
-        profile.touch,
-      )
-      await viewerReady(page)
+      await page
+        .getByRole('link', { name: 'Email me' })
+        .scrollIntoViewIfNeeded()
       await settled(page)
     },
     {
       verify: async () => {
-        await expect(page).toHaveURL('/work/about-me')
         await expect(
-          page.getByRole('region', { name: 'About Aaron Wright' }),
-        ).toBeVisible()
+          page.getByRole('link', { name: 'Email me' }),
+        ).toBeInViewport()
         await expect(
-          page.getByRole('article', { name: 'Biography' }),
+          page.locator('#about [data-portfolio-slide-narrative-content]'),
         ).toBeVisible()
+        await expect(page).toHaveURL('/')
       },
     },
   )

@@ -1,3 +1,6 @@
+export const defaultDividerAngle = 0
+export const defaultDividerHitboxWidth = 100
+
 export type ComparisonImage = {
   src: string
   alt: string
@@ -6,8 +9,22 @@ export type ComparisonImage = {
 }
 
 export type ComparisonPair = {
-  before: ComparisonImage
+  before: ComparisonImage & { tint?: string }
   after: ComparisonImage
+}
+
+/** Clip one side of a divider over a full snapshot or a single row of dissolve tiles. */
+export function clipComparisonSide(
+  ctx: CanvasRenderingContext2D, outerX: number, topX: number, bottomX: number,
+  topY: number, bottomY: number,
+) {
+  ctx.beginPath()
+  ctx.moveTo(outerX, topY)
+  ctx.lineTo(topX, topY)
+  ctx.lineTo(bottomX, bottomY)
+  ctx.lineTo(outerX, bottomY)
+  ctx.closePath()
+  ctx.clip()
 }
 
 /** Width-normalized images retain every pixel, with white below the shorter one. */

@@ -20,7 +20,8 @@ export default async function portfolioRedirects(
   const destination = new URL(location, incoming)
   if (
     destination.origin !== incoming.origin ||
-    !/^\/work(?:\/|$)/.test(destination.pathname)
+    (destination.pathname !== '/' &&
+      !/^\/work(?:\/|$)/.test(destination.pathname))
   )
     return response
 
@@ -39,4 +40,16 @@ export default async function portfolioRedirects(
   })
 }
 
-export const config = { path: ['/grid-version', '/v2', '/work', '/work/*'] }
+export const config = {
+  path: [
+    '/',
+    '/gallery',
+    '/gallery/*',
+    '/one-pager',
+    '/one-pager/*',
+    '/grid-version',
+    '/v2',
+    '/work',
+    '/work/*',
+  ],
+}

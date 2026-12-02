@@ -1,8 +1,14 @@
+import { isValidElement } from 'react'
+import type { ImageComparisonProps } from '@/components/comparison/ImageComparison'
+import { gsap } from '@/components/mosaic/motion'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { LightboxExternalProps } from 'yet-another-react-lightbox'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { mosaicProjects } from '@/lib/mosaic'
 import { galleryProject } from '@/components/gallery/projects'
+import { onePagerProjects } from '@/components/one-pager/projects'
+import { readMosaicLocation } from '@/components/mosaic/routing'
+import { MosaicViewerLoader } from '@/components/mosaic/MosaicViewerLoader'
 import type { NotesPresentation } from '@/components/mosaic/notesPresentation'
 
 const observed = vi.hoisted(() => ({
@@ -49,10 +55,11 @@ function viewer(
   projectSlides = true,
   open = true,
   notesPresentation?: NotesPresentation,
+  project = loopio,
 ) {
   renderToStaticMarkup(
     <MosaicViewer
-      project={loopio}
+      project={project}
       index={index}
       projectSlides={projectSlides}
       notesPresentation={notesPresentation}
@@ -65,6 +72,47 @@ function viewer(
   )
   return observed.props!
 }
+
+it.each([
+  ['freshbooks', '#0f75dd', '#ffffff'],
+  ['radio-app', '#c8a96a', '#0c0a09'],
+])(
+  'uses the %s project palette when loading and opening without a card origin',
+  (id, fill, ink) => {
+    const { project } = readMosaicLocation(
+      `/work/${id}`,
+      onePagerProjects(mosaicProjects),
+    )!
+    const markup = renderToStaticMarkup(
+      <MosaicViewerLoader
+        project={project}
+        index={0}
+        origin={null}
+        open
+        onIndexChange={() => {}}
+        onRequestClose={() => {}}
+        onExited={() => {}}
+      />,
+    )
+    expect(markup).toContain(`--portfolio-accent-decoration:${fill}`)
+    for (const open of [true, false]) {
+      const props = viewer(0, true, open, 'gallery', project)
+      expect(props.portal?.container?.style).toMatchObject({
+        '--portfolio-accent-decoration': fill,
+        '--portfolio-on-accent': ink,
+      })
+      if (project.media[0].video && open) {
+        const footer = props.render!.slideFooter!({ slide: props.slides![0] })
+        const controls = renderToStaticMarkup(footer)
+        expect(controls).toContain(
+          `aria-label="Seek through ${project.media[0].alt}"`,
+        )
+        expect(controls).toContain('bg-portfolio-accent-decoration')
+      }
+    }
+    expect(viewer(0).portal?.container?.style).toBeUndefined()
+  },
+)
 
 it.each([0, 1])(
   'renders comparisons by slide identity with slide %i active',
@@ -87,6 +135,42 @@ it.each([0, 1])(
     expect(observed.prepareClose).toBeUndefined() // Snapshot the visible split, with no midpoint pre-animation.
   },
 )
+
+it.each([
+  { seconds: 2.5, reduce: false, animated: true },
+  { seconds: 0, reduce: false, animated: false },
+  { seconds: 2.5, reduce: true, animated: false },
+])('opens a docked comparison to Before with duration $seconds and reduced motion $reduce', ({ seconds, reduce, animated }) => {
+  vi.stubGlobal('matchMedia', () => ({ matches: reduce }))
+  const kill = vi.fn()
+  const tween = vi.spyOn(gsap, 'to').mockReturnValue({ kill } as unknown as gsap.core.Tween)
+  try {
+    renderToStaticMarkup(
+      <MosaicViewer project={loopio} index={0} open origin={null} dockedDetails
+        openingRevealSeconds={seconds} onIndexChange={() => {}} onRequestClose={() => {}} onExited={() => {}} />
+    )
+    const props = observed.props!
+    const slide = props.render!.slide!({ slide: props.slides![0], offset: 0, rect: { width: 800, height: 600 } })
+    if (!isValidElement<ImageComparisonProps>(slide)) throw new Error('Expected a comparison')
+    expect(slide.props.disabled).toBe(false)
+    expect(slide.props.onInteractiveReady).toBeTypeOf('function')
+    slide.props.onInteractiveReady!()
+    slide.props.onInteractiveReady!()
+    if (animated) {
+      expect(tween).toHaveBeenCalledTimes(1)
+      expect(tween).toHaveBeenCalledWith({ value: 50 }, expect.objectContaining({
+        value: 100, duration: seconds, ease: 'power2.inOut',
+      }))
+      slide.props.onGrab!()
+      expect(kill).toHaveBeenCalledOnce()
+    } else {
+      expect(tween).not.toHaveBeenCalled()
+    }
+  } finally {
+    tween.mockRestore()
+    vi.unstubAllGlobals()
+  }
+})
 
 it('preserves the old single-slide defaults unless explicitly enabled', () => {
   const props = viewer(0, false)

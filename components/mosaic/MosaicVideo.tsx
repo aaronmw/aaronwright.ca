@@ -10,7 +10,7 @@ export type MosaicVideoProps = {
   active?: boolean
   onPosterReady?: () => void
   tempo?: MosaicPlaybackTempo
-  preview?: MosaicVideoPreview
+  preview?: MosaicVideoPreview & { userInitiated?: boolean }
   media: MosaicMedia
   paused: boolean
   inspect?: boolean

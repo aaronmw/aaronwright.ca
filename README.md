@@ -4,10 +4,44 @@ Aaron’s portfolio, built with Next.js and deployed on Netlify.
 
 ## Development
 
+Before running `pnpm install --frozen-lockfile`, place the private build of
+`@aaronmw/dev-panel` at `.local-packages/aaronmw-dev-panel-0.2.0.tgz`.
+The lockfile pins the archive's contents. Supply the same archive to CI.
+To pack it locally from the matching dev-panel checkout with its dependencies installed,
+run these commands from the portfolio root:
+
+```sh
+mkdir -p .local-packages
+destination="$PWD/.local-packages"
+(cd "${DEV_PANEL_PATH:-$HOME/Projects/dev-panel}" && npm pack --pack-destination "$destination")
+```
+
 Run `pnpm dev`, then open
 [aaronwright-dot-ca.localhost](https://aaronwright-dot-ca.localhost). The local
 router proxies to `127.0.0.1:3031`. `pnpm dev:lan` exposes that same port on a
 trusted local network. Ordinary test commands do not start either server.
+
+Local development loads the dev panel's TypeScript and CSS directly from
+`~/Projects/dev-panel`. Set `DEV_PANEL_PATH` to use a different checkout.
+CI, production builds, and machines without the checkout use the installed package.
+
+In development, double-click editable copy or focus it and press F2. Blurring
+the field previews the edit with the portfolio's Markdown styles. Escape
+restores its value from the start of the edit. **Copy settings** includes text
+that differs from its authored source.
+
+### Editing slide media
+
+Open a project in development and use the viewer gear. **Annotations** lets you
+draw rectangles and write notes on the current slide or comparison side. Video
+notes can have a start and end time. **Card video** appears on a video cover and
+edits the sequence used by its project card. The expanded slide plays the full
+recording.
+
+Saved edits are local to the browser. Use **Copy settings** to export them.
+For publication, merge the exported `segments` and `annotations` fields into
+the matching project and slide in `components/one-pager/publishedMedia.ts`.
+An empty list clears the corresponding published segments or annotation side.
 
 ## Portfolio video compression
 

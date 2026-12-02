@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "repetitions": 3,
   "profiles": [
     {
@@ -45,7 +45,7 @@
     "toggle-notes",
     "video-controls",
     "close-viewer",
-    "open-about"
+    "read-biography"
   ],
   "regression": {
     "durationMs": {

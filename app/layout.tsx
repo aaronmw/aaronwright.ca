@@ -1,14 +1,12 @@
 import '@/styles/globals.css'
 import '@fortawesome/fontawesome-svg-core/styles.css'
+import { DisplayModeScript } from '@/components/DisplayModeScript'
 import { FaviconSync } from '@/components/FaviconSync'
 import { InteractivePopEffects } from '@/components/InteractivePopEffects'
 import { config } from '@fortawesome/fontawesome-svg-core'
 import type { Metadata, Viewport } from 'next'
 import { HOME_SEO, SITE_URL } from '@/lib/siteMetadata'
-import {
-  portfolioPaletteStyle,
-  portfolioSurfaceColors,
-} from '@/lib/portfolioPalette'
+import { portfolioPaletteStyle } from '@/lib/portfolioPalette'
 import { portfolioTokenStyle } from '@/lib/portfolioTokens'
 
 config.autoAddCss = false
@@ -27,8 +25,8 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
-  colorScheme: 'only light',
-  themeColor: portfolioSurfaceColors.light,
+  colorScheme: 'light dark',
+  themeColor: '#ffffff',
 }
 
 export default function RootLayout({
@@ -43,7 +41,11 @@ export default function RootLayout({
       suppressHydrationWarning
     >
       <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <DisplayModeScript />
+        <link
+          rel="preconnect"
+          href="https://fonts.googleapis.com"
+        />
         <link
           rel="preconnect"
           href="https://fonts.gstatic.com"

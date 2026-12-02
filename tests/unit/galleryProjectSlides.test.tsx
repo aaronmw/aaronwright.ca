@@ -13,6 +13,7 @@ import { readMosaicLocation, mosaicUrl } from '@/components/mosaic/routing'
 import {
   bindComparisonRange,
   comparisonInputBounds,
+  comparisonDividerGeometry,
 } from '@/components/comparison/comparisonInput'
 import { ImageComparison } from '@/components/comparison/ImageComparison'
 
@@ -80,10 +81,10 @@ describe('Gallery project slides', () => {
     expect(reduced.type === 'video' && reduced.autoPlay).toBe(false)
   })
   it('uses one unchanged project URL and starts a fresh route session on its first slide', () => {
-    const url = mosaicUrl('/gallery', toolbox)
-    expect(url).toBe('/gallery/aarons-toolbox')
-    expect(readMosaicLocation(url, projects, '/gallery')?.index).toBe(0)
-    expect(readMosaicLocation(url, mosaicProjects, '/work')).toBeNull()
+    const url = mosaicUrl(toolbox)
+    expect(url).toBe('/work/aarons-toolbox')
+    expect(readMosaicLocation(url, projects)?.index).toBe(0)
+    expect(readMosaicLocation('/gallery/aarons-toolbox', projects)).toBeNull()
   })
   it('renders static thumbnails, accessible buttons, and endpoint navigation', () => {
     const markup = renderToStaticMarkup(
@@ -160,7 +161,12 @@ describe('gesture ownership', () => {
     guard.end(1)
     expect(guard.click(1)).toBe(false)
   })
-  function fixture(min = 0, max = 100, left = 0) {
+  function fixture(
+    min = 0,
+    max = 100,
+    left = 0,
+    tilt?: Parameters<typeof bindComparisonRange>[4],
+  ) {
     let captured: number | null = null
     const input = Object.assign(new EventTarget(), {
       disabled: false,
@@ -184,11 +190,14 @@ describe('gesture ownership', () => {
       })),
     })
     const change = vi.fn()
+    const controls = new EventTarget()
     const destroy = bindComparisonRange(
       input as unknown as HTMLInputElement,
       frame as unknown as HTMLElement,
       () => 50,
       change,
+      tilt,
+      controls as unknown as HTMLElement,
     )
     function pointer(type: string, x = 100, id = 1) {
       const event = Object.assign(new Event(type, { cancelable: true }), {
@@ -198,7 +207,8 @@ describe('gesture ownership', () => {
         button: 0,
         isPrimary: true,
       })
-      input.dispatchEvent(event)
+      const target = type === 'pointerdown' ? controls : input
+      target.dispatchEvent(event)
       return event
     }
     return { input, frame, change, destroy, pointer }
@@ -217,10 +227,103 @@ describe('gesture ownership', () => {
     expect(input.releasePointerCapture).toHaveBeenCalledOnce()
     destroy()
   })
+  it.each([0.5, 2])('eases the angle and drag lean to vertical at either image edge for ratio %s', ratio => {
+    for (const angle of [-60, -45, 0, 45, 60]) {
+      for (const lean of [-6, 0, 6]) {
+        const at = (value: number) => comparisonDividerGeometry(value, angle, lean, ratio)
+        const full = lean - angle
+        expect(at(50).skew).toBe(full)
+        expect(at(50).revealed).toBeCloseTo(50)
+        for (const x of [10, 25, 40]) {
+          const left = at(x)
+          expect(left.center).toBe(x)
+          expect(left.skew).toBeCloseTo(at(100 - x).skew)
+          expect(Math.abs(left.skew)).toBeLessThanOrEqual(Math.abs(at(x + 5).skew))
+        }
+        expect(at(25).skew).toBeCloseTo(full / 2)
+        for (const x of [-20, 0, 100, 120]) {
+          expect(at(x)).toMatchObject({ center: x, skew: 0, slope: 0, edgeOffset: 0, revealed: x <= 0 ? 0 : 100 })
+        }
+      }
+    }
+  })
+  it('reports visible area when a tapered diagonal crosses the image boundary', () => {
+    const left = comparisonDividerGeometry(25, -60, 0, 0.5)
+    const right = comparisonDividerGeometry(75, 60, 0, 0.5)
+    expect(left.revealed).toBeGreaterThan(25)
+    expect(left.revealed + right.revealed).toBeCloseTo(100)
+  })
+  it('moves the centre one pixel per pixel dragged through the image and into the margin', () => {
+    const { pointer, input, change, destroy } = fixture(-12.5, 112.5, 25)
+    pointer('pointerdown', 125)
+    expect(input.setPointerCapture).toHaveBeenCalledWith(1)
+    pointer('pointermove', 175)
+    expect(change).toHaveBeenLastCalledWith(75)
+    pointer('pointermove', 225)
+    expect(change).toHaveBeenLastCalledWith(100)
+    pointer('pointermove', 250)
+    expect(change).toHaveBeenLastCalledWith(112.5)
+    pointer('pointerup')
+    destroy()
+  })
   it('maps screen edges to image-relative bounds, including a resized viewport', () => {
     expect(comparisonInputBounds(200, 600)).toEqual({ min: -100, max: 200 })
     expect(comparisonInputBounds(200, 300)).toEqual({ min: -25, max: 125 })
     expect(comparisonInputBounds(200, 200)).toEqual({ min: 0, max: 100 })
+  })
+  it('leans with horizontal drag speed and straightens at the selected position', () => {
+    let now = 0
+    let nextFrame: FrameRequestCallback | undefined
+    vi.stubGlobal('performance', { now: () => now })
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+      nextFrame = callback
+      return 1
+    })
+    vi.stubGlobal('cancelAnimationFrame', () => {
+      nextFrame = undefined
+    })
+    const reduced = Object.assign(new EventTarget(), { matches: false })
+    vi.stubGlobal('matchMedia', () => reduced)
+    const tilt = vi.fn<(angle: number) => void>()
+    const { pointer, change, destroy } = fixture(0, 100, 0, {
+      max: 6,
+      change: tilt,
+    })
+    function advance(frames: number) {
+      for (let i = 0; i < frames; i++) {
+        now += 16
+        nextFrame?.(now)
+      }
+    }
+    pointer('pointerdown')
+    for (let x = 101; x <= 120; x++) {
+      pointer('pointermove', x)
+      advance(1)
+    }
+    expect(change).toHaveBeenLastCalledWith(60)
+    const slow = tilt.mock.lastCall![0]
+    expect(slow).toBeLessThan(0)
+    advance(60)
+    expect(tilt).toHaveBeenLastCalledWith(0)
+    pointer('pointermove', 140)
+    advance(1)
+    expect(tilt.mock.lastCall![0]).toBeLessThan(slow)
+    pointer('pointermove', 60)
+    advance(2)
+    expect(tilt.mock.lastCall![0]).toBeGreaterThan(0)
+    expect(tilt.mock.calls.every(([angle]) => Math.abs(angle) <= 6)).toBe(true)
+    pointer('pointerup')
+    advance(60)
+    expect(change).toHaveBeenLastCalledWith(30)
+    expect(tilt).toHaveBeenLastCalledWith(0)
+    expect(nextFrame).toBeUndefined()
+    reduced.matches = true
+    reduced.dispatchEvent(new Event('change'))
+    pointer('pointerdown')
+    pointer('pointermove', 140)
+    expect(change).toHaveBeenLastCalledWith(70)
+    expect(nextFrame).toBeUndefined()
+    destroy()
   })
   it('drags through the image edges to both screen edges and back without a jump', () => {
     const { pointer, change, destroy } = fixture(-100, 200, 200)

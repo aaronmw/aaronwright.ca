@@ -4,7 +4,6 @@ import { mosaicProjects } from '@/lib/mosaic'
 import { galleryProject } from '@/components/gallery/projects'
 import { galleryNotesPosition } from '@/components/mosaic/notesPresentation'
 import { MosaicProjectBlurb } from '@/components/mosaic/MosaicProjectBlurb'
-import { GalleryNotesEditor } from '@/components/gallery/GalleryNotesEditor'
 import {
   authoredGalleryNotes,
   serializeNotesPositions,
@@ -135,21 +134,4 @@ it('ignores malformed drafts and remains usable without browser storage', () => 
   expect(store.getSnapshot()).toEqual({
     loopio: { vertical: 'top', horizontal: 'right' },
   })
-})
-
-it('offers four corners and project-specific export through the shared development controls', () => {
-  const markup = renderToStaticMarkup(
-    <GalleryNotesEditor
-      projects={mosaicProjects.map(galleryProject)}
-      drafts={{}}
-      change={() => {}}
-    />,
-  )
-  expect(markup).toContain('Notes project')
-  expect(markup).toContain('Notes corner')
-  expect(markup).toContain('Copy Notes positions')
-  for (const corner of ['top-left', 'top-right', 'bottom-left', 'bottom-right'])
-    expect(markup).toContain(`value="${corner}"`)
-  expect(markup).not.toContain('value="center"')
-  expect(markup).not.toContain('value="about"')
 })

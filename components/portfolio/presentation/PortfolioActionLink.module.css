@@ -3,7 +3,7 @@
   --action-height: calc(var(--portfolio-logo-size) * 2);
   --action-slot-size: var(--action-height);
   --action-fill: var(--portfolio-accent-decoration);
-  --action-hover: var(--portfolio-red-800);
+  --action-hover: var(--portfolio-accent-hover);
   display: flex;
   align-items: center;
   flex-shrink: 0;
@@ -37,6 +37,14 @@
 .filled {
   background: var(--action-fill);
   color: #fff;
+}
+
+.filled[data-tone='accent'] {
+  color: var(--portfolio-on-accent, #fff);
+}
+
+.filled[data-tone='accent']:hover {
+  color: var(--portfolio-on-accent-hover, #fff);
 }
 
 .filled:hover {

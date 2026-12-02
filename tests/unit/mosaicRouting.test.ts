@@ -7,10 +7,10 @@ import {
 } from '@/components/mosaic/routing'
 
 describe('canonical mosaic URLs', () => {
-  it.each(mosaicProjects)(
+  it.each(mosaicProjects.filter(project => !project.about))(
     'round trips $slug without changing the internal ID',
     project => {
-      const path = mosaicUrl('/work', project)
+      const path = mosaicUrl(project)
       expect(readMosaicLocation(path, mosaicProjects)).toEqual({
         project,
         index: 0,
@@ -25,11 +25,11 @@ describe('canonical mosaic URLs', () => {
     const project = mosaicProjects.find(item => item.slug === 'loopio')!
     const search =
       '?project=nextphrase&slide=intro&modal=image&zoom=image&tag=a%26b&tag=design+systems&empty='
-    expect(mosaicUrl('/work', project, search)).toBe(
+    expect(mosaicUrl(project, search)).toBe(
       '/work/loopio?tag=a%26b&tag=design+systems&empty=',
     )
-    expect(mosaicUrl('/work', undefined, search)).toBe(
-      '/work?tag=a%26b&tag=design+systems&empty=',
+    expect(mosaicUrl(undefined, search)).toBe(
+      '/?tag=a%26b&tag=design+systems&empty=',
     )
   })
 
@@ -65,8 +65,8 @@ describe('legacy mosaic redirects', () => {
   it('removes obsolete parameters for ordinary entry', () => {
     expect(
       legacyMosaicRedirectUrl({ slide: 'intro', empty: '' }, mosaicProjects),
-    ).toBe('/work?empty=')
-    expect(legacyMosaicRedirectUrl({}, mosaicProjects)).toBe('/work')
+    ).toBe('/?empty=')
+    expect(legacyMosaicRedirectUrl({}, mosaicProjects)).toBe('/')
   })
   it('signals unknown projects so the route can return 404', () => {
     expect(

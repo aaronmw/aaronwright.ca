@@ -1,6 +1,24 @@
 import type { Slide } from 'yet-another-react-lightbox'
 import { comparisonBlurb, type comparisonState } from './comparison'
-import type { MosaicMedia, MosaicProject } from './types'
+import type { ComparisonState, MosaicMedia, MosaicProject } from './types'
+
+const phaseLabels: Record<ComparisonState, string> = {
+  before: 'Before',
+  midpoint: 'Midpoint',
+  after: 'After',
+}
+
+export function projectSlideTitle(
+  project: MosaicProject,
+  media: MosaicMedia,
+  phase?: ComparisonState,
+  title = phase ? media.phaseTitles?.[phase] : media.title,
+) {
+  if (title?.trim()) return title.trim()
+  if (phase) return phaseLabels[phase]
+  const ordinal = project.media.findIndex(slide => slide.id === media.id) + 1
+  return `Slide ${ordinal}`
+}
 
 export function projectSlideNotes(
   project: MosaicProject,

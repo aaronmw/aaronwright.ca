@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { gridReady } from '../../scripts/qa/tasks.mjs'
+import { portfolioReady } from '../../scripts/qa/tasks.mjs'
 
 type Sample = {
   source: boolean
@@ -10,10 +10,6 @@ type Sample = {
   sourceHeight: number
   overlayType: string | null
   videoReplaced: boolean
-  portrait: boolean
-  overlayOpacity: number
-  viewerOpacity: number
-  overlayAlignment: number | null
 }
 type Observation = { samples: Sample[]; stop: () => void }
 type ObservedWindow = Window & {
@@ -23,7 +19,7 @@ type ObservedWindow = Window & {
 
 async function ready(page: Page, route: string) {
   await page.goto(route)
-  await gridReady(page)
+  await portfolioReady(page)
 }
 
 async function settle(subject: Locator) {
@@ -73,32 +69,18 @@ async function observe(page: Page, slug: string) {
       )
       const visual =
         root?.querySelector<HTMLVideoElement | HTMLImageElement>(
-          '.yarl__slide_current video, .yarl__slide_current img.yarl__slide_image, .yarl__slide_current img[data-mosaic-about-portrait]',
+          '.yarl__slide_current video, .yarl__slide_current img.yarl__slide_image, .yarl__slide_current [data-image-comparison]',
         ) ?? null
       if (phase === 'open' && visual instanceof HTMLVideoElement)
         openVideo ??= visual
       const box = media.getBoundingClientRect()
       const overlayVisual = overlay?.firstElementChild ?? null
-      const overlayBox = overlayVisual?.getBoundingClientRect()
-      const visualBox = visual?.getBoundingClientRect()
       const overlayOpacity = opacity(overlayVisual)
       const viewerOpacity = opacity(visual)
       samples.push({
         source: opacity(source) > 0 && opacity(media) > 0,
         overlay: overlayOpacity > 0,
         viewer: viewerOpacity > 0,
-        portrait: Boolean(root?.querySelector('[data-mosaic-about-portrait]')),
-        overlayOpacity,
-        viewerOpacity,
-        overlayAlignment:
-          overlayBox && visualBox
-            ? Math.max(
-                Math.abs(overlayBox.left - visualBox.left),
-                Math.abs(overlayBox.top - visualBox.top),
-                Math.abs(overlayBox.width - visualBox.width),
-                Math.abs(overlayBox.height - visualBox.height),
-              )
-            : null,
         phase,
         sourceWidth: box.width,
         sourceHeight: box.height,
@@ -133,27 +115,10 @@ async function finishObservation(page: Page) {
 function expectSingleOwner(samples: Sample[], overlayExpected = true) {
   expect(samples.length).toBeGreaterThan(4)
   for (const sample of samples) {
-    // About intentionally reveals its copy over the landed portrait. A captured
-    // hover portrait can crossfade at this same handoff. Both layers must align
-    // and remain opaque as one composite; the grid source stays hidden.
-    if (sample.phase === 'revealing' && sample.portrait) {
-      expect(sample.source).toBe(false)
-      expect(sample.viewer).toBe(true)
-      expect(sample.viewerOpacity).toBeCloseTo(1, 3)
-      if (sample.overlay) {
-        expect(sample.overlayAlignment).not.toBeNull()
-        expect(sample.overlayAlignment!).toBeLessThan(0.5)
-        expect(
-          sample.overlayOpacity +
-            sample.viewerOpacity * (1 - sample.overlayOpacity),
-        ).toBeCloseTo(1, 3)
-      }
-    } else {
-      expect(
-        Number(sample.source) + Number(sample.overlay) + Number(sample.viewer),
-        'Outside the aligned About reveal, each paint has one selected-media owner',
-      ).toBe(1)
-    }
+    expect(
+      Number(sample.source) + Number(sample.overlay) + Number(sample.viewer),
+      'Each paint has one selected-media owner',
+    ).toBe(1)
   }
   expect(samples.some(sample => sample.overlay)).toBe(overlayExpected)
   expect(samples.some(sample => sample.viewer && sample.phase === 'open')).toBe(
@@ -200,7 +165,7 @@ async function expectArrow(page: Page, name: string) {
     .toContain(name)
 }
 
-const route = '/work'
+const route = '/'
 
 for (const video of [false, true]) {
   test(`${route} hands off one ${video ? 'video frame' : 'image'} and restores stable source geometry`, async ({
@@ -208,8 +173,10 @@ for (const video of [false, true]) {
     isMobile,
   }) => {
     await ready(page, route)
-    const slug = video ? 'aarons-toolbox' : 'about-me'
+    const slug = video ? 'aarons-toolbox' : 'freshbooks'
     const subject = page.locator(`[data-mosaic-project="${slug}"]`)
+    await subject.scrollIntoViewIfNeeded()
+    await subject.focus()
     if (video) {
       await expect(
         subject.locator('[data-mosaic-video-state]'),
@@ -221,29 +188,9 @@ for (const video of [false, true]) {
     await subject.evaluate(element => (element as HTMLElement).blur())
     await settle(subject)
     await observe(page, slug)
-    // Activate before the 500 ms grid fit transition completes.
-    const openingSnapshot = await subject.evaluate(async element => {
-      ;(element as HTMLElement).focus()
-      await new Promise<void>(resolve =>
-        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-      )
-      const portrait = element.querySelector('[data-mosaic-portrait]')
-      const base = portrait?.querySelector<HTMLImageElement>('img')
-      const hover = portrait?.querySelector<HTMLImageElement>(
-        '[data-mosaic-portrait-hover]',
-      )
-      // A decoded visible portrait overlay is captured into a canvas so its
-      // painted blend survives the handoff, including the touch portrait.
-      const compositePortrait = Boolean(
-        base?.complete &&
-        base.naturalWidth &&
-        hover?.complete &&
-        hover.naturalWidth &&
-        Number(getComputedStyle(hover).opacity) > 0,
-      )
-      ;(element as HTMLButtonElement).click()
-      return compositePortrait ? 'CANVAS' : 'IMG'
-    })
+    // Activate while focus is still changing the card framing.
+    await subject.focus()
+    await subject.press('Enter')
     const viewer = page.locator('.yarl__root')
     await expect(viewer).toHaveAttribute('data-mosaic-transition-state', 'open')
     await page.waitForFunction(() =>
@@ -260,14 +207,8 @@ for (const video of [false, true]) {
       await page.keyboard.press('Escape')
     } else {
       await expect(
-        viewer.getByRole('heading', { name: /I design and build interfaces/ }),
+        viewer.getByRole('slider', { name: 'Before and after comparison' }),
       ).toBeVisible()
-      await expect(
-        viewer.getByRole('article', { name: 'Biography' }),
-      ).toBeVisible()
-      await expect(
-        viewer.getByRole('button', { name: 'Zoom in', exact: true }),
-      ).toHaveCount(0)
       // Moving to the close button removes the source's pointer hover.
       await page
         .getByRole('button', { name: 'Close viewer', exact: true })
@@ -283,7 +224,7 @@ for (const video of [false, true]) {
     )
     expect(openingFrames.length).toBeGreaterThan(0)
     for (const sample of openingFrames)
-      expect(sample.overlayType).toBe(video ? 'CANVAS' : openingSnapshot)
+      expect(sample.overlayType).toBe('CANVAS')
     expect(samples.filter(sample => sample.videoReplaced)).toEqual([])
     const lastViewer = samples.findLastIndex(sample => sample.phase !== null)
     const restored = samples
@@ -325,13 +266,13 @@ test(`${route} reverses a close and ignores arrow navigation until ownership set
   await subject.press('Enter')
   const viewer = page.locator('.yarl__root')
   await expectArrow(page, 'opening-arrow')
-  await expect(page).toHaveURL(`${route}/loopio`)
+  await expect(page).toHaveURL('/work/loopio')
   await expect(viewer).toHaveAttribute('data-mosaic-transition-state', 'open')
   await armArrow(page, 'closing', 'reverse', true)
   await page.keyboard.press('Escape')
   await expectArrow(page, 'reverse')
   await expect(viewer).toHaveAttribute('data-mosaic-transition-state', 'open')
-  await expect(page).toHaveURL(`${route}/loopio`)
+  await expect(page).toHaveURL('/work/loopio')
   await armArrow(page, 'closing', 'closing-arrow')
   await page.keyboard.press('Escape')
   await expectArrow(page, 'closing-arrow')
@@ -349,9 +290,9 @@ test('reduced motion transfers single ownership without a spatial overlay', asyn
 }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await ready(page, '/work')
-  const subject = page.locator('[data-mosaic-project="about-me"]')
+  const subject = page.locator('[data-mosaic-project="freshbooks"]')
   await subject.focus()
-  await observe(page, 'about-me')
+  await observe(page, 'freshbooks')
   await subject.press('Enter')
   await expect(page.locator('.yarl__root')).toHaveAttribute(
     'data-mosaic-transition-state',

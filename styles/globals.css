@@ -3,6 +3,17 @@
 @plugin "@tailwindcss/forms";
 @plugin "@tailwindcss/typography";
 
+@layer base {
+  p {
+    text-wrap: balance;
+    text-wrap: pretty;
+  }
+}
+
+:root {
+  --portfolio-project-glow: radial-gradient(ellipse closest-side, white, transparent);
+}
+
 @theme {
   --color-resume-paper: var(--portfolio-neutral-50);
   --color-resume-ink: var(--portfolio-neutral-950);
@@ -60,16 +71,17 @@ body {
 }
 
 :root {
-  color-scheme: only light;
+  color-scheme: light dark;
   --portfolio-accent: var(--portfolio-red-600);
-  --portfolio-surface: var(--portfolio-surface-light);
-  --portfolio-text: var(--portfolio-neutral-950);
-  --portfolio-text-body: var(--portfolio-neutral-700);
-  --portfolio-text-dimmed: var(--portfolio-neutral-500);
-  --portfolio-shaded: var(--portfolio-neutral-200);
-  --portfolio-shaded-hover: var(--portfolio-neutral-300);
-  --portfolio-border: var(--portfolio-neutral-300);
-  --portfolio-field: var(--portfolio-neutral-100);
+  --portfolio-accent-hover: var(--portfolio-red-800);
+  --portfolio-surface: light-dark(var(--portfolio-surface-light), var(--portfolio-surface-dark));
+  --portfolio-text: light-dark(var(--portfolio-neutral-950), var(--portfolio-neutral-50));
+  --portfolio-text-body: light-dark(var(--portfolio-neutral-700), var(--portfolio-neutral-200));
+  --portfolio-text-dimmed: light-dark(var(--portfolio-neutral-500), var(--portfolio-neutral-400));
+  --portfolio-shaded: light-dark(var(--portfolio-neutral-200), var(--portfolio-neutral-800));
+  --portfolio-shaded-hover: light-dark(var(--portfolio-neutral-300), var(--portfolio-neutral-700));
+  --portfolio-border: light-dark(var(--portfolio-neutral-300), var(--portfolio-neutral-700));
+  --portfolio-field: light-dark(var(--portfolio-neutral-100), var(--portfolio-neutral-900));
   --portfolio-surface-translucent: color-mix(
     in srgb,
     var(--portfolio-surface) 90%,
@@ -81,6 +93,9 @@ body {
     transparent
   );
 }
+
+:root[data-display-mode='light'] { color-scheme: light; }
+:root[data-display-mode='dark'] { color-scheme: dark; }
 
 /* Scale Font Awesome's 1.25em glyph canvas to 75% without shrinking its square slot. */
 [data-portfolio-icon] > .portfolio-icon-glyph {

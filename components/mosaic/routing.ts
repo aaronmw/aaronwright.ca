@@ -1,6 +1,5 @@
 import type { MosaicProject } from './types'
 
-export type ExperimentBasePath = '/work' | '/gallery' | '/one-pager'
 export type MosaicSearchParams = Record<string, string | string[] | undefined>
 const viewerParameters = ['project', 'slide', 'modal', 'zoom']
 
@@ -17,9 +16,8 @@ export function findMosaicProject(slug: string, projects: MosaicProject[]) {
 export function readMosaicLocation(
   pathname: string,
   projects: MosaicProject[],
-  basePath: ExperimentBasePath = '/work',
 ) {
-  const match = new RegExp(`^${basePath}/([^/]+)/?$`).exec(pathname)
+  const match = /^\/work\/([^/]+)\/?$/.exec(pathname)
   if (!match) return null
   let slug: string
   try {
@@ -28,7 +26,7 @@ export function readMosaicLocation(
     return null
   }
   const project = findMosaicProject(slug, projects)
-  return project?.media.length ? { project, index: 0 } : null
+  return project?.media.length && !project.about ? { project, index: 0 } : null
 }
 
 export function mosaicSearchParams(search: MosaicSearchParams) {
@@ -52,26 +50,25 @@ export function cleanMosaicSearchParams(search: string | URLSearchParams) {
 }
 
 export function mosaicUrl(
-  basePath: ExperimentBasePath,
   project?: MosaicProject,
   search: string | URLSearchParams = '',
 ) {
   const params = cleanMosaicSearchParams(search)
-  const path = project
-    ? `${basePath}/${encodeURIComponent(canonicalMosaicSlug(project.slug))}`
-    : basePath
+  const path =
+    project && !project.about
+      ? `/work/${encodeURIComponent(canonicalMosaicSlug(project.slug))}`
+      : '/'
   const query = params.toString()
-  return `${path}${query ? `?${query}` : ''}`
+  return `${path}${query ? `?${query}` : ''}${project?.about ? '#about' : ''}`
 }
 
 export function legacyMosaicRedirectUrl(
   search: MosaicSearchParams,
   projects: MosaicProject[],
-  basePath: ExperimentBasePath = '/work',
 ) {
   const params = mosaicSearchParams(search)
   const requested = params.get('project')
   const project = requested ? findMosaicProject(requested, projects) : undefined
   if (requested && !project) return null
-  return mosaicUrl(basePath, project, params)
+  return mosaicUrl(project, params)
 }

@@ -1,23 +1,3 @@
-.logo {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  z-index: 1;
-  display: grid;
-  place-items: center;
-  width: calc(var(--mosaic-logo-size) * 3);
-  height: calc(var(--mosaic-logo-size) * 3);
-  color: var(--portfolio-accent-decoration);
-  background: var(--portfolio-surface);
-  opacity: 0;
-}
-
-.logo:focus-visible {
-  outline: 2px solid var(--portfolio-text);
-  outline-offset: 2px;
-}
-
 .loading {
   position: fixed;
   inset: 0;
@@ -26,6 +6,26 @@
   place-items: center;
   /* Keep the held source visible while the viewer chunk loads. */
   color: var(--portfolio-accent-decoration);
+}
+
+.loadingStage {
+  display: grid;
+  position: absolute;
+  inset: 0 0 var(--slide-strip-space, 0px);
+  place-items: center;
+}
+
+.loadingDock {
+  background: var(--portfolio-surface);
+  border-inline-end: var(--project-dock-rail) solid
+    var(--portfolio-accent-decoration);
+}
+@media (orientation: portrait) {
+  .loadingDock {
+    border-inline-end: 0;
+    border-block-start: var(--project-dock-rail) solid
+      var(--portfolio-accent-decoration);
+  }
 }
 
 .loadingIndicator {

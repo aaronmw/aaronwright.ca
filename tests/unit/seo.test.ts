@@ -20,30 +20,27 @@ import {
 import sitemap from '../../app/sitemap'
 import robots from '../../app/robots'
 
-vi.mock('@/components/mosaic/MosaicPortfolio', () => ({
-  MosaicPortfolio: () => null,
-}))
 vi.mock('@/lib/portfolioFonts', () => ({
   portfolioFont: { className: '', variable: '' },
 }))
 
 import ProjectPage, {
   generateMetadata,
-} from '../../app/work/[workSlug]/[[...screenshotSlug]]/page'
+} from '../../app/(portfolio)/work/[workSlug]/[[...screenshotSlug]]/page'
 import { GET, generateStaticParams } from '../../app/og/[slug]/route'
 
 describe('portfolio search and share metadata', () => {
   it('gives the homepage complete social metadata without inheriting nested defaults', () => {
-    const metadata = getPortfolioMetadata('/work?utm_source=message')!
+    const metadata = getPortfolioMetadata('/?utm_source=message')!
     expect(metadata).toMatchObject({
       title: { absolute: HOME_SEO.title },
       description: HOME_SEO.description,
-      alternates: { canonical: `${SITE_URL}/work` },
+      alternates: { canonical: `${SITE_URL}/` },
       openGraph: {
         title: HOME_SEO.title,
         description: HOME_SEO.description,
         siteName: 'Aaron M. Wright',
-        url: `${SITE_URL}/work`,
+        url: `${SITE_URL}/`,
         type: 'website',
         images: [
           {
@@ -65,7 +62,7 @@ describe('portfolio search and share metadata', () => {
     expect(mosaicSeoCopy()).toEqual(HOME_SEO)
   })
 
-  it.each(portfolioSlides)(
+  it.each(portfolioSlides.filter(project => project.slug !== 'about-me'))(
     'keeps legacy $slug SEO copy and canonicalizes its slide/query variants',
     project => {
       const base = `/work/${project.slug}`
@@ -100,7 +97,7 @@ describe('portfolio search and share metadata', () => {
     },
   )
 
-  it.each(mosaicProjects)(
+  it.each(mosaicProjects.filter(project => !project.about))(
     'provides canonical metadata and share cards for the grid project $slug',
     project => {
       const slug = canonicalMosaicSlug(project.slug)
@@ -213,22 +210,22 @@ describe('portfolio search and share metadata', () => {
       searchParams: Promise.resolve({}),
     }
     await expect(generateMetadata(legacyAboutProps)).resolves.toMatchObject({
-      alternates: { canonical: `${SITE_URL}/work/about-me` },
+      alternates: { canonical: `${SITE_URL}/` },
     })
     await expect(ProjectPage(legacyAboutProps)).rejects.toMatchObject({
-      digest: 'NEXT_REDIRECT;replace;/work/about-me;308;',
+      digest: 'NEXT_REDIRECT;replace;/#about;308;',
     })
   })
 
-  it('lists only the eleven canonical portfolio pages', () => {
+  it('lists only the ten canonical portfolio pages', () => {
     expect(sitemap().map(entry => entry.url)).toEqual([
-      `${SITE_URL}/work`,
-      ...mosaicProjects.map(
+      `${SITE_URL}/`,
+      ...mosaicProjects.filter(project => !project.about).map(
         project => `${SITE_URL}/work/${canonicalMosaicSlug(project.slug)}`,
       ),
     ])
-    expect(sitemap()).toHaveLength(11)
-    expect(new Set(sitemap().map(entry => entry.url)).size).toBe(11)
+    expect(sitemap()).toHaveLength(10)
+    expect(new Set(sitemap().map(entry => entry.url)).size).toBe(10)
     expect(robots().sitemap).toBe(`${SITE_URL}/sitemap.xml`)
   })
 

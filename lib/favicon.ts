@@ -21,8 +21,8 @@ const LOGO_COORDS = [
   [5, 5],
 ]
 
-export function faviconDataUrl() {
-  const background = portfolioSurfaceColors.light
+export function faviconDataUrl(mode: keyof typeof portfolioSurfaceColors = 'light') {
+  const background = portfolioSurfaceColors[mode]
   const squares = LOGO_COORDS.map(
     ([x, y]) =>
       `<rect x="${x}" y="${y}" width="1" height="1" fill="${portfolioAccentColor}"/>`,

@@ -18,7 +18,7 @@ export function galleryBlurbPaths(
   return { closed: rectangle(origin, origin), open: rectangle(0, width) }
 }
 
-/** Fixed-height ink expands first; the black panel/text then fade over red ink. */
+/** Accent ink expands first, then the panel and its content fade in. */
 export function createGalleryBlurbTimeline(
   ink: RectangleInkElements,
   panel: HTMLElement,
@@ -48,8 +48,7 @@ export function createGalleryBlurbTimeline(
     )
   })
   timeline.addLabel('filled')
-  // Compositing the opaque black panel over red produces the fill colour fade
-  // on the same clock as all white content, without changing its layout.
+  // Fade the opaque panel over the accent on the same clock as its content.
   timeline.fromTo(
     panel,
     { opacity: 0 },

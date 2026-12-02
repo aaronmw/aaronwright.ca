@@ -2,6 +2,13 @@ import type { ComparisonState, MosaicProjectCopy } from './types'
 
 export { comparisonFrame } from '../comparison/types'
 
+export const comparisonSides = ['before', 'after'] as const
+
+export function comparisonSide(value: number, previous: ComparisonState = 'before') {
+  if (value === 50) return previous === 'after' ? 'after' : 'before'
+  return value > 50 ? 'before' : 'after'
+}
+
 export function comparisonState(
   before: number,
   previous: ComparisonState = 'midpoint',

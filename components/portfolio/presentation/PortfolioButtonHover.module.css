@@ -2,9 +2,10 @@
   background: var(--portfolio-shaded);
 }
 
-/* Filled actions are always red; pressed controls are red only when selected. */
+/* The darker fill has its own foreground in a project palette. */
 .filled:hover:not(:disabled):not([aria-disabled='true']),
 .pressed[aria-pressed='true']:hover:not(:disabled):not([aria-disabled='true']) {
-  background: var(--portfolio-red-800);
+  background: var(--portfolio-accent-hover);
+  --portfolio-on-accent: var(--portfolio-on-accent-hover);
   text-decoration: none;
 }

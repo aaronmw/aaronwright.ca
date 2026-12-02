@@ -38,6 +38,27 @@ QA retains the October 1 port-zero fix: `next start --hostname 127.0.0.1 --port 
 lets the OS bind an available port atomically, then the runner reads its reported
 address. See [Node's port-zero behavior](https://nodejs.org/api/net.html#serverlistenport-host-backlog-callback).
 
+## One-pager cutover — November 27, 2026
+
+The homepage now contains the biography and nine project cards. Project links
+keep their `/work/<slug>` URLs. The grid, shelf, packing/crop editors and modal
+biography are retired. The public appearance control follows System or a saved
+Light/Dark override. Development uses the shared settings panel and inline
+Markdown editors. The older cutover notes below describe historical contracts.
+
+Project details now dock to the left in landscape and below the slide in portrait.
+The toggle-notes journey checks the shared edge with the slide and the collapsed
+logo-width rail. This replaces the corner-placement animation contract. Slide and
+comparison-phase drawers follow the active media and can also select it.
+
+Version 4 measures homepage entry, opening a project, toggling Notes, video
+controls, returning to the list and reading the inline biography. The last
+journey replaces opening a separate About viewer. The browser suite checks the
+one-pager, its public appearance choices, transitions, canonical links and
+production isolation. Existing profiles, repetitions and budgets still apply.
+Historical receipts and the accepted baseline retain their original fingerprint.
+A new browser run and reviewed measurements are required before release.
+
 ## Grid cutover — October 29, 2026
 
 The approved release replaces the carousel portfolio with the ten-project grid
@@ -97,38 +118,21 @@ its outcome and any remaining visual acceptance in the release evidence.
 
 ## Routes and visitor behavior
 
-- `/work` is the canonical, indexable grid. Its ten project pages are
-  `/work/about-me`, `/work/loopio`, `/work/freshbooks`, `/work/cycles-dot-money`,
-  `/work/informal-systems`, `/work/aarons-toolbox`, `/work/nextphrase`,
-  `/work/age-dot-fund`, `/work/radio-app`, and `/work/gift-exchanges`.
-  NextPhrase keeps the internal `nextphrase-dot-app` identity while publishing
-  `/work/nextphrase`. Canonical metadata and sitemap contain the public paths.
-- `/grid-version` and `/v2` permanently redirect to `/work` or the requested
-  project. Recognized legacy media/detail paths redirect to their project.
-  Unknown projects and unknown media paths return 404. The obsolete query
-  `slide` falls back to the project's one media item, as before.
-- Redirects discard `project`, `slide`, `modal`, and `zoom`, while preserving
-  unrelated query parameters, including repeated keys.
-- Opening and closing a project uses native history without remounting the grid.
-  Back, Forward, refresh, and direct links preserve the intended viewer state.
-  Browser titles follow the selected project. Closing restores the triggering
-  tile's keyboard focus. Escape closes; arrow keys do not navigate media.
-- Each project has one media item. There is no image navigation or zoom.
-  Inline, muted videos pause behind the viewer and resume on return. The viewer
-  supports pause/resume and seeking. Clicking its video toggles playback and
-  flashes a large matching pause/play icon; reaching the end pauses without a
-  flash or loop.
-  Reduced motion retains still posters and
-  initially paused viewer video.
-- Notes starts as one stroke-sized square at its control, travels rigidly to the
-  panel's bottom-left, then unfolds the other three corners clockwise. Closing
-  retraces that sequence. Rapid reversals must preserve the current timeline and
-  settle to the final request without leaving stale inert content.
-- Notes retains a 1.625 line-height. Inline prose links have no resting underline;
-  hover and keyboard focus reveal it. About uses its current biography/portrait
-  layout and shares the viewer's close/focus lifecycle.
-- All ten packed project targets remain inside each matrix viewport, with usable
-  hit targets and no page overflow. Development controls are absent in production.
+- The canonical homepage at `/` includes the introduction, biography and nine
+  projects. `/work` also serves it for existing bookmarks and cached root redirects.
+- Each project has a canonical `/work/<slug>` page. Old layout URLs resolve to
+  the same portfolio. About links lead to `/#about`. Valid legacy slide URLs
+  resolve to their project. Unknown project and slide URLs return 404.
+- Redirects retain unrelated query values, including repeated keys. Viewer
+  navigation uses native history. Back, Forward, refresh, close and direct
+  entry preserve the project URL and restore the triggering card when applicable.
+- All nine cards are reachable by scrolling and keyboard. The viewer supports
+  slide navigation, before/after comparisons, Notes and video playback.
+  A background video plays only when eligible and pauses behind the viewer.
+  Reduced motion shows static previews and opens videos paused.
+- System follows the OS. Explicit Light and Dark choices persist across reloads
+  and apply to both the page and its viewer. The gear and editable Markdown are
+  development features. Production shows the published copy.
 
 ## Conditions
 
@@ -149,23 +153,17 @@ physical phone's GPU, thermal state, browser chrome, or ergonomics.
 
 | ID             | Visitor action                            | Required outcome                                                                                                                              |
 | -------------- | ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| cold-entry     | Open `/work` with an empty cache.         | Fonts are ready; all ten packed cells have arrived, their media is ready, surfaces are visible, and controls are interactive.                 |
-| open-project   | Open Loopio.                              | `/work/loopio`, completed viewer transition, ready media, and visible project Notes.                                                          |
-| toggle-notes   | Hide then show Notes.                     | Both motion sequences finish; final Notes content is visible and interactive.                                                                 |
-| video-controls | Pause, seek to the midpoint, then resume. | Actual media state agrees with controls; seeking completes near the requested position and playback resumes.                                  |
-| close-viewer   | Close Loopio.                             | Viewer is removed, `/work` is restored, the grid is ready, and Loopio is usable again. Keyboard-open focus restoration is covered separately. |
-| open-about     | Open About.                               | `/work/about-me`, completed transition, decoded portrait, and visible biography.                                                              |
+| cold-entry     | Open `/` with an empty cache. | Fonts are ready, the introduction is visible, and all nine project controls have layout. |
+| open-project   | Open Informal Systems. | The viewer opens on `/work/informal-systems` with ready media and visible Notes. |
+| toggle-notes   | Minimize and reopen Notes. | Both animations finish and the content becomes interactive again. |
+| video-controls | Pause, seek to the midpoint, then resume. | Playback pauses and resumes at the requested position. |
+| close-viewer   | Close Informal Systems. | The viewer exits and the homepage becomes interactive again. |
+| read-biography | Scroll to the biography. | The biography and contact link are visible on the homepage. |
 
-Readiness is explicit UI state sampled on animation frames. It does not use
-network-idle: nine background videos intentionally loop. Viewer readiness requires
-its open phase, ready media and completed Notes animation. Notes readiness checks
-requested expansion, settled collapse, visibility and accessible state together.
-
-Each task then observes fixed grid/viewer/panel geometry for 200 ms. The observer
-ignores video frames, playback time, segmented crop changes and infinite timelines;
-those must not prevent settlement. Viewer and Notes motion expose completion
-state, while restored focus-media geometry remains observable. Cold-entry uses
-animation-frame readiness instead of locator retry backoff to delimit timing.
+Readiness uses frame samples of the actual controls, media and Notes. Each
+task observes page, viewer and panel geometry for 200 ms. Video playback and
+segmented crop changes do not prevent settlement. Cold entry uses frame-based
+readiness to avoid including assertion retry intervals in its timing.
 Functional assertions after the sample still block the receipt if they fail.
 
 JavaScript exceptions, console errors, and same-origin HTTP errors fail a measured

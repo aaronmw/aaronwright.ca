@@ -161,7 +161,7 @@ try {
       )?.[1]
       if (baseURL) {
         try {
-          const response = await fetch(`${baseURL}/work`, {
+          const response = await fetch(`${baseURL}/`, {
             signal: AbortSignal.timeout(1000),
           })
           if (response.ok) break
@@ -186,7 +186,7 @@ try {
           'exec',
           'playwright',
           'test',
-          'mosaic.spec.ts',
+          'onePager.spec.ts',
           'mosaicTransition.spec.ts',
           'mosaicRoutes.spec.ts',
           'mosaicRelease.spec.ts',

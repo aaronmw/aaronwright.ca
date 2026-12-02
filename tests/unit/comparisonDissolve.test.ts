@@ -18,6 +18,33 @@ function blocks(field: Field) {
 }
 
 describe('logo-sized comparison dissolve', () => {
+  it('reveals opposite wedges above and below a stationary handle when the divider leans', () => {
+    const field = createComparisonPixelField(100, 100, 50, 50)
+    field.move(50, 0, -0.2)
+    const wedges: unknown[] = []
+    field.forEachActive(
+      (column, row, _before, _detail, left, width, before, clip) =>
+        wedges.push({ column, row, left, width, before, clip }),
+    )
+    expect(wedges).toEqual([
+      {
+        column: 1,
+        row: 0,
+        left: 50,
+        width: 10,
+        before: true,
+        clip: { leftTop: 50, leftBottom: 50, rightTop: 60, rightBottom: 50 },
+      },
+      {
+        column: 0,
+        row: 1,
+        left: 40,
+        width: 10,
+        before: false,
+        clip: { leftTop: 50, leftBottom: 40, rightTop: 50, rightBottom: 50 },
+      },
+    ])
+  })
   it('reveals every row at the rigid boundary and clips fills to the crossed area', () => {
     const field = createComparisonPixelField(100, 65, 30, 50)
     field.move(55, 0)
@@ -179,7 +206,7 @@ describe('logo-sized comparison dissolve', () => {
   })
 })
 
-function fixture(reduced = false) {
+function fixture(reduced = false, initialSlope = 0) {
   vi.useFakeTimers()
   vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) =>
     setTimeout(() => callback(performance.now()), 16),
@@ -200,6 +227,13 @@ function fixture(reduced = false) {
       globalCompositeOperation: 'source-over',
       imageSmoothingEnabled: true,
       fillStyle: '',
+      save: vi.fn(),
+      restore: vi.fn(),
+      beginPath: vi.fn(),
+      moveTo: vi.fn(),
+      lineTo: vi.fn(),
+      closePath: vi.fn(),
+      clip: vi.fn(),
       drawImage: vi.fn((...args: unknown[]) => {
         images.push({ args, alpha: drawing.globalAlpha })
       }),
@@ -292,6 +326,7 @@ function fixture(reduced = false) {
     pixel as unknown as HTMLElement,
     50,
     true,
+    initialSlope,
   )!
   return {
     owner,
@@ -318,6 +353,35 @@ afterEach(() => {
 })
 
 describe('single-canvas dissolve ownership', () => {
+  it('starts at the resting diagonal and sweeps across upright pixel rows', () => {
+    const { owner, drawing, canvas } = fixture(false, 1)
+    owner.update(50, true, 1)
+    expect(canvas.hidden).toBe(true)
+    owner.update(75, true, 1)
+    // At 2× resolution each 30px square occupies a fixed 60px raster row.
+    expect(drawing.lineTo).toHaveBeenCalledWith(120, 0)
+    expect(drawing.lineTo).toHaveBeenCalledWith(180, 60)
+    expect(drawing.lineTo).toHaveBeenCalledWith(240, 120)
+    expect(drawing.images.length).toBeGreaterThan(0)
+    for (const { args } of drawing.images) {
+      expect([0, 60]).toContain(args[6])
+      expect(args[8]).toBe(60)
+    }
+    owner.destroy()
+  })
+  it('clips both pixel effects to the slanted reveal at display resolution', () => {
+    const { owner, drawing } = fixture()
+    owner.update(50, true, -0.2)
+    expect(drawing.images.length).toBeGreaterThan(0)
+    expect(drawing.fills.length).toBeGreaterThan(0)
+    // At 2× density the divider runs through (132, 0), (120, 60), (108, 120).
+    expect(drawing.lineTo).toHaveBeenCalledWith(132, 0)
+    expect(drawing.lineTo).toHaveBeenCalledWith(120, 60)
+    expect(drawing.lineTo).toHaveBeenCalledWith(108, 120)
+    expect(drawing.clip).toHaveBeenCalledTimes(drawing.save.mock.calls.length * 2)
+    expect(drawing.restore).toHaveBeenCalledTimes(drawing.save.mock.calls.length)
+    owner.destroy()
+  })
   it('reveals Before as full-detail grayscale tiles fading to colour, caching the screenshot once', async () => {
     const {
       owner,

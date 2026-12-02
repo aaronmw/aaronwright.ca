@@ -1,0 +1,54 @@
+.shell {
+  --project-dock-rail: calc(5 * var(--logo-stroke-width));
+  --project-dock-expanded-width: min(40vw, clamp(18rem, 30vw, 27rem));
+  --project-dock-size: var(--project-dock-expanded-width);
+  --project-dock-bottom: 0px;
+  display: grid;
+  width: 100%;
+  height: 100%;
+  grid-template-areas: 'details stage';
+  grid-template-columns: var(--project-dock-size) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+
+@media (orientation: portrait) {
+  .shell {
+    --project-dock-expanded-width: 100%;
+    --project-dock-size: 40dvh;
+    --project-dock-bottom: var(--project-dock-size);
+    grid-template-areas: 'stage' 'details';
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) var(--project-dock-size);
+  }
+}
+
+.shell[data-expanded='false'] {
+  --project-dock-size: var(--project-dock-rail);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .shell {
+    transition-property: grid-template-columns, grid-template-rows;
+    transition-duration: var(--portfolio-motion-viewer-chrome, 240ms);
+    transition-timing-function: ease;
+  }
+}
+
+.stage {
+  --viewer-stage-width: 100cqw;
+  --viewer-stage-height: 100cqh;
+  grid-area: stage;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  container-type: size;
+  overflow: hidden;
+}
+
+.details {
+  grid-area: details;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+}

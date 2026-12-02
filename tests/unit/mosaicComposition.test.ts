@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import {
   getMosaicGeometry,
@@ -158,10 +157,6 @@ describe('mosaic composition geometry', () => {
 
 describe('mosaic composition configuration and export', () => {
   it('retains the approved landscape crops as shared defaults', () => {
-    const gridCss = readFileSync('components/mosaic/Mosaic.module.css', 'utf8')
-    expect(gridCss).toMatch(
-      /\.grid \{[^}]*box-sizing: border-box;[^}]*flex: 1;[^}]*min-height: 0;[^}]*padding: var\(--mosaic-gap\);[^}]*gap: var\(--mosaic-gap\);/,
-    )
     // Current authored grid: centered demo videos, retained Toolbox/NextPhrase crops,
     // and the three additional projects. Tuple: focal x/y, zoom, target x/y.
     const expected: Record<string, number[]> = {

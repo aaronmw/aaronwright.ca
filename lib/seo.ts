@@ -72,9 +72,9 @@ export function getPortfolioMetadata(path: string): Metadata | null {
   const url = new URL(path, SITE_URL)
   if (url.origin !== SITE_URL) return null
   const segments = url.pathname.split('/').filter(Boolean)
+  if (!segments.length || (segments.length === 1 && segments[0] === 'work'))
+    return buildMetadata(HOME_SEO, '/', 'portfolio')
   if (segments[0] !== 'work' || segments.length > 3) return null
-  if (segments.length === 1)
-    return buildMetadata(HOME_SEO, '/work', 'portfolio')
 
   const slug = canonicalMosaicSlug(segments[1])
   const project = getShareProject(slug)
@@ -92,5 +92,6 @@ export function getPortfolioMetadata(path: string): Metadata | null {
     if (!knownMedia && !knownLegacySlide && !legacyAboutOverview) return null
   }
 
+  if (project.about) return buildMetadata(HOME_SEO, '/', 'portfolio')
   return buildMetadata(mosaicSeoCopy(project), `/work/${slug}`, slug)
 }

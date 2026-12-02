@@ -1,5 +1,6 @@
 import { createComparisonPixelField } from './comparisonPixelField'
 import { comparisonPixelAverages } from './comparisonPixelAverages'
+import { clipComparisonSide } from './types'
 
 /** Progressive enhancement over the CSS comparison; no image requests or input ownership. */
 export function createComparisonDissolve(
@@ -10,11 +11,13 @@ export function createComparisonDissolve(
   pixel: HTMLElement,
   initialValue: number,
   initialEnabled: boolean,
+  initialSlope = 0,
 ) {
   const context = canvas.getContext('2d')
   if (!root || !before || !after || !context) return null
   const motion = matchMedia('(prefers-reduced-motion: reduce)')
   let value = initialValue
+  let slope = initialSlope
   let enabled = initialEnabled
   let destroyed = false
   let frame = 0
@@ -33,7 +36,7 @@ export function createComparisonDissolve(
     if (frame) cancelAnimationFrame(frame)
     frame = 0
     canvas.hidden = true
-    field?.reset(value)
+    field?.reset(value, slope)
   }
   function permitted() {
     return enabled && !motion.matches && !document.hidden
@@ -55,6 +58,7 @@ export function createComparisonDissolve(
     canvas.width = Math.round(width * ratio)
     canvas.height = Math.round(height * ratio)
     field = createComparisonPixelField(width, height, cell, value)
+    field.reset(value, slope)
   }
   function prepareAverages() {
     if (averages !== undefined || !field) return
@@ -142,6 +146,7 @@ export function createComparisonDissolve(
         left,
         revealedWidth,
         revealingBefore,
+        clip,
       ) => {
         if (!revealedWidth) return
         const x = left * scaleX
@@ -149,12 +154,36 @@ export function createComparisonDissolve(
         const tileWidth = revealedWidth * scaleX
         const tileHeight =
           Math.min(field!.cellSize, height - row * field!.cellSize) * scaleY
-        drawing.globalAlpha = 1 - detail
         if (revealingBefore) {
           prepareGrayscale()
           if (!grayscale) return
+        } else {
+          prepareAverages()
+          if (!averages) return
+        }
+        if (clip) {
+          drawing.save()
+          clipComparisonSide(
+            drawing,
+            canvas.width,
+            clip.leftTop * scaleX,
+            clip.leftBottom * scaleX,
+            y,
+            y + tileHeight,
+          )
+          clipComparisonSide(
+            drawing,
+            0,
+            clip.rightTop * scaleX,
+            clip.rightBottom * scaleX,
+            y,
+            y + tileHeight,
+          )
+        }
+        drawing.globalAlpha = 1 - detail
+        if (revealingBefore) {
           drawing.drawImage(
-            grayscale,
+            grayscale!,
             x,
             y,
             tileWidth,
@@ -164,12 +193,11 @@ export function createComparisonDissolve(
             tileWidth,
             tileHeight,
           )
+          if (clip) drawing.restore()
           painted = true
           return
         }
-        prepareAverages()
-        if (!averages) return
-        const [beforeColors, afterColors] = averages
+        const [beforeColors, afterColors] = averages!
         const index = (row * field!.columns + column) * 3
         const color = (channel: number) =>
           Math.round(
@@ -189,6 +217,7 @@ export function createComparisonDissolve(
         }
         drawing.fillStyle = `rgb(${enhance(red)} ${enhance(green)} ${enhance(blue)})`
         drawing.fillRect(x, y, tileWidth, tileHeight)
+        if (clip) drawing.restore()
         painted = true
       },
     )
@@ -206,7 +235,7 @@ export function createComparisonDissolve(
   }
   function draw(now: number) {
     if (!field) return false
-    field.move(value, now)
+    field.move(value, now, slope)
     field.advance(now)
     if (field.active && paint()) return true
     canvas.hidden = true
@@ -220,9 +249,10 @@ export function createComparisonDissolve(
   resize()
   return {
     settle: stop,
-    update(nextValue: number, nextEnabled: boolean) {
+    update(nextValue: number, nextEnabled: boolean, nextSlope = 0) {
       if (destroyed) return
       value = nextValue
+      slope = nextSlope
       enabled = nextEnabled
       if (
         !permitted() ||

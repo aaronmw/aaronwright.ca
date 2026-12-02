@@ -5,21 +5,25 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faArrowsLeftRight } from '@fortawesome/free-solid-svg-icons'
 import {
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useImperativeHandle,
   useRef,
   useState,
   type CSSProperties,
+  type ReactNode,
   type RefObject,
   type Ref,
 } from 'react'
 import {
   comparisonFrame,
+  defaultDividerHitboxWidth,
+  defaultDividerAngle,
   type ComparisonPair,
   type ComparisonImage as ImageData,
 } from './types'
 import { ComparisonDissolve } from './ComparisonDissolve'
-import { bindComparisonRange, comparisonInputBounds } from './comparisonInput'
+import { bindComparisonRange, comparisonDividerGeometry, comparisonInputBounds } from './comparisonInput'
 import styles from './ImageComparison.module.css'
 
 export type ImageComparisonProps = {
@@ -27,10 +31,16 @@ export type ImageComparisonProps = {
   comparison: ComparisonPair
   interactive?: boolean
   viewportControls?: boolean
+  dividerAngle?: number
+  hitboxWidth?: number
+  maxTilt?: number
   value?: number
   onChange?: (value: number) => void
+  onGrab?: () => void
   disabled?: boolean
   effectEnabled?: boolean
+  renderSideOverlay?: (side: keyof ComparisonPair, boundary: { top: number; bottom: number }) => ReactNode
+  onInteractiveReady?: () => void
   onReady?: () => void
   className?: string
 }
@@ -77,20 +87,30 @@ function ComparisonImage({
 
 function ComparisonControls({
   value,
+  geometry,
   onChange,
+  onGrab,
   disabled,
   frame,
   viewport,
+  maxTilt,
+  onTilt,
 }: {
   frame: RefObject<HTMLDivElement | null>
+  geometry: ReturnType<typeof comparisonDividerGeometry>
   value: number
   onChange: Props['onChange']
+  onGrab?: () => void
   disabled: boolean
   viewport: boolean
+  maxTilt: number
+  onTilt: (angle: number) => void
 }) {
   const input = useRef<HTMLInputElement>(null)
   const controls = useRef<HTMLDivElement>(null)
-  const [bounds, setBounds] = useState({ min: 0, max: 100, imageWidth: 0 })
+  const [sizes, setSizes] = useState({ imageWidth: 0, railWidth: 0 })
+  const railRatio = sizes.imageWidth ? sizes.railWidth / sizes.imageWidth : 1
+  const bounds = comparisonInputBounds(1, railRatio)
   const latest = useRef({ value, onChange })
   useLayoutEffect(() => {
     latest.current = { value, onChange }
@@ -102,21 +122,13 @@ function ComparisonControls({
     function measure() {
       const width = surface.getBoundingClientRect().width
       if (!width) return
-      // Both rails share a centre. Values remain image-relative so Notes,
-      // editors and the pixel effect continue to describe the visible image.
-      const { min, max } = comparisonInputBounds(
-        width,
-        rail.getBoundingClientRect().width,
-      )
-      setBounds(previous =>
-        previous.min === min &&
-        previous.max === max &&
-        previous.imageWidth === width
+      const railWidth = rail.getBoundingClientRect().width
+      if (!railWidth) return
+      setSizes(previous =>
+        previous.imageWidth === width && previous.railWidth === railWidth
           ? previous
-          : { min, max, imageWidth: width },
+          : { imageWidth: width, railWidth },
       )
-      const clamped = Math.max(min, Math.min(max, latest.current.value))
-      if (clamped !== latest.current.value) latest.current.onChange?.(clamped)
     }
     measure()
     const observer = new ResizeObserver(measure)
@@ -125,25 +137,36 @@ function ComparisonControls({
     return () => observer.disconnect()
   }, [frame, viewport])
   useEffect(() => {
+    if (disabled || !viewport || !sizes.imageWidth) return
+    const current = latest.current
+    const clamped = Math.max(bounds.min, Math.min(bounds.max, current.value))
+    if (clamped !== current.value) current.onChange?.(clamped)
+  }, [bounds.min, bounds.max, sizes.imageWidth, disabled, viewport])
+  useEffect(() => {
     // Child layout effects precede the parent frame's ref attachment. Bind
     // after the complete commit so the divider always owns its pointer events.
-    if (!input.current || !frame.current) return
+    if (disabled || !input.current || !frame.current || !controls.current) return
     return bindComparisonRange(
       input.current,
       frame.current,
       () => latest.current.value,
       value => latest.current.onChange?.(value),
+      { max: maxTilt, change: onTilt },
+      controls.current,
     )
-  }, [frame, bounds.min, bounds.max, bounds.imageWidth])
-  const revealed = Math.max(0, Math.min(100, value))
+  }, [frame, bounds.min, bounds.max, sizes.imageWidth, disabled, maxTilt, onTilt])
+  const revealed = Math.round(geometry.revealed)
   return (
     <div
       ref={controls}
       className={styles.controls}
       data-viewport={viewport || undefined}
+      data-angled={geometry.skew !== 0 || undefined}
+      onPointerDownCapture={onGrab}
       style={
         {
-          '--comparison-before': `${((value - bounds.min) / (bounds.max - bounds.min)) * 100}%`,
+          '--comparison-before': `${50 + (geometry.center - 50) / railRatio}%`,
+          '--rail-edge-offset': `${geometry.edgeOffset / railRatio}%`,
         } as CSSProperties
       }
     >
@@ -163,7 +186,7 @@ function ComparisonControls({
         value={value}
         disabled={disabled}
         aria-label="Before and after comparison"
-        aria-valuetext={`${Math.round(revealed)}% Before, ${100 - Math.round(revealed)}% After`}
+        aria-valuetext={`${revealed}% Before, ${100 - revealed}% After`}
         onChange={event => onChange?.(event.currentTarget.valueAsNumber)}
       />
     </div>
@@ -223,11 +246,17 @@ function ComparisonSurface({
   comparison,
   interactive = false,
   viewportControls = false,
+  hitboxWidth = defaultDividerHitboxWidth,
+  dividerAngle = defaultDividerAngle,
+  maxTilt = 0,
   value = 50,
   onChange,
+  onGrab,
   disabled,
   effectEnabled = true,
   onReady,
+  onInteractiveReady,
+  renderSideOverlay,
   className = '',
   ref,
   retry,
@@ -241,9 +270,19 @@ function ComparisonSurface({
     after: 'loading',
   })
   const [state, setState] = useState<LoadState>('loading')
+  const [tilt, setTilt] = useState(0)
   const frame = comparisonFrame(comparison)
-  const dividerValue = interactive ? value : 50
-  const before = Math.max(0, Math.min(100, dividerValue))
+  const ratio = frame.width / frame.height
+  const geometry = comparisonDividerGeometry(
+    interactive ? value : 50,
+    interactive ? dividerAngle : 0,
+    tilt,
+    ratio,
+  )
+  const notifyInteractive = useEffectEvent(() => onInteractiveReady?.())
+  useEffect(() => {
+    if (interactive && !disabled && state === 'ready') notifyInteractive()
+  }, [interactive, disabled, state])
   const notified = useRef(false)
   function imageStatus(side: 'before' | 'after', status: LoadState) {
     images.current[side] = status
@@ -266,15 +305,22 @@ function ComparisonSurface({
       data-image-comparison
       data-comparison-state={state}
       data-interactive={interactive || undefined}
-      data-comparison-value={before}
-      data-comparison-divider-value={dividerValue}
+      data-comparison-value={geometry.revealed}
+      data-comparison-divider-value={geometry.center}
       data-comparison-width={frame.width}
       data-comparison-height={frame.height}
       aria-busy={state === 'loading'}
       style={
         {
           'aspectRatio': `${frame.width} / ${frame.height}`,
-          '--comparison-before': `${dividerValue}%`,
+          '--comparison-before': interactive
+            ? `${geometry.center}%`
+            : 'var(--comparison-preview-before, 50%)',
+          '--comparison-before-tint': interactive ? undefined : comparison.before.tint,
+          '--comparison-skew': interactive ? `${geometry.skew}deg` : undefined,
+          '--comparison-edge-offset': interactive ? `${geometry.edgeOffset}%` : undefined,
+          '--comparison-revealed': interactive ? `${geometry.revealed}%` : undefined,
+          '--comparison-hitbox-width': interactive ? `${hitboxWidth}px` : undefined,
           '--comparison-source-width': `${frame.width}px`,
           '--comparison-ratio': frame.width / frame.height,
         } as CSSProperties
@@ -303,12 +349,31 @@ function ComparisonSurface({
           />
         ) : null}
       </div>
+      {renderSideOverlay && state === 'ready' && (['before', 'after'] as const).map(side => {
+        // The images share a top edge and width. A shorter source leaves blank
+        // space below it, outside that side's authorable rectangle.
+        const source = comparison[side]
+        const heightFraction = (source.height / source.width) * ratio
+        const top = (geometry.center - geometry.edgeOffset) / 100
+        const bottom = top + 2 * geometry.edgeOffset / 100 * heightFraction
+        return (
+          <div key={side} className={styles.overlayMask} data-overlay-side={side}>
+            <div className={styles.overlaySource} style={{ height: `${heightFraction * 100}%` }}>
+              {renderSideOverlay(side, { top, bottom })}
+            </div>
+          </div>
+        )
+      })}
       {interactive ? (
         <ComparisonControls
           frame={root}
           viewport={viewportControls}
-          value={dividerValue}
+          maxTilt={maxTilt}
+          onTilt={setTilt}
+          value={value}
+          geometry={geometry}
           onChange={onChange}
+          onGrab={onGrab}
           disabled={state !== 'ready' || Boolean(disabled)}
         />
       ) : null}
@@ -322,7 +387,8 @@ function ComparisonSurface({
           root={root}
           before={beforeImage}
           after={afterImage}
-          value={before}
+          value={geometry.center}
+          slope={geometry.slope}
           disabled={!effectEnabled || Boolean(disabled)}
         />
       ) : null}

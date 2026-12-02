@@ -3,7 +3,9 @@
 import { useEffect, useState } from 'react'
 import { FiveByFive } from '@/components/portfolio/presentation/FiveByFive'
 import type { MosaicViewerProps } from './useMosaicViewerTransition'
+import { ProjectViewerShell } from './ProjectViewerShell'
 import styles from './ExperimentGallery.module.css'
+import navigation from './SlideNavigationLayout.module.css'
 
 type ViewerComponent = (typeof import('./MosaicViewer'))['MosaicViewer']
 let loadedViewer: ViewerComponent | null = null
@@ -52,13 +54,40 @@ export function MosaicViewerLoader(props: MosaicViewerProps) {
   // Preserve the route error boundary for a failed requested load.
   if (failure) throw failure.error
   if (Viewer) return <Viewer {...props} />
+  const withNavigation =
+    props.dockedDetails && props.projectSlides && props.project.media.length > 1
+  const indicator = (
+    <FiveByFive
+      variant="snake"
+      className={styles.loadingIndicator}
+    />
+  )
   return (
     <div
-      className={styles.loading}
+      className={
+        withNavigation
+          ? `${styles.loading} ${navigation.withNavigation}`
+          : styles.loading
+      }
+      style={props.project.viewerAccentStyle ?? props.project.accentStyle}
       role="status"
       aria-label="Opening image gallery"
     >
-      <FiveByFive variant="snake" className={styles.loadingIndicator} />
+      {props.dockedDetails ? (
+        <ProjectViewerShell
+          expanded
+          details={
+            <div
+              aria-hidden="true"
+              className={styles.loadingDock}
+            />
+          }
+        >
+          <div className={styles.loadingStage}>{indicator}</div>
+        </ProjectViewerShell>
+      ) : (
+        indicator
+      )}
     </div>
   )
 }

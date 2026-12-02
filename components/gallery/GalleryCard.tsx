@@ -8,14 +8,10 @@ import {
   type PointerEvent,
 } from 'react'
 import type { MosaicProject } from '../mosaic/types'
-import { MosaicCoverMedia } from '../mosaic/MosaicCoverMedia'
+import { GalleryCardFace } from './GalleryCardFace'
 import { MosaicProjectLabel } from '../mosaic/MosaicProjectLabel'
 import { MosaicVisitedBadge } from '../mosaic/MosaicVisitedBadge'
-import { mosaicCompositionProperties } from '../mosaic/composition'
-import { mediaMask } from '../mosaic/mediaClip'
 import { preloadMosaicViewer } from '../mosaic/MosaicViewerLoader'
-import mosaic from '../mosaic/Mosaic.module.css'
-import treatment from '../mosaic/mediaTreatment.module.css'
 import styles from './Gallery.module.css'
 
 export function GalleryCard({
@@ -56,17 +52,47 @@ export function GalleryCard({
   const summaryId = useId()
   const visitedId = useId()
   const [ready, setReady] = useState(false)
-  const planeRef = useRef<HTMLDivElement>(null)
+  const slotRef = useRef<HTMLDivElement>(null)
   const media = project.media[0]
   const boundsRef = useRef<DOMRect | null>(null)
   const readyCallback = () => setReady(true)
 
+  function settleSweep(
+    button: HTMLButtonElement,
+    otherInput: ':hover' | ':focus-visible',
+  ) {
+    if (
+      !media.comparison ||
+      button.matches(otherInput) ||
+      button.hasAttribute('data-sweep-settling')
+    )
+      return
+    const comparison = button.querySelector('[data-image-comparison]')
+    if (!comparison) return
+    // A quick re-entry finishes the return before the next leftward sweep.
+    button.setAttribute('data-sweep-settling', '')
+    const animations = comparison.getAnimations()
+    function rearm() {
+      for (const clock of animations) {
+        if (clock instanceof CSSAnimation) clock.currentTime = 0
+      }
+      button.removeAttribute('data-sweep-settling')
+    }
+    const returning = animations.find(
+      animation =>
+        animation instanceof CSSTransition &&
+        animation.transitionProperty === '--redesign-hover-strength',
+    )
+    if (returning) void returning.finished.then(rearm, rearm)
+    else rearm()
+  }
+
   function leave() {
     onHover(null)
     boundsRef.current = null
-    const plane = planeRef.current
-    plane?.style.removeProperty('--pointer-x')
-    plane?.style.removeProperty('--pointer-y')
+    const slot = slotRef.current
+    slot?.style.removeProperty('--pointer-x')
+    slot?.style.removeProperty('--pointer-y')
   }
   function move(event: PointerEvent<HTMLButtonElement>) {
     if (
@@ -79,11 +105,8 @@ export function GalleryCard({
     onHover(index)
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
     // The untransformed slot avoids feedback between pointer position and tilt.
-    const bounds =
-      boundsRef.current ??
-      event.currentTarget
-        .closest('[data-gallery-slot]')!
-        .getBoundingClientRect()
+    const slot = slotRef.current!
+    const bounds = boundsRef.current ?? slot.getBoundingClientRect()
     boundsRef.current = bounds
     const x = Math.max(
       -1,
@@ -93,15 +116,20 @@ export function GalleryCard({
       -1,
       Math.min(1, ((event.clientY - bounds.top) / bounds.height) * 2 - 1),
     )
-    planeRef.current?.style.setProperty('--pointer-x', String(x))
-    planeRef.current?.style.setProperty('--pointer-y', String(-y))
+    slot.style.setProperty('--pointer-x', String(x))
+    slot.style.setProperty('--pointer-y', String(-y))
   }
   return (
     <div
+      ref={slotRef}
       className={styles.slot}
       data-gallery-slot={index}
       data-sizing={sizing}
       data-ready={ready || undefined}
+      data-emphasized={emphasized || undefined}
+      data-dimmed={dimmed || undefined}
+      data-flat={flat || undefined}
+      data-interactive={interactive || undefined}
       style={
         {
           '--card-ratio': media.width / media.height,
@@ -109,51 +137,30 @@ export function GalleryCard({
         } as CSSProperties
       }
     >
-      <div
-        ref={planeRef}
-        className={styles.plane}
-        data-emphasized={emphasized || undefined}
-        data-dimmed={dimmed || undefined}
-        data-flat={flat || undefined}
-        data-interactive={interactive || undefined}
-      >
-        {/* Straight extrusion faces do not follow a shaped media outline. */}
-        {!media.clip ? (
-          <>
-            <span
-              className={`${styles.edge} ${styles.edgeLeft}`}
-              aria-hidden="true"
-            />
-            <span
-              className={`${styles.edge} ${styles.edgeRight}`}
-              aria-hidden="true"
-            />
-            <span
-              className={`${styles.edge} ${styles.edgeTop}`}
-              aria-hidden="true"
-            />
-            <span
-              className={`${styles.edge} ${styles.edgeBottom}`}
-              aria-hidden="true"
-            />
-          </>
-        ) : null}
-        <button
-          type="button"
-          className={`${mosaic.tile} ${styles.face} ${media.clip ? treatment.masked : ''}`}
+      {!media.clip && (
+        <div
+          className={`${styles.plane} ${styles.extrusion}`}
+          aria-hidden="true"
+        >
+          <span className={`${styles.edge} ${styles.edgeLeft}`} />
+          <span className={`${styles.edge} ${styles.edgeRight}`} />
+          <span className={`${styles.edge} ${styles.edgeTop}`} />
+          <span className={`${styles.edge} ${styles.edgeBottom}`} />
+        </div>
+      )}
+      <div className={styles.plane}>
+        <GalleryCardFace
+          project={project}
+          playback={{
+            paused,
+            active,
+            onReady: readyCallback,
+            onPosterReady: readyCallback,
+          }}
           data-mosaic-project={project.slug}
           data-scroll-axis={scrollAxis}
           data-emphasized={emphasized || undefined}
           data-flat={flat || undefined}
-          style={
-            {
-              '--mosaic-ratio': media.width / media.height,
-              ...mosaicCompositionProperties(project.composition),
-              ...(media.clip
-                ? { '--mosaic-media-mask': mediaMask(media.clip) }
-                : {}),
-            } as CSSProperties
-          }
           aria-label={`View ${project.title.replace(/\u00ad/g, '')} media`}
           aria-haspopup="dialog"
           aria-describedby={`${captionId ?? summaryId}${visited ? ` ${visitedId}` : ''}`}
@@ -163,27 +170,23 @@ export function GalleryCard({
             preloadMosaicViewer()
           }}
           onPointerMove={move}
-          onPointerLeave={leave}
+          onPointerLeave={event => {
+            leave()
+            settleSweep(event.currentTarget, ':focus-visible')
+          }}
           onPointerCancel={leave}
           onFocus={event => {
-            if (event.currentTarget.matches(':focus-visible')) onFocus(index)
+            if (event.currentTarget.matches(':focus-visible')) {
+              onFocus(index)
+            }
             preloadMosaicViewer()
           }}
-          onBlur={() => onFocus(null)}
+          onBlur={event => {
+            onFocus(null)
+            settleSweep(event.currentTarget, ':hover')
+          }}
           onClick={event => onOpen(project, event.currentTarget)}
         >
-          <span
-            className={mosaic.media}
-            data-mosaic-media
-          >
-            <MosaicCoverMedia
-              media={media}
-              paused={paused}
-              active={active}
-              onReady={readyCallback}
-              onPosterReady={readyCallback}
-            />
-          </span>
           {!captionId ? (
             <MosaicProjectLabel
               project={project}
@@ -191,7 +194,7 @@ export function GalleryCard({
               revealed={emphasized}
             />
           ) : null}
-        </button>
+        </GalleryCardFace>
         {visited ? (
           <span className={styles.badge}>
             <MosaicVisitedBadge id={visitedId} />

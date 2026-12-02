@@ -1,6 +1,5 @@
 'use client'
 
-import Link from 'next/link'
 import {
   createContext,
   useContext,
@@ -11,18 +10,10 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import { PortfolioLogoMark } from '@/components/portfolio/presentation/PortfolioLogoMark'
 import { MosaicViewerLoader, preloadMosaicViewer } from './MosaicViewerLoader'
-import {
-  mosaicUrl,
-  readMosaicLocation,
-  type ExperimentBasePath,
-} from './routing'
+import { mosaicUrl, readMosaicLocation } from './routing'
 import type { MosaicOrigin, MosaicProject } from './types'
-import styles from './ExperimentGallery.module.css'
 import theme from './MosaicTheme.module.css'
-import { gsap, mosaicEase, seconds } from './motion'
-import { portfolioMotion } from '@/lib/portfolioTokens'
 import { holdMosaicSource, restoreMosaicFocus } from './sourceVisual'
 import { useMosaicDevIndicatorHidden } from './useMosaicDevIndicatorHidden'
 import { useVisitedProjects } from './useVisitedProjects'
@@ -46,9 +37,7 @@ export type ExperimentGalleryContext = {
   ) => void
   playbackPaused: boolean
   viewerProjectId: string | null
-  logoReady: boolean
   visitedProjects: readonly string[]
-  clearViewHistory: () => void
 }
 
 const GalleryContext = createContext<ExperimentGalleryContext | null>(null)
@@ -65,50 +54,45 @@ export function useExperimentGallery() {
 
 export function ExperimentGallery({
   projects,
-  basePath,
   galleryTitle,
   className,
   children,
-  openingDisabled = false,
   toolbar,
-  adjusting = false,
-  logoClassName = '',
-  logoDisabled = false,
-  showLogo = true,
   prepareRouteProject,
   ...viewerOptions
 }: Pick<
   MosaicViewerProps,
-  'viewerTools' | 'renderNote' | 'projectSlides' | 'notesPresentation'
+  | 'viewerTools'
+  | 'renderNote'
+  | 'renderDetailIntro'
+  | 'renderDetailTitle'
+  | 'dockedDetails'
+  | 'projectSlides'
+  | 'notesPresentation'
+  | 'comparisonTilt'
+  | 'dividerAngle'
+  | 'dividerHitboxWidth'
+  | 'phaseTransitionSeconds'
+  | 'openingRevealSeconds'
 > & {
   projects: MosaicProject[]
-  basePath: ExperimentBasePath
   galleryTitle: string
   className: string
   children: ReactNode
-  openingDisabled?: boolean
   toolbar?: ReactNode
-  adjusting?: boolean
-  logoClassName?: string
-  logoDisabled?: boolean
-  showLogo?: boolean
   prepareRouteProject?: (project: MosaicProject, root: HTMLElement) => void
 }) {
   const [session, setSession] = useState<Session | null>(null)
-  const { visitedProjects, markVisited, clearViewHistory } =
-    useVisitedProjects()
+  const { visitedProjects, markVisited } = useVisitedProjects()
   useMosaicDevIndicatorHidden(session !== null)
   const triggerRef = useRef<HTMLElement | null>(null)
   const restoreKeyboardFocusRef = useRef(true)
   const restoreFocusRef = useRef<HTMLElement | null>(null)
   const mainRef = useRef<HTMLElement | null>(null)
-  const logoRef = useRef<HTMLAnchorElement | null>(null)
-  const [logoReady, setLogoReady] = useState(!showLogo)
   const sessionRef = useRef(session)
   useLayoutEffect(() => {
     sessionRef.current = session
   }, [session])
-  const aboutProject = projects.find(project => project.about)
   const projectsRef = useRef(projects)
   useLayoutEffect(() => {
     projectsRef.current = projects
@@ -118,46 +102,10 @@ export function ExperimentGallery({
     preloadMosaicViewer()
   }, [])
 
-  useLayoutEffect(() => {
-    const logo = logoRef.current
-    if (!logo) return
-    const motion = matchMedia('(prefers-reduced-motion: reduce)')
-    let timeline: gsap.core.Timeline
-    const context = gsap.context(() => {
-      timeline = gsap.timeline({
-        paused: true,
-        onComplete: () => setLogoReady(true),
-      })
-      timeline
-        .addLabel('logo')
-        .fromTo(
-          logo,
-          { opacity: 0 },
-          {
-            opacity: 1,
-            duration: seconds(portfolioMotion.mosaicLogo),
-            ease: mosaicEase.fade,
-          },
-        )
-        .addLabel('ready')
-      if (motion.matches) timeline.progress(1)
-      else timeline.play()
-    }, mainRef)
-    const changed = () => {
-      if (motion.matches) timeline.progress(1).pause()
-    }
-    motion.addEventListener('change', changed)
-    return () => {
-      motion.removeEventListener('change', changed)
-      context.revert()
-    }
-  }, [])
-
   const syncLocation = useCallback(() => {
     const location = readMosaicLocation(
       window.location.pathname,
       projectsRef.current,
-      basePath,
     )
     // Position document-scrolling layouts before the viewer locks scrolling or
     // measures its source. Reversing the same session never moves the page.
@@ -189,7 +137,7 @@ export function ExperimentGallery({
           ? { ...current, open: false }
           : null,
     )
-  }, [galleryTitle, basePath, prepareRouteProject])
+  }, [galleryTitle, prepareRouteProject])
 
   useEffect(() => {
     // Hydrate URL-owned state, then keep browser Back/Forward authoritative.
@@ -227,14 +175,14 @@ export function ExperimentGallery({
     trigger: HTMLElement,
     initialComparisonValue?: number,
   ) {
-    if (session || openingDisabled || adjusting) return
+    if (session) return
     restoreKeyboardFocusRef.current = trigger.matches(':focus-visible')
     if (origin) holdMosaicSource(trigger)
     triggerRef.current = trigger
     window.history.pushState(
-      { ...window.history.state, mosaicViewer: basePath },
+      { ...window.history.state, mosaicViewer: '/work' },
       '',
-      mosaicUrl(basePath, project, window.location.search),
+      mosaicUrl(project, window.location.search),
     )
     document.title = project.pageTitle ?? project.title
     setSession({
@@ -247,16 +195,16 @@ export function ExperimentGallery({
   }
 
   const requestClose = useCallback(() => {
-    if (window.history.state?.mosaicViewer === basePath) window.history.back()
+    if (window.history.state?.mosaicViewer === '/work') window.history.back()
     else {
       window.history.replaceState(
         window.history.state,
         '',
-        mosaicUrl(basePath, undefined, window.location.search),
+        mosaicUrl(undefined, window.location.search),
       )
       syncLocation()
     }
-  }, [basePath, syncLocation])
+  }, [syncLocation])
 
   function changeSlide(index: number) {
     if (!session?.open || index === session.index) return
@@ -286,7 +234,6 @@ export function ExperimentGallery({
         className={className}
         inert={session !== null}
         data-interactive-pop="off"
-        data-mosaic-adjusting={adjusting && !session ? 'true' : undefined}
         aria-label="Aaron Wright’s visual portfolio"
       >
         <GalleryContext.Provider
@@ -294,47 +241,10 @@ export function ExperimentGallery({
             open,
             playbackPaused: session !== null,
             viewerProjectId: session?.project.id ?? null,
-            logoReady,
             visitedProjects,
-            clearViewHistory,
           }}
         >
           {children}
-          {showLogo ? (
-            <Link
-              ref={logoRef}
-              href={mosaicUrl(basePath, aboutProject)}
-              aria-label={
-                aboutProject ? 'About Aaron Wright' : 'Aaron Wright — portfolio'
-              }
-              aria-haspopup={aboutProject ? 'dialog' : undefined}
-              className={`${styles.logo} ${logoClassName}`}
-              data-mosaic-logo
-              aria-disabled={logoDisabled || undefined}
-              tabIndex={logoDisabled ? -1 : undefined}
-              prefetch={false}
-              onClick={event => {
-                if (logoDisabled) {
-                  event.preventDefault()
-                  return
-                }
-                if (
-                  !aboutProject ||
-                  event.defaultPrevented ||
-                  event.button !== 0 ||
-                  event.metaKey ||
-                  event.ctrlKey ||
-                  event.shiftKey ||
-                  event.altKey
-                )
-                  return
-                event.preventDefault()
-                open(aboutProject, null, event.currentTarget)
-              }}
-            >
-              <PortfolioLogoMark />
-            </Link>
-          ) : null}
           {!session ? toolbar : null}
         </GalleryContext.Provider>
       </main>

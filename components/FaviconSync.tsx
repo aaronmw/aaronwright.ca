@@ -1,6 +1,8 @@
 'use client'
 
 import { useEffect } from 'react'
+import { currentDisplayMode, subscribeDisplayMode } from '@/lib/displayMode'
+import { portfolioSurfaceColors } from '@/lib/portfolioPalette'
 import { faviconDataUrl } from '@/lib/favicon'
 
 function setFavicon(href: string) {
@@ -21,16 +23,28 @@ function setFavicon(href: string) {
 
 export function FaviconSync() {
   useEffect(() => {
+    const system = window.matchMedia('(prefers-color-scheme: dark)')
     const update = () => {
-      setFavicon(faviconDataUrl())
+      const mode = currentDisplayMode()
+      const resolved =
+        mode === 'system' ? (system.matches ? 'dark' : 'light') : mode
+      const meta = document.querySelector<HTMLMetaElement>(
+        'meta[name="theme-color"]',
+      )
+      if (meta) meta.content = portfolioSurfaceColors[resolved]
+      setFavicon(faviconDataUrl(resolved))
     }
     const observer = new MutationObserver(update)
     // Production metadata can arrive after hydration or route navigation.
     observer.observe(document.head, { childList: true })
 
+    const unsubscribe = subscribeDisplayMode(update)
+    system.addEventListener('change', update)
     update()
 
     return () => {
+      unsubscribe()
+      system.removeEventListener('change', update)
       observer.disconnect()
     }
   }, [])

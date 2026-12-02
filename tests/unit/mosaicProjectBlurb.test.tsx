@@ -2,7 +2,6 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { MosaicProjectBlurb } from '@/components/mosaic/MosaicProjectBlurb'
 import { MosaicProjectLink } from '@/components/mosaic/MosaicProjectLink'
-import { MosaicProjectEditor } from '@/components/mosaic/MosaicProjectEditor'
 import { serializeMosaicCompositions } from '@/components/mosaic/composition'
 import { mosaicProjects } from '@/lib/mosaic'
 
@@ -59,21 +58,12 @@ describe('expanded project blurb', () => {
     expect(markup).toContain('aria-label="NextPhrase overview"')
   })
 
-  it('preserves each placement through the editor, clipboard, and viewer', () => {
+  it('preserves each placement through the clipboard and viewer', () => {
     for (const vertical of ['top', 'bottom'] as const) {
       for (const horizontal of ['left', 'center', 'right'] as const) {
         const edited = { ...project, blurbPosition: { vertical, horizontal } }
         const copied = JSON.parse(serializeMosaicCompositions([edited]))
           .projects[project.id]
-        const editor = renderToStaticMarkup(
-          <MosaicProjectEditor
-            project={copied}
-            change={() => {}}
-            pending={false}
-          />,
-        )
-        expect(editor).toContain(`value="${vertical}" selected=""`)
-        expect(editor).toContain(`value="${horizontal}" selected=""`)
         for (const video of [false, true]) {
           const viewer = renderToStaticMarkup(
             <MosaicProjectBlurb

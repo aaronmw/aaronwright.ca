@@ -1,16 +1,51 @@
+import { createCopyDraftStore, type CopyDrafts } from '@aaronmw/dev-panel/editable-copy'
+import { comparisonSides } from '../mosaic/comparison'
 import { readComparisonDrafts } from '../gallery/comparisonDrafts'
-import { projectSlideNotes } from '../mosaic/projectSlides'
+import { projectSlideNotes, projectSlideTitle } from '../mosaic/projectSlides'
 import type { ComparisonState, MosaicProject } from '../mosaic/types'
+
+import { introHeadline, joinIntroLines } from './introCopy'
+import { onePagerGroups } from './projects'
 
 const prefix = 'portfolio.one-pager.notes-text.v1/'
 const legacyKey = 'portfolio.one-pager.comparison-blurbs.v1'
-const comparisonFields = ['before', 'midpoint', 'after'] as const
+export const introDraftKey = 'intro/markdown'
 type NoteField = 'markdown' | ComparisonState
-type Drafts = Record<string, string>
-type SlidePatch = Partial<Record<NoteField, string>>
+type SlidePatch = Partial<Record<NoteField, string>> & {
+  title?: string
+  phaseTitles?: Partial<Record<ComparisonState, string>>
+}
+type ProjectPatch = {
+  title?: string
+  summary?: string
+  slides?: Record<string, SlidePatch>
+}
+export type NoteChanges = {
+  intro?: { headline: string }
+  groups?: Record<string, { title: string }>
+  projects?: Record<string, ProjectPatch>
+}
+
+export function captionKey(ownerId: string, field: 'title' | 'summary' | 'category') {
+  return `${ownerId}/${field}`
+}
 
 function noteKey(projectId: string, slideId: string, field: NoteField) {
   return [projectId, slideId, field].join('/')
+}
+
+export function slideTitleKey(projectId: string, slideId: string, phase?: ComparisonState) {
+  return [projectId, slideId, 'title', phase].filter(Boolean).join('/')
+}
+
+function storedText(raw: string | null) {
+  if (raw === null) return undefined
+  try {
+    const value: unknown = JSON.parse(raw)
+    return typeof value === 'string' ? value : undefined
+  } catch {
+    return undefined
+  }
 }
 
 export function createNoteDraftStore(
@@ -20,7 +55,7 @@ export function createNoteDraftStore(
   const notes = projects.flatMap(project =>
     project.media.flatMap(media => {
       const fields: readonly NoteField[] = media.comparison
-        ? comparisonFields
+        ? comparisonSides
         : ['markdown']
       return fields.map(field => {
         const published = projectSlideNotes(
@@ -46,102 +81,95 @@ export function createNoteDraftStore(
       })
     }),
   )
+  const titles = projects.flatMap(project =>
+    project.media.flatMap(media => {
+      const phases = media.comparison ? [undefined, ...comparisonSides] : [undefined]
+      return phases.map(phase => ({
+        key: slideTitleKey(project.id, media.id, phase),
+        projectId: project.id,
+        slideId: media.id,
+        phase,
+        source: projectSlideTitle(project, media, phase),
+      }))
+    }),
+  )
   const byKey = new Map(notes.map(note => [note.key, note]))
-  const empty: Drafts = {}
-  const listeners = new Set<() => void>()
-  let snapshot: Drafts | undefined
-
-  function read(): Drafts {
-    const next: Drafts = {}
-    try {
-      const legacy = readComparisonDrafts(localStorage.getItem(legacyKey))
+  const sources = new Map(notes.map(note => [note.key, note.source]))
+  for (const title of titles) sources.set(title.key, title.source)
+  for (const project of projects) {
+    sources.set(captionKey(project.id, 'title'), project.title)
+    sources.set(captionKey(project.id, 'summary'), project.summary)
+  }
+  for (const group of onePagerGroups)
+    sources.set(captionKey(group.id, 'category'), group.title)
+  sources.set(introDraftKey, introHeadline)
+  const oldHeadlineKey = prefix + 'intro/headline'
+  const oldPurposeKey = prefix + 'intro/purpose'
+  const drafts = createCopyDraftStore({
+    sources,
+    storagePrefix: prefix,
+    legacyStorageKeys: [legacyKey, oldHeadlineKey, oldPurposeKey],
+    readLegacy() {
+      const values: Record<string, string> = {}
+      const comparisons = readComparisonDrafts(localStorage.getItem(legacyKey))
       for (const note of notes) {
-        const stored = localStorage.getItem(prefix + note.key)
-        let value: unknown
-        if (stored !== null) {
-          // null explicitly restores the source, including over an older comparison draft.
-          try {
-            value = JSON.parse(stored)
-          } catch {
-            continue
-          }
-        } else if (note.field !== 'markdown') {
-          const old = legacy[note.projectId]?.[note.field]
-          if (old !== note.published) value = old
-        }
-        if (typeof value === 'string' && value !== note.source)
-          next[note.key] = value
+        if (note.field === 'markdown') continue
+        const old = comparisons[note.projectId]?.[note.field]
+        if (old !== undefined && old !== note.published) values[note.key] = old
       }
-    } catch {
-      return snapshot ?? empty
-    }
-    return next
-  }
-
-  function getSnapshot() {
-    return (snapshot ??= read())
-  }
-
-  function publish(next: Drafts) {
-    snapshot = next
-    listeners.forEach(listener => listener())
-  }
-
-  function refresh(event: StorageEvent) {
-    if (
-      event.key === null ||
-      event.key === legacyKey ||
-      event.key.startsWith(prefix)
-    )
-      publish(read())
-  }
-
+      const headline = storedText(localStorage.getItem(oldHeadlineKey))
+      const purpose = storedText(localStorage.getItem(oldPurposeKey))
+      if (headline !== undefined || purpose !== undefined)
+        values[introDraftKey] = joinIntroLines(headline, purpose)
+      return values
+    },
+  })
   return {
+    ...drafts,
     note(projectId: string, slideId: string, field: NoteField) {
       return byKey.get(noteKey(projectId, slideId, field))!
     },
-    getSnapshot,
-    getServerSnapshot: () => empty,
-    subscribe(listener: () => void) {
-      listeners.add(listener)
-      if (listeners.size === 1) window.addEventListener('storage', refresh)
-      return () => {
-        listeners.delete(listener)
-        if (!listeners.size) window.removeEventListener('storage', refresh)
+    changes(drafts: CopyDrafts): NoteChanges {
+      const changed: Record<string, ProjectPatch> = {}
+      for (const { id } of projects) {
+        for (const field of ['title', 'summary'] as const) {
+          const value = drafts[captionKey(id, field)]
+          if (value !== undefined) (changed[id] ??= {})[field] = value
+        }
       }
-    },
-    change(key: string, text: string) {
-      const note = byKey.get(key)!
-      const drafts = getSnapshot()
-      if ((drafts[key] ?? note.source) === text) return
-      const next = { ...drafts }
-      if (text === note.source) delete next[key]
-      else next[key] = text
-      try {
-        // Each box owns a key, so editing another box in a second tab cannot overwrite it.
-        localStorage.setItem(prefix + key, JSON.stringify(next[key] ?? null))
-      } catch {
-        // Keep the draft and its clipboard export available in this tab.
+      function slidePatch(projectId: string, slideId: string): SlidePatch {
+        const project = (changed[projectId] ??= {})
+        const slides = (project.slides ??= {})
+        return (slides[slideId] ??= {})
       }
-      publish(next)
-    },
-    exportChanges(drafts: Drafts) {
-      const changed: Record<string, { slides: Record<string, SlidePatch> }> = {}
       for (const { key, projectId, slideId, field } of notes) {
-        if (drafts[key] === undefined) continue
-        const project = (changed[projectId] ??= { slides: {} })
-        const slide = (project.slides[slideId] ??= {})
-        slide[field] = drafts[key]
+        if (drafts[key] !== undefined)
+          slidePatch(projectId, slideId)[field] = drafts[key]
       }
-      return Object.keys(changed).length
-        ? JSON.stringify({ projects: changed }, null, 2)
-        : ''
+      for (const { key, projectId, slideId, phase } of titles) {
+        const title = drafts[key]
+        if (title === undefined) continue
+        const slide = slidePatch(projectId, slideId)
+        if (phase) (slide.phaseTitles ??= {})[phase] = title
+        else slide.title = title
+      }
+      const headline = drafts[introDraftKey]
+      const groups: Record<string, { title: string }> = {}
+      for (const { id } of onePagerGroups) {
+        const title = drafts[captionKey(id, 'category')]
+        if (title !== undefined) groups[id] = { title }
+      }
+      return {
+        ...(headline !== undefined && { intro: { headline } }),
+        ...(Object.keys(groups).length && { groups }),
+        ...(Object.keys(changed).length && { projects: changed }),
+      }
     },
-    comparisonCopy(project: MosaicProject, drafts: Drafts) {
+    comparisonCopy(project: MosaicProject, drafts: CopyDrafts) {
       const slide = project.media.find(media => media.comparison)
       if (!slide || !project.comparisonBlurbs) return project
       const copy = { ...project.comparisonBlurbs }
-      for (const field of comparisonFields) {
+      for (const field of comparisonSides) {
         const note = byKey.get(noteKey(project.id, slide.id, field))!
         copy[field] = drafts[note.key] ?? note.source
       }

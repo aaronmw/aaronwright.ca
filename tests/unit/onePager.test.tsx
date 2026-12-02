@@ -7,11 +7,7 @@ import {
   onePagerProjects,
   positionOnePagerProject,
 } from '@/components/one-pager/projects'
-import {
-  readMosaicLocation,
-  mosaicUrl,
-  legacyMosaicRedirectUrl,
-} from '@/components/mosaic/routing'
+import { readMosaicLocation, mosaicUrl } from '@/components/mosaic/routing'
 import { OnePager } from '@/components/one-pager/OnePager'
 import { onePagerTheme } from '@/components/one-pager/themes'
 import {
@@ -73,6 +69,7 @@ describe('One-pager structure and shared presentation', () => {
     expect(markup.match(/<h1\b/g)).toHaveLength(1)
     expect(markup.match(/<h2\b/g)).toHaveLength(1)
     expect(markup).toContain('>Recent Projects</h2>')
+    expect(markup).not.toContain('aria-label="Edit ')
     for (const group of onePagerGroups) {
       expect(
         markup.split(`>${group.title.replace('&', '&amp;')}</p>`),
@@ -98,7 +95,23 @@ describe('One-pager structure and shared presentation', () => {
     expect(markup).not.toContain('type="range"')
     expect(markup).toContain('https://www.figma.com/@aaronmw')
     expect(markup).toContain('20+ years of')
+    expect(markup).toContain(
+      '<em>user research, product design, rapid prototyping, architecting, developing, and iterating.</em>',
+    )
     for (const project of projects) {
+      const row = markup.match(
+        new RegExp(`<section[^>]+data-one-pager-project="${project.id}"[^>]*>`),
+      )?.[0]
+      expect(row).toContain(
+        `--portfolio-accent-decoration:${project.accentStyle!['--portfolio-accent-decoration']}`,
+      )
+      expect(project.viewerAccentStyle).toMatchObject({
+        '--one-pager-light-surface': onePagerTheme(project.id).background,
+        '--one-pager-dark-surface': onePagerTheme(project.id).text,
+      })
+      expect(
+        mosaicProjects.find(item => item.id === project.id)?.accentStyle,
+      ).toBeUndefined()
       expect(markup).toContain(
         `--one-pager-project-text:${onePagerTheme(project.id).text}`,
       )
@@ -148,52 +161,30 @@ describe('One-pager structure and shared presentation', () => {
         descriptions={authoredScreenshotDescriptions()}
       />,
     )
-    expect(markup).toContain('Reset cards')
-    expect(markup).toContain('Pointer tilt')
-    expect(markup).toContain('Copy Notes positions')
-    expect(markup).toContain('Copy comparison blurbs')
-    expect(markup).toContain('Copy changed Notes')
-    expect(markup).not.toContain('Straight shelf')
-    expect(markup).not.toContain('Gap ·')
-    expect(markup).not.toContain('Height ·')
+    expect(markup).toContain('aria-label="Project development tools"')
+    const published = renderToStaticMarkup(<OnePager {...props} />)
+    // Compare the complete title, category and description for every card.
+    const captions = /<header[^>]*><h3 id="one-pager-[^"]+-title"[\s\S]*?<\/header><div id="one-pager-[^"]+-summary"[\s\S]*?<\/div>/g
+    const publicCaptions = published.match(captions)
+    expect(publicCaptions).toHaveLength(projects.length)
+    expect(markup.match(captions)).toEqual(publicCaptions)
+    expect(markup.match(/aria-label="Edit intro [^"]+"/g)).toEqual([
+      'aria-label="Edit intro headline"',
+    ])
+    expect(markup).not.toContain('<textarea')
   })
 })
 
 describe('One-pager routes and return destinations', () => {
   it.each(projects)(
-    'isolates $slug and starts direct openings on the first slide',
+    'opens $slug from its public URL on its first slide',
     project => {
-      const url = mosaicUrl('/one-pager', project)
-      expect(readMosaicLocation(url, projects, '/one-pager')).toEqual({
+      expect(readMosaicLocation(mosaicUrl(project), projects)).toEqual({
         project,
         index: 0,
       })
-      expect(readMosaicLocation(url, projects)).toBeNull()
-      expect(readMosaicLocation(url, projects, '/gallery')).toBeNull()
-      expect(
-        readMosaicLocation(
-          mosaicUrl('/gallery', project),
-          projects,
-          '/one-pager',
-        ),
-      ).toBeNull()
     },
   )
-  it('keeps canonical slugs and rejects About or malformed nested routes', () => {
-    expect(
-      legacyMosaicRedirectUrl(
-        { project: 'nextphrase-dot-app', slide: '2' },
-        projects,
-        '/one-pager',
-      ),
-    ).toBe('/one-pager/nextphrase')
-    expect(
-      readMosaicLocation('/one-pager/about', projects, '/one-pager'),
-    ).toBeNull()
-    expect(
-      readMosaicLocation('/one-pager/loopio/extra', projects, '/one-pager'),
-    ).toBeNull()
-  })
   it('centers the exact return card without animated travel or moving focus', () => {
     const slots = projects.map(() => ({ scrollIntoView: vi.fn() }))
     const cards = projects.map((project, index) => ({
@@ -244,16 +235,16 @@ it('persists comparison and Notes drafts separately from Gallery', () => {
   expect(saved.has(NOTES_DRAFT_KEY)).toBe(false)
 })
 
-it('marks experiment routes noindex with the equivalent Work canonical metadata', async () => {
-  const { metadata } = await import('@/app/one-pager/page')
-  const { generateMetadata } = await import('@/app/one-pager/[workSlug]/page')
-  expect(metadata.robots).toEqual({ index: false, follow: false })
-  expect(metadata.alternates?.canonical).toBe('https://aaronwright.ca/work')
+it('publishes the one-pager and project URLs as indexable pages', async () => {
+  const { metadata } = await import('@/app/(portfolio)/page')
+  const { generateMetadata } =
+    await import('@/app/(portfolio)/work/[workSlug]/[[...screenshotSlug]]/page')
+  expect(metadata?.alternates?.canonical).toBe('https://aaronwright.ca/')
   const project = await generateMetadata({
     params: Promise.resolve({ workSlug: 'loopio' }),
     searchParams: Promise.resolve({}),
   })
-  expect(project.robots).toEqual({ index: false, follow: false })
+  expect(project.robots).toBeUndefined()
   expect(project.alternates?.canonical).toBe(
     'https://aaronwright.ca/work/loopio',
   )

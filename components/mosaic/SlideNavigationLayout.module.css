@@ -1,0 +1,7 @@
+.withNavigation {
+  --slide-thumbnail-height: clamp(24px, 5dvh, 56px);
+  --slide-strip-space: calc(
+    max(var(--input-height), var(--slide-thumbnail-height)) +
+      var(--logo-stroke-width) * 4 + var(--mosaic-viewer-bottom)
+  );
+}

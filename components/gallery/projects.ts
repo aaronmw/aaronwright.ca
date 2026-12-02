@@ -1,11 +1,17 @@
 import { getPortfolioProject } from '@/lib/portfolio'
 import { toMosaicMedia } from '@/lib/mosaic'
 import { comparisonFrame } from '../mosaic/comparison'
-import type { MosaicComparison, MosaicProject } from '../mosaic/types'
+import type { MosaicComparison, MosaicMedia, MosaicProject } from '../mosaic/types'
 import { authoredGalleryNotes } from './notesPositions'
 import { galleryNotesPosition } from '../mosaic/notesPresentation'
+import { onePagerTheme } from '../one-pager/themes'
 
-const redesigns = {
+type RedesignSource = Pick<MosaicMedia, 'title' | 'phaseTitles'> & {
+  before: Pick<MosaicMedia, 'id' | 'alt' | 'width' | 'height'>
+  after: Pick<MosaicMedia, 'id' | 'alt' | 'width' | 'height'>
+}
+
+const redesigns: Partial<Record<string, RedesignSource>> = {
   loopio: {
     before: {
       id: 'loopio-legacy-workspace',
@@ -34,7 +40,7 @@ const redesigns = {
       alt: 'FreshBooks’ modern invoice screen',
     },
   },
-} as const
+}
 
 const extraIds: Record<string, Set<string>> = {
   'loopio': new Set(['loopio-shared-system']),
@@ -61,7 +67,7 @@ export function galleryProject(project: MosaicProject): MosaicProject {
   const extras = (original?.screenshots ?? [])
     .filter(image => extraIds[project.id]?.has(image.id))
     .map(image => ({ ...toMosaicMedia(image), description: image.description }))
-  const redesign = redesigns[project.id as keyof typeof redesigns]
+  const redesign = redesigns[project.id]
   if (!redesign)
     return extras.length
       ? { ...project, media: [...project.media, ...extras] }
@@ -73,7 +79,11 @@ export function galleryProject(project: MosaicProject): MosaicProject {
     image => image.id === redesign.after.id,
   )!
   const comparison: MosaicComparison = {
-    before: { src: before.src, ...redesign.before },
+    before: {
+      src: before.src,
+      ...redesign.before,
+      tint: onePagerTheme(project.id).tint100,
+    },
     after: { src: after.src, ...redesign.after },
   }
   return {
@@ -92,6 +102,8 @@ export function galleryProject(project: MosaicProject): MosaicProject {
       {
         id: `${project.id}-comparison`,
         slug: 'comparison',
+        title: redesign.title,
+        phaseTitles: redesign.phaseTitles,
         src: comparison.after.src,
         alt: `${project.title} before and after`,
         ...comparisonFrame(comparison),

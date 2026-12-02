@@ -1,5 +1,7 @@
+import type { CSSProperties } from 'react'
 import type { PortfolioMediaClip, PortfolioProject } from '@/lib/portfolio'
 import type { ComparisonImage, ComparisonPair } from '../comparison/types'
+import type { SlideAnnotations } from './annotations'
 
 export type MosaicPoint = { x: number; y: number }
 
@@ -33,6 +35,8 @@ export type MosaicMedia = {
   slug: string
   src: string
   alt: string
+  title?: string
+  phaseTitles?: Partial<Record<ComparisonState, string>>
   /** Markdown for this expanded slide; omission inherits the project blurb. */
   description?: string
   width: number
@@ -41,6 +45,7 @@ export type MosaicMedia = {
   clip?: PortfolioMediaClip
   video: boolean
   segments?: MosaicSegment[]
+  annotations?: SlideAnnotations
   comparison?: MosaicComparison
 }
 
@@ -68,11 +73,24 @@ export type MosaicProject = MosaicProjectCopy & {
   slug: string
   /** Server-resolved SEO title for native-history viewer transitions. */
   pageTitle?: string
+  /** Palette overrides supplied by layouts that theme individual projects. */
+  accentStyle?: ProjectAccentStyle
+  viewerAccentStyle?: ProjectAccentStyle
   url?: string
   media: MosaicMedia[]
   composition: MosaicComposition
   about?: Pick<PortfolioProject, 'overviewMarkdown' | 'detailsMarkdown'>
 }
+
+export type ProjectAccentStyle = CSSProperties &
+  Record<
+    | '--portfolio-accent'
+    | '--portfolio-accent-decoration'
+    | '--portfolio-accent-hover'
+    | '--portfolio-on-accent'
+    | '--portfolio-on-accent-hover',
+    string
+  >
 
 export type MosaicRect = {
   left: number

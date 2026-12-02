@@ -72,6 +72,9 @@ describe('gallery-only comparison media', () => {
         expect(cover).not.toContain('<source')
         expect(cover).not.toContain('type="range"')
         expect(cover).toContain('data-comparison-value="50"')
+        expect(cover).toContain(
+          `--comparison-before-tint:${project.id === 'loopio' ? '#c7eeec' : '#cae1f8'}`,
+        )
       }
       const preview = renderToStaticMarkup(
         <MosaicComparison
@@ -112,6 +115,7 @@ describe('complete image framing and controls', () => {
       expect(markup).toContain('data-comparison-state="loading"')
       expect(markup).toContain('type="range"')
       expect(markup).toContain('data-viewport="true"')
+      expect(markup).not.toContain('--comparison-before-tint:')
       expect(markup).toContain('disabled=""')
       expect(markup).toContain('aria-valuetext="100% Before, 0% After"')
       expect(markup).not.toMatch(/>(Before|After)</)
@@ -151,33 +155,75 @@ describe('complete image framing and controls', () => {
       )
     },
   )
-  it.each(
-    [false, true].flatMap(activeDissolve =>
-      [-50, 70, 150].map(value => ({ activeDissolve, value })),
+  it.each([
+    ...[false, true].flatMap(activeDissolve =>
+      [-50, 50, 70, 100, 150].map(value => ({
+        activeDissolve,
+        value,
+        slope: 0,
+      })),
     ),
-  )(
-    'snapshots the visible comparison at $value with active dissolve: $activeDissolve',
-    ({ activeDissolve, value }) => {
+    { activeDissolve: false, value: 25, slope: 0.1 },
+    { activeDissolve: false, value: 75, slope: -0.1 },
+  ])(
+    'snapshots the visible comparison at $value with slope $slope and active dissolve: $activeDissolve',
+    ({ activeDissolve, value, slope }) => {
       const pair = comparisons.find(project => project.id === 'freshbooks')!
         .media[0].comparison!
       const frame = comparisonFrame(pair)
       const context = {
         fillStyle: '',
-        fillRect: vi.fn(),
+        fillRect: vi.fn(function (this: CanvasRenderingContext2D) {
+          return {
+            blend: this.globalCompositeOperation,
+            opacity: this.globalAlpha,
+            color: this.fillStyle,
+          }
+        }),
         save: vi.fn(),
         restore: vi.fn(),
         beginPath: vi.fn(),
-        rect: vi.fn(),
+        moveTo: vi.fn(),
+        lineTo: vi.fn(),
+        closePath: vi.fn(),
+        transform: vi.fn(),
         clip: vi.fn(),
         drawImage: vi.fn(),
       }
       const canvas = { width: 0, height: 0, getContext: () => context }
       vi.stubGlobal('document', { createElement: () => canvas })
       const divider = {}
+      const dividerColor = 'rgb(15, 117, 221)' // FreshBooks navigation blue
       const dissolve = { width: 1200, height: 900 }
+      const tintOpacity = Math.max(0, Math.min(1, (100 - value) / 50))
+      const overlay = activeDissolve ? 'rgb(128, 128, 128)' : pair.before.tint
+      const matrix = `matrix(1, 0, ${slope}, 1, -3, 0)`
+      vi.stubGlobal(
+        'DOMMatrixReadOnly',
+        class {
+          constructor(transform: string) {
+            expect(transform).toBe(matrix)
+          }
+          c = slope
+        },
+      )
       vi.stubGlobal(
         'getComputedStyle',
-        vi.fn(() => ({ width: '6px', backgroundColor: 'rgb(255, 0, 0)' })),
+        vi.fn((_element, pseudo) =>
+          pseudo === '::after'
+            ? {
+                opacity: String(tintOpacity),
+                backgroundColor: overlay,
+              }
+            : {
+                left: activeDissolve
+                  ? undefined
+                  : `${(frame.width * value) / 200}px`,
+                width: '6px',
+                transform: matrix,
+                backgroundColor: dividerColor,
+              },
+        ),
       )
       const images = Object.fromEntries(
         ['before', 'after'].map(side => {
@@ -197,8 +243,11 @@ describe('complete image framing and controls', () => {
         dataset: {
           comparisonWidth: frame.width,
           comparisonHeight: frame.height,
-          comparisonValue: Math.max(0, Math.min(100, value)),
-          comparisonDividerValue: value,
+          // Static previews keep their authored midpoint as CSS moves the split.
+          comparisonValue: activeDissolve
+            ? Math.max(0, Math.min(100, value))
+            : 50,
+          comparisonDividerValue: activeDissolve ? value : 50,
           comparisonState: 'ready',
         },
         querySelector: (query: string) => {
@@ -228,12 +277,21 @@ describe('complete image framing and controls', () => {
         3098,
         (1348 * 3098) / 2400,
       )
-      expect(context.rect).toHaveBeenCalledWith(
-        0,
-        0,
-        (3098 * Math.max(0, Math.min(100, value))) / 100,
-        2348,
-      )
+      const dividerX = (frame.width * value) / 100
+      const offset = (canvas.height / 2) * slope
+      expect(context.moveTo.mock.calls.slice(0, 2)).toEqual([
+        [canvas.width, 0],
+        [0, 0],
+      ])
+      expect(context.lineTo.mock.calls.slice(0, 6)).toEqual([
+        [dividerX - offset, 0],
+        [dividerX + offset, canvas.height],
+        [canvas.width, canvas.height],
+        [dividerX - offset, 0],
+        [dividerX + offset, canvas.height],
+        [0, canvas.height],
+      ])
+      expect(context.transform).toHaveBeenCalledWith(1, 0, slope, 1, -offset, 0)
       expect(context.fillRect).toHaveBeenLastCalledWith(
         (3098 * value) / 100 - 6,
         0,
@@ -241,6 +299,25 @@ describe('complete image framing and controls', () => {
         2348,
       )
       expect(context.drawImage).toHaveBeenCalledTimes(activeDissolve ? 3 : 2)
+      if (value > 0 && tintOpacity > 0) {
+        expect(context.fillRect).toHaveBeenNthCalledWith(
+          2,
+          0,
+          0,
+          frame.width,
+          canvas.height,
+        )
+        expect(context.fillRect.mock.invocationCallOrder[1]).toBeGreaterThan(
+          context.drawImage.mock.invocationCallOrder.at(-1)!,
+        )
+        expect(context.fillRect.mock.results[1].value).toEqual({
+          blend: 'color',
+          opacity: tintOpacity,
+          color: overlay,
+        })
+      } else {
+        expect(context.fillRect).toHaveBeenCalledTimes(2)
+      }
       if (activeDissolve)
         expect(context.drawImage).toHaveBeenLastCalledWith(
           dissolve,
@@ -251,7 +328,7 @@ describe('complete image framing and controls', () => {
         )
       expect(context.fillRect).toHaveBeenCalledWith(0, 0, 3098, 2348)
       expect(getComputedStyle).toHaveBeenCalledWith(divider)
-      expect(context.fillStyle).toBe('rgb(255, 0, 0)')
+      expect(context.fillStyle).toBe(dividerColor)
       comparison.dataset.comparisonState = 'loading'
       context.drawImage.mockClear()
       captureComparisonCanvas({

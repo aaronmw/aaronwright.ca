@@ -19,8 +19,6 @@ export function createViewerMotion(
     timeline,
     context,
     opensAtEnd,
-    handoffAt: null as number | null,
-    handoffBuilt: false,
     setExpanded(expanded: boolean) {
       const forward = expanded === opensAtEnd
       if (forward) timeline.play()

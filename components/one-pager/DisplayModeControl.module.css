@@ -1,0 +1,32 @@
+.control {
+  --mode-right: var(--mosaic-viewer-right);
+  position: fixed;
+  top: var(--mosaic-viewer-top);
+  right: var(--mode-right);
+  z-index: 4;
+}
+.control[data-viewer] {
+  --mode-right: calc(var(--mosaic-viewer-right) + var(--input-height));
+}
+:global([data-project-viewer-stage]) .control {
+  position: absolute;
+}
+.segments {
+  position: fixed;
+  inset: var(--mosaic-viewer-top) var(--mode-right) auto auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--portfolio-surface);
+  color: var(--portfolio-text);
+  box-shadow: 0 0 0 1px var(--portfolio-border);
+}
+.segments:popover-open {
+  display: flex;
+}
+.segments button[aria-pressed='true'] {
+  box-shadow: inset 0 -3px currentColor;
+}
+.segments button:focus-visible {
+  outline-offset: -3px;
+}

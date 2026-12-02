@@ -8,35 +8,6 @@ export function captureComparisonCanvas(
   return comparison ? captureComparisonSurface(comparison) : null
 }
 
-/** Preserve both portrait layers, even when opening or closing mid-crossfade. */
-export function capturePortraitCanvas(
-  root: HTMLElement,
-): HTMLCanvasElement | null {
-  const portrait = root.querySelector<HTMLElement>('[data-mosaic-portrait]')
-  const base = portrait?.querySelector('img')
-  const hover = portrait?.querySelector<HTMLImageElement>(
-    '[data-mosaic-portrait-hover]',
-  )
-  if (
-    !base?.complete ||
-    !base.naturalWidth ||
-    !hover?.complete ||
-    !hover.naturalWidth
-  )
-    return null
-  const opacity = Number.parseFloat(getComputedStyle(hover).opacity)
-  if (!opacity) return null
-  const canvas = document.createElement('canvas')
-  canvas.width = base.naturalWidth
-  canvas.height = base.naturalHeight
-  const context = canvas.getContext('2d')
-  if (!context) return null
-  context.drawImage(base, 0, 0, canvas.width, canvas.height)
-  context.globalAlpha = opacity
-  context.drawImage(hover, 0, 0, canvas.width, canvas.height)
-  return canvas
-}
-
 /** Copy the painted frame without synchronously encoding a full-size image. */
 export function captureVideoCanvas(
   video: HTMLVideoElement,
@@ -77,7 +48,7 @@ export function captureMosaicOrigin(
   const videoTime = showingVideo ? video.currentTime : undefined
   const frame = showingVideo
     ? captureVideoCanvas(video)
-    : (captureComparisonCanvas(tile) ?? capturePortraitCanvas(tile))
+    : captureComparisonCanvas(tile)
   return {
     tile: tile.getBoundingClientRect().toJSON(),
     media: (media ?? tile).getBoundingClientRect().toJSON(),

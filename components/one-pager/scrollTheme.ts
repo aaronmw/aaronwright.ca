@@ -1,12 +1,46 @@
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { gsap } from '../mosaic/motion'
-import { onePagerIntroTheme, onePagerTheme } from './themes'
+import { onePagerIntroTheme, onePagerTheme, surfaceColors } from './themes'
 
-/** One owner for hero collapse, page colour and spotlight; layout is read only on refresh. */
+function pinHero(hero: HTMLElement, identity: HTMLElement) {
+  const motion = gsap.fromTo(
+    identity,
+    { y: 0 },
+    { y: 0, ease: 'none', paused: true, immediateRender: false },
+  )
+  return ScrollTrigger.create({
+    trigger: hero,
+    start: 'top top',
+    end: () => {
+      const height = hero.getBoundingClientRect().height
+      const content = identity.getBoundingClientRect().height
+      const distance = Math.max(0, Math.min(height / 2, height - content))
+      // ScrollTrigger measures the natural hero here with the pin reverted.
+      motion.vars.y = -distance / 2
+      motion.invalidate()
+      return `+=${distance}`
+    },
+    pin: true,
+    // Keep the full-height spacer, without adding the pin duration below it.
+    pinSpacing: false,
+    animation: motion,
+    scrub: 0.1,
+    onRefresh: self => {
+      self.update()
+      self.getTween()?.progress(1)
+      motion.progress(self.progress, true)
+    },
+  })
+}
+
 export function observeOnePagerTheme(surface: HTMLElement) {
   gsap.registerPlugin(ScrollTrigger)
   const rows = Array.from(
     surface.querySelectorAll<HTMLElement>('[data-one-pager-project]'),
+  )
+  const glow = surface.querySelector<HTMLElement>('[data-one-pager-glow]')
+  const cards = rows.map(
+    row => row.querySelector<HTMLElement>('[data-gallery-slot]') ?? row,
   )
   const hero = surface.querySelector<HTMLElement>('[data-one-pager-hero]')
   const identity = hero?.querySelector<HTMLElement>(
@@ -17,55 +51,44 @@ export function observeOnePagerTheme(surface: HTMLElement) {
   let disposed = false
   let trigger: ScrollTrigger
   let timeline: gsap.core.Timeline
+  const createHeroPin = () =>
+    hero && identity && !reduced.matches ? pinHero(hero, identity) : undefined
+  let heroPin = createHeroPin()
 
   function rebuild() {
     if (disposed) return
     timeline.pause(0).clear()
-    // Discard the previous viewport's pixel height before measuring the fixed
-    // wrapper. A partially collapsed surface must not inflate its intrinsic size.
-    if (hero) gsap.set(hero, { '--one-pager-hero-height': '50vh' })
     const scroll = window.scrollY
     const height = window.innerHeight
-    const starts = rows.map(
-      row => row.getBoundingClientRect().top + scroll - height / 2,
-    )
-    const heroHeight = hero?.getBoundingClientRect().height ?? 0
-    const identityHeight = identity?.getBoundingClientRect().height ?? 0
-    timeline.set(surface, { backgroundColor: onePagerIntroTheme.background }, 0)
+    const viewportOffset = scroll - height / 2
+    const bounds = rows.map(row => row.getBoundingClientRect())
+    const starts = bounds.map(rect => rect.top + viewportOffset)
+    if (glow && !reduced.matches) {
+      const centres = cards.map(card => {
+        const rect = card.getBoundingClientRect()
+        return rect.top + rect.height / 2 + viewportOffset
+      })
+      centres.forEach((centre, index) => {
+        const start = index === 0
+          ? starts[index]
+          : (centres[index - 1] + centre) / 2
+        const end = index === centres.length - 1
+          ? starts[index] + bounds[index].height
+          : (centre + centres[index + 1]) / 2
+        timeline.to(glow, { opacity: 1, duration: centre - start, ease: 'none' }, start)
+        timeline.to(glow, { opacity: 0, duration: end - centre, ease: 'none' }, centre)
+      })
+    }
+    timeline.set(surface, surfaceColors(onePagerIntroTheme), 0)
     timeline.set(rows, { '--one-pager-spotlight': 0.7 }, 0)
 
-    if (hero) {
-      const collapsedHeight = Math.min(
-        heroHeight,
-        Math.max(heroHeight / 2, identityHeight),
-      )
-      const distance = heroHeight - collapsedHeight
-      if (!reduced.matches && distance > 0) {
-        // One pixel of height per pixel of scroll keeps the sticky hero's
-        // bottom against its fixed wrapper until it reaches half height.
-        timeline.fromTo(
-          hero,
-          { '--one-pager-hero-height': `${heroHeight}px` },
-          {
-            '--one-pager-hero-height': `${collapsedHeight}px`,
-            'duration': distance,
-            'ease': 'none',
-            'immediateRender': false,
-          },
-          0,
-        )
-      } else {
-        timeline.set(hero, { '--one-pager-hero-height': `${heroHeight}px` }, 0)
-      }
-    }
-
     rows.forEach((row, index) => {
-      const backgroundColor = onePagerTheme(
+      const theme = onePagerTheme(
         row.dataset.onePagerProject ?? '',
-      ).background
+      )
       if (reduced.matches) {
         const at = Math.max(0, starts[index])
-        timeline.set(surface, { backgroundColor }, at)
+        timeline.set(surface, surfaceColors(theme), at)
         timeline.set(row, { '--one-pager-spotlight': 1 }, at)
         if (index > 0)
           timeline.set(rows[index - 1], { '--one-pager-spotlight': 0.7 }, at)
@@ -87,8 +110,8 @@ export function observeOnePagerTheme(surface: HTMLElement) {
           : onePagerIntroTheme
       timeline.fromTo(
         surface,
-        { backgroundColor: previous.background },
-        { backgroundColor, ...motion },
+        surfaceColors(previous),
+        { ...surfaceColors(theme), ...motion },
         at,
       )
       timeline.fromTo(
@@ -110,9 +133,9 @@ export function observeOnePagerTheme(surface: HTMLElement) {
 
   const context = gsap.context(() => {
     // Capture original inline values even when refresh replaces timeline children.
-    gsap.set(surface, { backgroundColor: onePagerIntroTheme.background })
+    gsap.set(surface, surfaceColors(onePagerIntroTheme))
     gsap.set(rows, { '--one-pager-spotlight': 0.7 })
-    if (hero) gsap.set(hero, { '--one-pager-hero-height': '50vh' })
+    if (glow) gsap.set(glow, { opacity: 0 })
     timeline = gsap.timeline({ paused: true })
     rebuild()
     trigger = ScrollTrigger.create({
@@ -134,10 +157,13 @@ export function observeOnePagerTheme(surface: HTMLElement) {
     if (disposed || refreshFrame) return
     refreshFrame = requestAnimationFrame(() => {
       refreshFrame = 0
+      heroPin?.refresh()
       trigger.refresh()
     })
   }
   function motionChanged() {
+    heroPin?.kill(true)
+    heroPin = createHeroPin()
     trigger.refresh()
   }
   const resize = new ResizeObserver(scheduleRefresh)
@@ -153,6 +179,7 @@ export function observeOnePagerTheme(surface: HTMLElement) {
     cancelAnimationFrame(refreshFrame)
     resize.disconnect()
     reduced.removeEventListener('change', motionChanged)
+    heroPin?.kill(true)
     trigger.kill()
     context.revert()
   }

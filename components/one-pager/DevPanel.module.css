@@ -1,0 +1,68 @@
+.gear,
+.panel {
+  position: fixed;
+  right: var(--mosaic-viewer-right);
+  bottom: var(--mosaic-viewer-bottom);
+}
+.gear {
+  z-index: 4;
+}
+:global([data-project-viewer-stage]) .gear {
+  position: absolute;
+}
+.gear[hidden] {
+  display: none;
+}
+.panel {
+  --dp-bg: var(--portfolio-surface);
+  --dp-surface: var(--portfolio-field);
+  --dp-text: var(--portfolio-text);
+  --dp-muted: var(--portfolio-text-dimmed);
+  --dp-border: var(--portfolio-border);
+  --dp-accent: var(--portfolio-accent-decoration);
+  --dp-font: 'Ubuntu Sans', Arial, sans-serif;
+  inset: auto var(--mosaic-viewer-right)
+    calc(
+      var(--project-dock-bottom, 0px) + var(--mosaic-viewer-bottom) +
+        var(--input-height) + 8px
+    )
+    auto;
+  margin: 0;
+  padding: 0;
+  width: min(
+    22rem,
+    calc(
+      var(--viewer-stage-width, 100vw) - var(--mosaic-viewer-left) -
+        var(--mosaic-viewer-right)
+    )
+  );
+  --panel-height: calc(
+    100dvh - var(--project-dock-bottom, 0px) - var(--mosaic-viewer-top) -
+      var(--mosaic-viewer-bottom) - var(--input-height) - 10px
+  );
+  max-height: var(--panel-height);
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--dp-bg);
+  color: var(--dp-text);
+  border: 1px solid var(--dp-border);
+}
+.panel :global(.dp-panel) {
+  max-height: var(--panel-height);
+}
+.panel
+  [data-field-id='redesignHoverAnimation']:has(input:not(:checked))
+  ~ :is(
+    [data-field-id='hoverTravel'],
+    [data-field-id='hoverCycle'],
+    [data-field-id='hoverRamp'],
+    [data-field-id='hoverRampDown'],
+    [data-field-id='hoverTilt']
+  ) {
+  display: none;
+}
+.panel :is(:global(.dp-panel), :global(.dp-footer)) {
+  color-scheme: inherit;
+}
+
+.panel[data-drawing] { visibility: hidden; }

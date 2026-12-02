@@ -1,11 +1,10 @@
 'use client'
 
 import Image from 'next/image'
-import { MosaicVideo } from './MosaicVideo'
+import { MosaicVideo, type MosaicVideoProps } from './MosaicVideo'
 import { MosaicMediaClip } from './MosaicMediaClip'
-import { MosaicPortrait } from './MosaicPortrait'
 import { MosaicComparison } from './MosaicComparison'
-import type { MosaicMedia, MosaicVideoPreview } from './types'
+import type { MosaicMedia } from './types'
 import treatment from './mediaTreatment.module.css'
 import type { MosaicPlaybackTempo } from './mosaicPlaybackTempo'
 
@@ -25,7 +24,7 @@ export function MosaicCoverMedia({
   active?: boolean
   onPosterReady?: () => void
   onReady?: () => void
-  preview?: MosaicVideoPreview
+  preview?: MosaicVideoProps['preview']
   media: MosaicMedia
   paused: boolean
   inspect?: boolean
@@ -53,8 +52,6 @@ export function MosaicCoverMedia({
           active={active}
           onPosterReady={onPosterReady}
         />
-      ) : media.id === 'about-portrait' ? (
-        <MosaicPortrait onReady={onReady} />
       ) : (
         <Image
           className={treatment.image}

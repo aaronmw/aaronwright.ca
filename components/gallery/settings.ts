@@ -1,56 +1,48 @@
-export type GalleryPreset = 'straight' | 'angled' | 'cover-flow'
 export type GalleryMediaMode = 'stills' | 'segments'
 
+export const defaultPhaseTransitionSeconds = 1
+export const defaultOpeningRevealSeconds = 1
+
 export type GallerySettings = {
-  height: number
-  gap: number
   angle: number
   thickness: number
+  dividerFade: number
+  redesignHoverAnimation: boolean
+  hoverTravel: number
+  hoverCycle: number
+  hoverRamp: number
+  hoverRampDown: number
+  hoverTilt: number
   tilt: number
   hoverScale: number
   inactiveOpacity: number
 }
 
-const shared: GallerySettings = {
-  height: 420,
-  gap: 36,
+export const defaultCardSettings: GallerySettings = {
   angle: 0,
   thickness: 8,
+  dividerFade: 45,
+  redesignHoverAnimation: true,
+  hoverTravel: 20,
+  hoverCycle: 2,
+  hoverRamp: 1,
+  hoverRampDown: 0.32,
+  hoverTilt: 6,
   tilt: 6,
   hoverScale: 1.04,
   inactiveOpacity: 0.22,
 }
 
-export const galleryPresets: Record<
-  GalleryPreset,
-  {
-    label: string
-    settings: GallerySettings
+export function redesignHoverRamp(duration: number, cycle: number) {
+  // With uniform acceleration the ramp covers half the usual distance.
+  // Longer ramps still finish at the first left turnaround (a quarter turn).
+  const turns = Math.min(duration / (2 * cycle), 0.25)
+  // Match the Bézier's exit slope to the loop's angular speed, one turn per cycle.
+  const exitHandle = duration ? (turns * cycle) / duration : 0.5
+  return {
+    endPhase: `${-turns}turn`,
+    easing: `cubic-bezier(0.333333, 0, ${1 - (2 / 3) * exitHandle}, 0.333333)`,
   }
-> = {
-  'straight': { label: 'Straight shelf', settings: shared },
-  'angled': { label: 'Angled shelf', settings: { ...shared, angle: 24 } },
-  'cover-flow': { label: 'Cover Flow', settings: { ...shared, angle: 35 } },
-}
-
-export const DEFAULT_GALLERY_PRESET: GalleryPreset = 'straight'
-export const DEFAULT_GALLERY_MEDIA_MODE: GalleryMediaMode = 'stills'
-
-export function galleryAngle(
-  preset: GalleryPreset,
-  angle: number,
-  index: number,
-  center: number,
-) {
-  return preset === 'cover-flow' ? Math.sign(center - index) * angle : -angle
-}
-
-export function activeGalleryIndex(
-  center: number,
-  hovered: number | null,
-  focused: number | null,
-) {
-  return focused ?? hovered ?? center
 }
 
 export function galleryMediaActive(

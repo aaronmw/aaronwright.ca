@@ -24,12 +24,12 @@ import theme from './MosaicTheme.module.css'
 import treatment from './mediaTreatment.module.css'
 import {
   captureComparisonCanvas,
-  capturePortraitCanvas,
   captureVideoCanvas,
   captureMosaicOrigin,
 } from './mediaSnapshot'
 import { addReturnCrossfade, viewerReturnGeometry } from './viewerReturn'
 import { mediaMask } from './mediaClip'
+import type { ViewerAuthoring } from './ViewerAnnotations'
 import type { NotesPresentation } from './notesPresentation'
 import {
   hideMosaicSource,
@@ -47,8 +47,7 @@ type TransitionLayer = {
 }
 type ViewerMotion = ReturnType<typeof createViewerMotion>
 
-const viewerImageSelector =
-  '.yarl__slide_current img.yarl__slide_image, .yarl__slide_current img[data-mosaic-about-portrait]'
+const viewerImageSelector = '.yarl__slide_current img.yarl__slide_image'
 export type MosaicViewerProps = {
   project: MosaicProject
   index: number
@@ -59,9 +58,26 @@ export type MosaicViewerProps = {
   onOpened?: () => void
   onExited: () => void
   initialComparisonValue?: number
+  comparisonTilt?: number
+  dividerAngle?: number
+  dividerHitboxWidth?: number
+  phaseTransitionSeconds?: number
+  openingRevealSeconds?: number
   /** Gallery opts into project slides and a crossfading return to its cover. */
   projectSlides?: boolean
   notesPresentation?: NotesPresentation
+  dockedDetails?: boolean
+  renderDetailIntro?: (project: MosaicProject) => {
+    title: ReactNode
+    category: ReactNode
+    summary: ReactNode
+  }
+  renderDetailTitle?: (
+    project: MosaicProject,
+    media: MosaicMedia,
+    phase: ComparisonState | undefined,
+    fallback: string,
+  ) => { title: string; editor: (finish: (restoreFocus: boolean) => void) => ReactNode }
   renderNote?: (
     project: MosaicProject,
     media: MosaicMedia,
@@ -70,16 +86,10 @@ export type MosaicViewerProps = {
     markdown: string
     editor: ReactNode
   }
-  viewerTools?: (
-    project: MosaicProject,
-    controls: null | { value: number; change: (value: number) => void },
-  ) => ReactNode
+  viewerTools?: (context: ViewerAuthoring) => ReactNode
 }
 
-function fitRect(
-  media: MosaicMedia,
-  bounds: Rect = { left: 0, top: 0, width: innerWidth, height: innerHeight },
-): Rect {
+function fitRect(media: MosaicMedia, bounds: Rect): Rect {
   const scale = Math.min(
     1,
     bounds.width / media.width,
@@ -101,22 +111,24 @@ function destinationRect(viewer: HTMLElement, media: MosaicMedia): Rect {
     : null
   const videoRect = video?.getBoundingClientRect()
   if (videoRect && videoRect.width > 0 && videoRect.height > 0) return videoRect
-  // CSS owns the video inset and About layout. Measure once so the transition
-  // lands on the same geometry, even before the video element is ready.
+  // CSS owns the stage and media insets. Prefer the rendered pixels, including
+  // letterboxing, before falling back to the measured carousel.
   const target = viewer.querySelector<HTMLElement>(
     media.comparison
       ? '.yarl__slide_current [data-image-comparison]'
       : media.video
         ? '.yarl__slide_current .yarl__video_container'
-        : '.yarl__slide_current [data-mosaic-about-portrait], .yarl__slide_current img.yarl__slide_image',
+        : '.yarl__slide_current img.yarl__slide_image',
   )
   const rect = target?.getBoundingClientRect()
   if (rect && rect.width > 0 && rect.height > 0)
     return media.video ? fitRect(media, rect) : rect
-  const slide = viewer
-    .querySelector<HTMLElement>('.yarl__slide_current')
-    ?.getBoundingClientRect()
-  return fitRect(media, slide)
+  const bounds =
+    viewer.querySelector<HTMLElement>('.yarl__slide_current') ??
+    viewer.querySelector<HTMLElement>('.yarl__container') ??
+    viewer.querySelector<HTMLElement>('[data-project-viewer-stage]') ??
+    viewer
+  return fitRect(media, bounds.getBoundingClientRect())
 }
 function rectTransform(from: Rect, to: Rect) {
   return `translate(${to.left - from.left}px, ${to.top - from.top}px) scale(${to.width / from.width}, ${to.height / from.height})`
@@ -190,17 +202,13 @@ export function useMosaicViewerTransition(
     closing.current = !expanded
     busy.current = true
     setPhase(expanded ? 'opening' : 'closing')
-    // During the portrait crossfade both layers must remain visible until the
-    // playhead returns to the full-opacity snapshot at the handoff boundary.
     viewer.dataset.mosaicTransitionState = !transition.current
       ? expanded
         ? 'opening-fade'
         : 'closing-fade'
-      : active.handoffAt !== null && active.timeline.time() > active.handoffAt
-        ? 'revealing'
-        : expanded
-          ? 'opening'
-          : 'closing'
+      : expanded
+        ? 'opening'
+        : 'closing'
     if (!expanded)
       viewer.querySelectorAll('video').forEach(video => video.pause())
     active.setExpanded(expanded)
@@ -233,6 +241,13 @@ export function useMosaicViewerTransition(
   ): Promise<TransitionLayer> {
     const layer = document.createElement('div')
     layer.className = `${styles.transition} ${theme.scope} ${treatment.surface}`
+    for (const [property, value] of Object.entries(
+      latest.current.project.viewerAccentStyle ??
+        latest.current.project.accentStyle ??
+        {},
+    )) {
+      layer.style.setProperty(property, value)
+    }
     layer.dataset.mosaicTransition = 'true'
     layer.setAttribute('aria-hidden', 'true')
     let image: Visual
@@ -307,86 +322,27 @@ export function useMosaicViewerTransition(
     if (!valid(token) || closing.current) return
     const viewer = root()
     if (!viewer) return
-    if (!motion.current?.handoffBuilt) {
-      await waitForViewerVisual(viewer, token)
-      if (!valid(token) || closing.current) return
-      const image = viewer.querySelector<HTMLImageElement>(viewerImageSelector)
-      if (image) {
-        try {
-          await image.decode()
-        } catch {
-          /* Native error UI remains available. */
-        }
+    await waitForViewerVisual(viewer, token)
+    if (!valid(token) || closing.current) return
+    const image = viewer.querySelector<HTMLImageElement>(viewerImageSelector)
+    if (image) {
+      try {
+        await image.decode()
+      } catch {
+        /* Native error UI remains available. */
       }
-      if (!valid(token) || closing.current) return
-      const video = viewer.querySelector<HTMLVideoElement>(
-        '.yarl__slide_current video',
-      )
-      if (video && !matchMedia('(prefers-reduced-motion: reduce)').matches)
-        await prepareViewerVideo(video, token)
-      if (!valid(token) || closing.current) return
     }
-    const active = motion.current
-    const portrait =
-      latest.current.project.about &&
-      transition.current?.image instanceof HTMLCanvasElement
-    const copy = viewer.querySelector<HTMLElement>(`.${styles.aboutCopy}`)
-    if (
-      active &&
-      active.opensAtEnd &&
-      !active.handoffBuilt &&
-      (portrait || copy)
-    ) {
-      active.handoffBuilt = true
-      const at = active.timeline.duration()
-      active.handoffAt = at
-      // Register deferred tweens with the same context so unmount/reversal can
-      // clean them up without cancelling a new session's animation.
-      active.context.add(() => {
-        active.timeline.addLabel('handoff', at)
-        active.timeline.call(
-          () => {
-            if (motion.current === active)
-              viewer.dataset.mosaicTransitionState = closing.current
-                ? 'closing'
-                : 'revealing'
-          },
-          [],
-          at,
-        )
-        if (portrait && transition.current)
-          tween(
-            active.timeline,
-            transition.current.layer,
-            { opacity: 1 },
-            { opacity: 0 },
-            portfolioMotion.viewerFade,
-            at,
-          )
-        if (copy)
-          active.timeline.fromTo(
-            copy,
-            { opacity: 0 },
-            {
-              opacity: 1,
-              duration: seconds(portfolioMotion.viewerChrome),
-              ease: mosaicEase.fade,
-              immediateRender: false,
-            },
-            at,
-          )
-        active.timeline.addLabel('open')
-      })
-      viewer.dataset.mosaicTransitionState = 'revealing'
-      active.timeline.play()
-      return
-    }
-    // Only transfer ownership after decode/frame readiness and the handoff fade.
+    if (!valid(token) || closing.current) return
+    const video = viewer.querySelector<HTMLVideoElement>(
+      '.yarl__slide_current video',
+    )
+    if (video && !matchMedia('(prefers-reduced-motion: reduce)').matches)
+      await prepareViewerVideo(video, token)
+    if (!valid(token) || closing.current) return
     hideMosaicSource(tile())
     removeLayer()
     cancelAnimations()
     viewer.style.opacity = '1'
-    if (copy) copy.style.opacity = '1'
     viewer.dataset.mosaicTransitionState = 'open'
     busy.current = false
     setPhase('open')
@@ -487,7 +443,7 @@ export function useMosaicViewerTransition(
     const duration = origin
       ? portfolioMotion.viewerTransform
       : portfolioMotion.viewerFade
-    if (project.about || media.video || media.comparison) {
+    if (media.video || media.comparison || (props.dockedDetails && origin)) {
       await waitForViewerVisual(viewer, token)
       if (!valid(token) || closing.current) return
     }
@@ -593,7 +549,6 @@ export function useMosaicViewerTransition(
       : visible instanceof HTMLVideoElement
         ? (captureVideoCanvas(visible) ?? visible.poster)
         : (captureComparisonCanvas(currentSlide) ??
-          capturePortraitCanvas(currentSlide) ??
           visible?.currentSrc ??
           latest.current.project.media[latest.current.index].poster ??
           (latest.current.project.media[latest.current.index].video
@@ -651,10 +606,7 @@ export function useMosaicViewerTransition(
       : null
     const primary = latest.current.project.media[0]
     const returning = Boolean(
-      latest.current.projectSlides &&
-      !latest.current.project.about &&
-      canTransform &&
-      next,
+      latest.current.projectSlides && canTransform && next,
     )
     if (returning && next && target && sourceTile) {
       const cover = captureMosaicOrigin(
@@ -782,6 +734,9 @@ export function useMosaicViewerTransition(
     query.addEventListener('change', updateMotion)
     const keyboard = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && !document.fullscreenElement) {
+        if (event.target instanceof HTMLElement && event.target.hasAttribute('data-inline-copy-editor')) return
+        if (document.querySelector(':popover-open, [data-dev-screenshot]'))
+          return
         event.preventDefault()
         event.stopPropagation()
         if (latest.current.open) latest.current.onRequestClose()

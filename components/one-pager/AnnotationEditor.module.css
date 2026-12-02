@@ -1,0 +1,89 @@
+.fields {
+  display: grid;
+  gap: 4px;
+  padding-block-end: 4px;
+}
+.body {
+  display: grid;
+  gap: 2px;
+}
+.body textarea {
+  width: 100%;
+  min-width: 0;
+  padding: 2px 4px;
+  border: 1px solid var(--dp-border);
+  border-radius: 2px;
+  background: var(--dp-surface);
+  color: var(--dp-text);
+  font: var(--dp-field-size, 12px)/1.25 var(--dp-mono, ui-monospace, monospace);
+  resize: vertical;
+}
+.bounds {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px 10px;
+}
+.time {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px;
+}
+.error {
+  margin: 0;
+}
+.surface {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  touch-action: none;
+  pointer-events: auto;
+  user-select: none;
+  cursor: crosshair;
+}
+.region {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px solid white;
+  box-shadow:
+    0 0 0 1px black,
+    inset 0 0 0 1px black;
+  cursor: move;
+}
+.surface:focus-visible {
+  outline: 2px solid var(--portfolio-accent-decoration);
+  outline-offset: -2px;
+}
+.handle {
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  translate: -50% -50%;
+}
+.handle::before {
+  content: '';
+  position: absolute;
+  inset: 6px;
+  background: white;
+  border: 1px solid black;
+}
+.handle[data-corner^='n'] {
+  top: 0;
+}
+.handle[data-corner^='s'] {
+  top: 100%;
+}
+.handle[data-corner$='w'] {
+  left: 0;
+}
+.handle[data-corner$='e'] {
+  left: 100%;
+}
+.handle:is([data-corner='nw'], [data-corner='se']) {
+  cursor: nwse-resize;
+}
+.handle:is([data-corner='ne'], [data-corner='sw']) {
+  cursor: nesw-resize;
+}
+.surface[data-drawing] * {
+  cursor: crosshair;
+}

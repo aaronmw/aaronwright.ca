@@ -1173,3 +1173,19 @@ it('previews the complete sequence once, holds at the end, and can return to iso
   controller.destroy()
   expect(vi.getTimerCount()).toBe(0)
 })
+
+it('keeps a reduced-motion editor preview still until an explicit playback request', () => {
+  vi.stubGlobal('matchMedia', () => Object.assign(new EventTarget(), { matches: true }))
+  const video = new PendingSeekVideo()
+  const state = vi.fn()
+  const preview = { mode: 'sequence' as const, index: 0, revision: 0, onComplete: vi.fn() }
+  const editor = { ...config, preview, inspect: true }
+  const controller = createMosaicVideoPlayback(video as unknown as HTMLVideoElement, editor, state)
+  expect(video.preload).toBe('metadata')
+  expect(state).toHaveBeenLastCalledWith('reduced-motion')
+  expect(video.play).not.toHaveBeenCalled()
+  controller.update({ ...editor, preview: { ...preview, userInitiated: true, revision: 1 } })
+  video.settle()
+  expect(video.play).toHaveBeenCalled()
+  controller.destroy()
+})

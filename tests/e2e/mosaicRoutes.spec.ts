@@ -1,8 +1,7 @@
 import { expect, test } from '@playwright/test'
-import { gridReady, viewerReady } from '../../scripts/qa/tasks.mjs'
+import { portfolioReady, viewerReady } from '../../scripts/qa/tasks.mjs'
 
 const projectPaths = [
-  'about-me',
   'loopio',
   'freshbooks',
   'cycles-dot-money',
@@ -19,8 +18,8 @@ test('open, Back, Forward, close, and refresh retain native history and return f
 }) => {
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))
-  await page.goto('/work?ref=one&ref=two')
-  await gridReady(page)
+  await page.goto('/?ref=one&ref=two')
+  await portfolioReady(page)
   const initialTitle = await page.title()
   const subject = page.locator('[data-mosaic-project="loopio"]')
   await subject.evaluate(element =>
@@ -40,7 +39,7 @@ test('open, Back, Forward, close, and refresh retain native history and return f
   await expect(page).toHaveURL('/work/loopio?ref=one&ref=two')
   await page.goBack()
   await expect(page.getByRole('dialog')).toHaveCount(0)
-  await expect(page).toHaveURL('/work?ref=one&ref=two')
+  await expect(page).toHaveURL('/?ref=one&ref=two')
   await expect(page).toHaveTitle(initialTitle)
   await expect(subject).toBeFocused()
   await page.goForward()
@@ -55,7 +54,7 @@ test('open, Back, Forward, close, and refresh retain native history and return f
   )
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog')).toHaveCount(0)
-  await expect(page).toHaveURL('/work?ref=one&ref=two')
+  await expect(page).toHaveURL('/?ref=one&ref=two')
   await expect(subject).toBeFocused()
   await expect(subject).toHaveAttribute('data-qa-retained-after-refresh', 'yes')
   expect(errors).toEqual([])
@@ -73,28 +72,25 @@ test('NextPhrase direct links use the public slug and reduced motion keeps media
     .toBe(true)
   await page.getByRole('button', { name: 'Close viewer', exact: true }).click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
-  await expect(page).toHaveURL('/work?ref=direct')
+  await expect(page).toHaveURL('/?ref=direct')
   await expect(
     page.locator('[data-mosaic-project="nextphrase-dot-app"]'),
   ).toBeFocused()
-  for (const media of await page.locator('[data-mosaic-video-state]').all()) {
-    await expect(media).toHaveAttribute(
-      'data-mosaic-video-state',
-      'reduced-motion',
-    )
-    await expect(media.locator('img:not([hidden])')).toBeVisible()
-    await expect(media.locator('video')).not.toHaveAttribute('src', /.+/)
-  }
+  await expect(page.locator('[data-mosaic-video-state="playing"]')).toHaveCount(
+    0,
+  )
 })
 
 test('legacy entry and detail URLs permanently redirect and retain repeated unrelated parameters', async ({
   request,
 }) => {
   const redirects = [
-    ['/', '/work'],
+    ['/one-pager', '/'],
+    ['/gallery/freshbooks', '/work/freshbooks'],
+    ['/one-pager/freshbooks', '/work/freshbooks'],
     ['/projects/loopio?ref=one&ref=two', '/work/loopio?ref=one&ref=two'],
     ['/slides/nextphrase?ref=one&ref=two', '/work/nextphrase?ref=one&ref=two'],
-    ['/grid-version?ref=one&ref=two', '/work?ref=one&ref=two'],
+    ['/grid-version?ref=one&ref=two', '/?ref=one&ref=two'],
     [
       '/v2?project=loopio&slide=a-mature-product&modal=image&zoom=2&ref=one&ref=two',
       '/work/loopio?ref=one&ref=two',
@@ -145,14 +141,14 @@ test('unknown projects and unknown legacy media remain 404s', async ({
   await expect(page.locator('[data-mosaic-root]')).toHaveCount(0)
 })
 
-test('the grid and all ten project pages have indexable canonical metadata', async ({
+test('the homepage and all nine project pages have indexable canonical metadata', async ({
   page,
   request,
 }) => {
   const sitemap = await request.get('/sitemap.xml')
   expect(sitemap.ok()).toBe(true)
   const xml = await sitemap.text()
-  for (const path of ['/work', ...projectPaths.map(slug => `/work/${slug}`)]) {
+  for (const path of ['/', ...projectPaths.map(slug => `/work/${slug}`)]) {
     expect(xml).toContain(`https://aaronwright.ca${path}</loc>`)
     const response = await request.get(path)
     expect(response.status(), path).toBe(200)
@@ -163,7 +159,7 @@ test('the grid and all ten project pages have indexable canonical metadata', asy
     expect(html, path).not.toMatch(/name="robots"[^>]*content="[^"]*noindex/)
   }
   expect(xml).not.toMatch(/grid-version|\/v2|nextphrase-dot-app/)
-  expect(xml.match(/<loc>/g)).toHaveLength(11)
+  expect(xml.match(/<loc>/g)).toHaveLength(10)
   await page.goto('/work/loopio')
   await viewerReady(page)
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(

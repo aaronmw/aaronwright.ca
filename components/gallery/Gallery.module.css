@@ -1,77 +1,5 @@
-.root {
-  --gallery-height: max(
-    1px,
-    min(
-      var(--gallery-target-height),
-      calc(100svh - 168px),
-      calc(
-        (100cqw - 96px) / var(--gallery-max-ratio) / var(--gallery-hover-scale)
-      )
-    )
-  );
-  --gallery-perspective: 1200px;
-  --gallery-duration: 400ms;
-  position: relative;
-  container-type: inline-size;
-  height: 100dvh;
-  width: 100%;
-  overflow: hidden;
-  background: var(--portfolio-surface);
-}
-
-.root .logo {
-  top: 24px;
-  left: 50%;
-  transform: translateX(-50%);
-}
-
-.viewport {
-  width: 100%;
-  height: 100%;
-  overflow-x: auto;
-  overflow-y: hidden;
-  scroll-snap-type: x mandatory;
-  scroll-behavior: smooth;
-  scrollbar-width: none;
-  overscroll-behavior-x: contain;
-  cursor: grab;
-}
-
-.viewport::-webkit-scrollbar {
-  display: none;
-}
-.viewport:focus-visible {
-  outline: 2px solid var(--portfolio-text);
-  outline-offset: -4px;
-}
-.viewport[data-locked] {
-  overflow-x: hidden;
-}
-.viewport[data-dragging],
-.viewport[data-scrolling] {
-  scroll-snap-type: none;
-}
-.viewport[data-dragging],
-.viewport[data-dragging] button {
-  cursor: grabbing;
-  user-select: none;
-}
-
-.track {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: var(--gallery-gap);
-  width: max-content;
-  min-height: 100%;
-  padding-left: calc((100cqw - var(--gallery-height) * var(--first-ratio)) / 2);
-  padding-right: calc((100cqw - var(--gallery-height) * var(--last-ratio)) / 2);
-  transition:
-    gap var(--gallery-duration) ease,
-    padding var(--gallery-duration) ease;
-}
-
 .slot {
+  position: relative;
   flex: none;
   width: calc(var(--gallery-height) * var(--card-ratio));
   height: var(--gallery-height);
@@ -93,17 +21,26 @@
   );
 }
 
-/* Keep the 3D owner free of opacity, clipping, filters and isolation. */
 .plane {
   position: relative;
+  z-index: 1;
   width: 100%;
   height: 100%;
-  transform-style: preserve-3d;
   transform: rotateY(var(--card-angle));
   transition: transform var(--gallery-duration) cubic-bezier(0.22, 0.68, 0, 1);
 }
 
-.plane[data-emphasized] {
+/* Paint the sides behind the flat front so their antialiased edges cannot
+   cut a seam across the divider when the card tilts. Both planes tilt together. */
+.extrusion {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  transform-style: preserve-3d;
+  pointer-events: none;
+}
+
+.slot[data-emphasized] > .plane {
   transform: rotateY(
       calc(var(--card-angle) + var(--pointer-x, 0) * var(--gallery-tilt))
     )
@@ -111,17 +48,16 @@
     scale(var(--gallery-hover-scale));
 }
 
-.plane[data-flat] {
+.slot[data-flat] > .plane {
   transform: none;
   transition-duration: 160ms;
 }
 
-.plane:has([data-mosaic-source-hidden]) {
+.slot:has([data-mosaic-source-hidden]) > .plane {
   visibility: hidden;
 }
 
 .face {
-  --mosaic-surface: var(--portfolio-surface);
   box-shadow: 0 12px 28px rgb(0 0 0 / 0.12);
   touch-action: pan-x pinch-zoom;
   user-select: none;
@@ -132,9 +68,85 @@
   touch-action: pan-y pinch-zoom;
 }
 
+.face:has([data-image-comparison]) {
+  /* The comparison's inner surface clips its images separately from the divider. */
+  overflow: visible;
+}
+
+@property --redesign-hover-phase {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+@property --redesign-hover-strength {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+@property --redesign-ramp-progress {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+@keyframes redesign-ramp {
+  from {
+    --redesign-ramp-progress: 0;
+  }
+  to {
+    --redesign-ramp-progress: 1;
+  }
+}
+@keyframes redesign-sweep {
+  from {
+    --redesign-hover-phase: 0deg;
+  }
+  to {
+    --redesign-hover-phase: -360deg;
+  }
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  @supports (left: calc(1% * sin(1deg))) {
+    [data-redesign-hover] .face [data-comparison-state='ready'] {
+      --sweep-phase: calc(
+        var(--redesign-ramp-end) * var(--redesign-ramp-progress, 0) +
+          var(--redesign-hover-phase, 0deg)
+      );
+      --comparison-preview-before: calc(
+        50% + var(--redesign-hover-strength, 0) * var(--redesign-hover-travel) *
+          sin(var(--sweep-phase))
+      );
+      /* The top leads in the direction of travel and straightens at each turn. */
+      --comparison-skew: calc(
+        var(--redesign-hover-strength, 0) * var(--redesign-ramp-progress, 0) *
+          var(--redesign-hover-tilt) * cos(var(--sweep-phase))
+      );
+      animation:
+        redesign-ramp var(--redesign-hover-ramp) var(--redesign-ramp-easing) both paused,
+        redesign-sweep var(--redesign-hover-cycle) linear var(--redesign-hover-ramp) infinite paused;
+      transition: --redesign-hover-strength var(--redesign-hover-ramp-down)
+        cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+    [data-redesign-hover]
+      .face:is(:hover, :focus-visible):not([data-sweep-settling])
+      [data-comparison-state='ready'] {
+      --redesign-hover-strength: 1;
+      transition-duration: 0s;
+      animation-play-state: running;
+    }
+  }
+}
+
 .face img,
 .face video {
   -webkit-user-drag: none;
+}
+
+/* Paint one pixel beyond the rotating face so the clip samples image pixels
+   along its perimeter, including when the video takes over from its poster. */
+.rectangularMedia > div {
+  display: block;
+  position: absolute;
+  inset: -1px;
 }
 
 /* Posters retain full-source framing before and after activation. Video frames
@@ -152,6 +164,7 @@
 .edge {
   position: absolute;
   display: block;
+  backface-visibility: hidden;
   background: color-mix(
     in srgb,
     var(--portfolio-surface),
@@ -173,12 +186,12 @@
 .edgeLeft {
   left: 0;
   transform-origin: left center;
-  transform: rotateY(90deg);
+  transform: rotateY(-90deg) translateX(-100%);
 }
 .edgeRight {
   right: 0;
   transform-origin: right center;
-  transform: rotateY(-90deg);
+  transform: rotateY(90deg) translateX(100%);
 }
 .edgeTop,
 .edgeBottom {
@@ -189,13 +202,13 @@
 .edgeTop {
   top: 0;
   transform-origin: center top;
-  transform: rotateX(-90deg);
+  transform: rotateX(90deg) translateY(-100%);
   background: var(--portfolio-surface);
 }
 .edgeBottom {
   bottom: 0;
   transform-origin: center bottom;
-  transform: rotateX(90deg);
+  transform: rotateX(-90deg) translateY(100%);
 }
 
 .badge {
@@ -206,50 +219,19 @@
 }
 
 /* Dim the individual painted faces; group opacity would flatten the solid. */
-.plane[data-dimmed] > .face,
-.plane[data-dimmed] > .edge,
-.plane[data-dimmed] > .badge {
+.slot[data-dimmed] :is(.face, .edge, .badge) {
   opacity: var(--gallery-inactive-opacity);
 }
 .badge {
   transition: opacity var(--gallery-duration) ease;
 }
 
-.navigation {
-  position: absolute;
-  bottom: 24px;
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  background: var(--portfolio-surface);
-}
-
-.position {
-  min-width: 4ch;
-  text-align: center;
-  font-size: 14px;
-  color: var(--portfolio-text);
-  font-variant-numeric: tabular-nums;
-}
-
-.tuningRange {
-  width: 160px;
-  padding-inline: 0;
-  accent-color: var(--portfolio-accent-decoration);
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .viewport {
-    scroll-behavior: auto;
-  }
   .plane,
-  .plane[data-emphasized],
-  .plane[data-flat] {
+  .slot[data-emphasized] > .plane,
+  .slot[data-flat] > .plane {
     transform: none;
   }
-  .track,
   .slot,
   .plane,
   .edge,
