@@ -3,7 +3,6 @@
 import { useId, useRef, useSyncExternalStore } from 'react'
 import { stopNavigationEventsPropagation } from 'yet-another-react-lightbox'
 import { MosaicViewerButton } from '../mosaic/MosaicViewerButton'
-import { PortfolioIcon } from '../portfolio/presentation/PortfolioIcon'
 import {
   chooseDisplayMode,
   currentDisplayMode,
@@ -26,17 +25,16 @@ export function DisplayModeControl({ viewer = false }: { viewer?: boolean }) {
     <div
       className={styles.control}
       data-viewer={viewer || undefined}
+      data-viewer-chrome={viewer || undefined}
       {...stopNavigationEventsPropagation()}
     >
       <MosaicViewerButton
-        label={`Display mode: ${mode}`}
+        action={`mode-${mode}`}
         popoverTarget={id}
         buttonRef={node => {
           trigger.current = node
         }}
-      >
-        <PortfolioIcon name={mode} />
-      </MosaicViewerButton>
+      />
       <div
         id={id}
         ref={panel}
@@ -54,16 +52,14 @@ export function DisplayModeControl({ viewer = false }: { viewer?: boolean }) {
         {displayModes.map(option => (
           <MosaicViewerButton
             key={option}
-            label={option[0].toUpperCase() + option.slice(1)}
+            action={`choose-${option}`}
             aria-pressed={option === mode}
             onClick={() => {
               chooseDisplayMode(option)
               panel.current?.hidePopover()
               trigger.current?.focus({ preventScroll: true })
             }}
-          >
-            <PortfolioIcon name={option} />
-          </MosaicViewerButton>
+          />
         ))}
       </div>
     </div>

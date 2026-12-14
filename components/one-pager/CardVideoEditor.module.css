@@ -1,9 +1,3 @@
-.editor,
-.fields {
-  display: grid;
-  gap: 4px;
-  min-width: 0;
-}
 .fields {
   margin: 0;
   padding: 0;
@@ -14,7 +8,6 @@
   --gallery-width: 100cqw;
   display: grid;
   justify-items: center;
-  margin: 4px 0;
 }
 .preview[data-can-frame] {
   cursor: grab;
@@ -26,7 +19,6 @@
 .preview [data-mosaic-media] {
   transition: none;
 }
-.actions,
 .scale {
   display: flex;
   align-items: center;
@@ -39,7 +31,6 @@
 .timeline {
   position: relative;
   height: 42px;
-  margin-top: 4px;
 }
 .track {
   position: absolute;

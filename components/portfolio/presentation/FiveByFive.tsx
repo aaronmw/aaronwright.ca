@@ -1,76 +1,39 @@
 import type { CSSProperties } from 'react'
 
-const OUTLINE_CELLS = [
-  [0, 0],
-  [1, 0],
-  [2, 0],
-  [3, 0],
-  [4, 0],
-  [4, 1],
-  [4, 2],
-  [4, 3],
-  [4, 4],
-  [3, 4],
-  [2, 4],
-  [1, 4],
-  [0, 4],
-  [0, 3],
-  [0, 2],
-  [0, 1],
-] as const
-
-const VARIANT_CELLS = {
-  outline: OUTLINE_CELLS,
-  snake: OUTLINE_CELLS,
-  logo: [
-    [0, 0],
-    [4, 0],
-    [0, 1],
-    [2, 1],
-    [4, 1],
-    [0, 2],
-    [4, 2],
-    [0, 3],
-    [2, 3],
-    [4, 3],
-    [0, 4],
-    [1, 4],
-    [2, 4],
-    [3, 4],
-    [4, 4],
-  ],
-  center: [
-    [1, 1],
-    [2, 1],
-    [3, 1],
-    [1, 2],
-    [2, 2],
-    [3, 2],
-    [1, 3],
-    [2, 3],
-    [3, 3],
-  ],
-  dot: [[2, 2]],
+// Trace the outside of each connected region on the original five-cell grid.
+const FILLED_PATHS = {
+  logo: 'M0 0H1V4H2V3H3V4H4V0H5V5H0Z M2 1H3V2H2Z',
+  center: 'M1 1H4V4H1Z',
+  dot: 'M2 2H3V3H2Z',
 } as const
 
-const GRID_CELLS = Array.from(
-  { length: 25 },
-  (_, index) => [index % 5, Math.floor(index / 5)] as const,
-)
+export type FiveByFiveVariant = keyof typeof FILLED_PATHS | 'outline' | 'snake'
 
-const ENABLED_CELLS = Object.fromEntries(
-  Object.entries(VARIANT_CELLS).map(([variant, cells]) => [
-    variant,
-    new Set(cells.map(([column, row]) => `${column}-${row}`)),
-  ]),
-) as Record<keyof typeof VARIANT_CELLS, Set<string>>
+function Perimeter({ cells, snake }: { cells: number; snake: boolean }) {
+  if (!(cells > 0)) return null
+  if (cells === 1) return <rect width="1" height="1" />
 
-export type FiveByFiveVariant = keyof typeof VARIANT_CELLS
+  // The stroke runs through the cell centres. Square caps fill both end cells.
+  const perimeter = 16
+  const length = cells - 1
+  return (
+    <path
+      d="M0.5 0.5H4.5V4.5H0.5Z"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1"
+      strokeLinecap="square"
+      strokeDasharray={cells < perimeter ? `${length} ${perimeter - length}` : undefined}
+      strokeDashoffset={snake ? length : undefined}
+      className={snake ? 'motion-safe:animate-portfolio-snake' : undefined}
+    />
+  )
+}
 
 export function FiveByFive({
   variant,
   cellSize = 'var(--logo-stroke-width)',
-  visibleCellCount,
+  visibleCellCount = 16,
   className,
   style,
 }: {
@@ -80,61 +43,25 @@ export function FiveByFive({
   className?: string
   style?: CSSProperties
 }) {
-  const enabledCells = ENABLED_CELLS[variant]
-  const outlineCells = VARIANT_CELLS.outline
-
+  const size = `calc(5 * ${cellSize})`
   return (
-    <span
+    <svg
       data-five-by-five={variant}
-      className={`inline-grid shrink-0 ${variant === 'snake' ? '[--portfolio-snake-duration:1200ms]' : ''} ${className ?? ''}`}
-      style={{
-        gridTemplateColumns: `repeat(5, ${cellSize})`,
-        gridTemplateRows: `repeat(5, ${cellSize})`,
-        ...style,
-      }}
+      className={`inline-block shrink-0 ${className ?? ''}`}
+      style={{ width: size, height: size, ...style }}
+      viewBox="0 0 5 5"
+      fill="currentColor"
       aria-hidden="true"
+      focusable="false"
     >
-      {GRID_CELLS.map(([column, row]) => {
-        const cellKey = `${column}-${row}`
-        const drawIndex =
-          variant === 'outline' || variant === 'snake'
-            ? outlineCells.findIndex(
-                ([outlineColumn, outlineRow]) =>
-                  outlineColumn === column && outlineRow === row,
-              )
-            : -1
-        const progressivelyRevealed =
-          variant === 'outline' &&
-          drawIndex >= 0 &&
-          visibleCellCount !== undefined
-        const visible = !progressivelyRevealed || drawIndex < visibleCellCount
-        const snakeCell = variant === 'snake' && drawIndex >= 0
-        // Six contiguous perimeter cells remain lit without animation as well.
-        const snakeInitiallyLit =
-          drawIndex === 0 || drawIndex >= outlineCells.length - 5
-
-        return (
-          <span
-            key={cellKey}
-            className={
-              snakeCell
-                ? `bg-current motion-safe:animate-portfolio-snake ${snakeInitiallyLit ? 'opacity-100' : 'opacity-0'}`
-                : enabledCells.has(cellKey)
-                  ? visible
-                    ? 'bg-current'
-                    : 'bg-current opacity-0'
-                  : 'bg-transparent'
-            }
-            style={
-              snakeCell
-                ? {
-                    animationDelay: `calc(var(--portfolio-snake-duration) * ${drawIndex / outlineCells.length - 1})`,
-                  }
-                : undefined
-            }
-          />
-        )
-      })}
-    </span>
+      {variant === 'outline' || variant === 'snake' ? (
+        <Perimeter
+          cells={variant === 'snake' ? 6 : Math.min(16, Math.ceil(visibleCellCount))}
+          snake={variant === 'snake'}
+        />
+      ) : (
+        <path d={FILLED_PATHS[variant]} />
+      )}
+    </svg>
   )
 }

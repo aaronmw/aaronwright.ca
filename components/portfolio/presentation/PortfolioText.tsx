@@ -11,6 +11,7 @@ import rehypeRaw from 'rehype-raw'
 import rehypeSanitize, { defaultSchema } from 'rehype-sanitize'
 import remarkGfm from 'remark-gfm'
 import type { Components } from 'react-markdown'
+import { rehypePortfolioAcronyms } from '@/lib/portfolioAcronyms'
 import type { ResolvedProjectNarrative } from '../domain/narrative'
 import { PortfolioList, PortfolioListItem, type PortfolioListVariant } from './PortfolioList'
 
@@ -32,7 +33,7 @@ const PORTFOLIO_MARKDOWN_SCHEMA = {
 }
 const PORTFOLIO_REHYPE_PLUGINS: NonNullable<
   ComponentProps<typeof ReactMarkdown>['rehypePlugins']
-> = [rehypeRaw, [rehypeSanitize, PORTFOLIO_MARKDOWN_SCHEMA]]
+> = [rehypeRaw, [rehypeSanitize, PORTFOLIO_MARKDOWN_SCHEMA], rehypePortfolioAcronyms]
 
 const INLINE_MARKDOWN_COMPONENTS = {
   p({ children }) {
@@ -164,7 +165,7 @@ export function PortfolioInlineMarkdown({ children }: { children: string }) {
     <ReactMarkdown
       remarkPlugins={[remarkGfm]}
       rehypePlugins={PORTFOLIO_REHYPE_PLUGINS}
-      allowedElements={['p', 'strong', 'em', 'code', 'br', 'del', 'abbr']}
+      allowedElements={['p', 'strong', 'em', 'code', 'br', 'del', 'abbr', 'mark']}
       unwrapDisallowed
       components={INLINE_MARKDOWN_COMPONENTS}
     >

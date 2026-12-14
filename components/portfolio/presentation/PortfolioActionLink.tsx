@@ -1,15 +1,21 @@
-import type { ComponentProps } from 'react'
-import { PortfolioIcon, type PortfolioIconName } from './PortfolioIcon'
+import type { ComponentProps, ReactNode } from 'react'
+import type { ButtonFace } from '@aaronmw/dev-panel/element-tuning'
+import { authoredFace, type PortfolioIconName } from './actionFaces'
+import { PortfolioButtonFace, faceAttributes } from './PortfolioButtonFace'
 import styles from './PortfolioActionLink.module.css'
 
 type PortfolioActionLinkProps = Omit<ComponentProps<'a'>, 'target' | 'rel'> & {
   href: string
+  face?: ButtonFace | null
+  labelEditor?: ReactNode
+  children: string
   variant?: 'filled' | 'unfilled'
   tone?: 'accent' | 'linkedin' | 'figma'
   leadingIcon?: PortfolioIconName
   trailingIcon?: PortfolioIconName
   external?: boolean
   compact?: boolean
+  count?: number
 }
 
 /** Navigation actions share geometry; their destinations own the tone. */
@@ -20,31 +26,30 @@ export function PortfolioActionLink({
   trailingIcon,
   external = false,
   compact = false,
+  count,
   children,
+  face,
+  labelEditor,
+  href,
   className,
   ...props
 }: PortfolioActionLinkProps) {
+  const current = face ?? authoredFace(true, leadingIcon, trailingIcon)
+  const appearance = faceAttributes(current, children, `${styles.action} ${styles[variant]} ${compact ? styles.compact : ''} ${className ?? ''}`)
+  const content = (
+    <PortfolioButtonFace face={current} label={children} labelEditor={labelEditor}
+      leftName={leadingIcon} rightName={trailingIcon}>
+      {children}
+      {count !== undefined && <> <span className={styles.countBadge}>{count}</span></>}
+    </PortfolioButtonFace>
+  )
+  if (labelEditor) {
+    return <span {...props} {...appearance} data-tone={tone}>{content}</span>
+  }
   return (
-    <a
-      {...props}
-      className={`${styles.action} ${styles[variant]} ${compact ? styles.compact : ''} ${className ?? ''}`}
-      data-tone={tone}
-      data-leading-icon={leadingIcon ? true : undefined}
-      data-trailing-icon={trailingIcon ? true : undefined}
-      target={external ? '_blank' : undefined}
-      rel={external ? 'noopener noreferrer' : undefined}
-    >
-      {leadingIcon ? (
-        <span className={styles.iconSlot}>
-          <PortfolioIcon name={leadingIcon} />
-        </span>
-      ) : null}
-      <span className={styles.label}>{children}</span>
-      {trailingIcon ? (
-        <span className={styles.iconSlot}>
-          <PortfolioIcon name={trailingIcon} />
-        </span>
-      ) : null}
+    <a href={href} {...props} {...appearance} data-tone={tone} target={external ? '_blank' : undefined}
+      rel={external ? 'noopener noreferrer' : undefined}>
+      {content}
       {external ? <span className="sr-only"> (opens in a new tab)</span> : null}
     </a>
   )

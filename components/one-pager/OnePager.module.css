@@ -21,6 +21,9 @@
 }
 
 .page {
+  --header-edge: max(6px, env(safe-area-inset-top), env(safe-area-inset-right));
+  --one-pager-bar-min-height: calc(var(--input-height) + 2 * var(--header-edge));
+  --one-pager-bar-height: var(--one-pager-bar-min-height);
   --one-pager-content-track: fit-content(100%);
   --one-pager-page-padding: clamp(18px, 3.5vw, 45px);
   --one-pager-card-size: 60vmin;
@@ -40,22 +43,38 @@
   color: var(--portfolio-text);
 }
 
-/* Keep the active cover available for the opening and closing handoff. */
-.page[inert] {
-  visibility: hidden;
-}
-.page[inert] .project[data-viewer-source] > .media {
-  visibility: visible;
-}
-
 .intro {
   --about-section-gap: clamp(48px, 3.9vw, 75px);
-  margin-bottom: clamp(90px, 12vw, 180px);
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  :global(html):has(.page :is([data-one-pager-section], [data-mosaic-project]):focus-visible),
+  :global(html):has(.page:not([inert]) .projectGroupAnchor:target) {
+    scroll-behavior: smooth;
+  }
+
+  :is(.identityBar, .heroHeading, .headline, .biography, .projectsTitle, .projectTypeNav, .caption > *) {
+    transition: opacity var(--portfolio-motion-viewer-chrome, 240ms) ease-out;
+
+    /* The viewer releases the page when the returning image lands. */
+    .page[data-viewer-returning] & {
+      opacity: 0;
+      transition: none;
+    }
+  }
+
+  .projectTypeNav[data-stuck]::before {
+    transition: background-color var(--portfolio-motion-state, 200ms) ease-out;
+  }
+}
+
 /* All sections inherit the same name-sized center track. Only the name has
    intrinsic width; contained copy/media cannot enlarge that shared track. */
 .intro,
+.biography,
 .projects,
+.projectList,
+.projectGroup,
 .project {
   display: grid;
   grid-column: 1 / -1;
@@ -63,17 +82,122 @@
   min-width: 0;
 }
 .hero {
+  --hero-min-height: 25vh;
+  --hero-max-height: 50vh;
+  --hero-expanded-height: max(var(--hero-min-height), var(--hero-max-height));
+  position: relative;
+  /* Clip the fading text at the hero edge while keeping sticky positioning relative to the page. */
+  overflow-y: clip;
   display: grid;
-  min-height: 50vh;
-  align-content: center;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  /* Keep the document height stable as the portrait and identity compact. */
+  min-height: var(--hero-expanded-height);
+  align-items: center;
+}
+.heroCenter {
+  --header-align: center;
+}
+.heroLeft {
+  --header-align: start;
+}
+.heroPortrait {
+  --portrait-focus: 55% 40%;
+  position: absolute;
+  inset: auto 0 0 auto;
+  width: 50%;
+  height: 100%;
+  mask-image: var(--one-pager-portrait-mask);
+}
+.heroPortrait img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: var(--portrait-focus);
+}
+@media (hover: hover) and (pointer: fine) {
+  .heroPortrait::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--portrait-hover) var(--portrait-focus) / cover no-repeat;
+    opacity: 0;
+  }
+  .heroPortrait:hover::after {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .heroPortrait {
+    height: var(--hero-visible-height, 100%);
+  }
+  .heroHeading {
+    position: sticky;
+    top: 0;
+  }
+  .heroHeading > .identity {
+    opacity: var(--identity-opacity, 1);
+    transform: translateY(max(0px, (var(--hero-visible-height, var(--hero-expanded-height)) - 100%) / 2));
+  }
+  .hero[data-header-entering] .identityBar > .identity > * {
+    --identity-lift: calc(var(--identity-drop, 1) * var(--one-pager-bar-height));
+    translate: 0 calc(-1 * var(--identity-lift));
+    opacity: calc(1 - var(--identity-drop, 1));
+  }
+  .hero[data-stuck] .identityBar {
+    translate: 0 calc(-100% * var(--header-exit, 0));
+  }
+  .hero[data-stuck] .identityBar > .identity {
+    opacity: calc(1 - var(--header-exit, 0));
+  }
+  .heroPortrait::after {
+    transition: opacity var(--portfolio-motion-state, 200ms) ease-out;
+  }
+}
+.heroColumn {
+  grid-area: 1 / 2;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.heroHeading {
+  flex: none;
+  min-height: var(--hero-min-height);
+  text-shadow: 0 0 0.15em var(--portfolio-surface), 0 0 0.35em var(--portfolio-surface);
+  pointer-events: none;
+}
+.heroHeading > .identity {
+  pointer-events: auto;
+}
+.heroLeft .heroHeading > .identity {
+  translate: var(--hero-left-offset, 0px) 0;
+}
+/* The unused part of the hero is exactly the distance over which it shrinks. */
+.stickyAnchor {
+  flex: 1;
+  width: 1px;
+  pointer-events: none;
+}
+.identityBar {
+  display: none;
+}
+.identityBar > .identity {
+  width: max-content;
+  max-width: 100%;
+  pointer-events: auto;
+}
+.heroLeft .identity {
+  justify-items: start;
+  text-align: start;
 }
 .identity {
   display: grid;
   justify-items: center;
   text-align: center;
 }
-.heroColumn,
-.biography,
+.biography > *,
 .caption,
 .media {
   grid-column: 2;
@@ -85,7 +209,7 @@
 .identity .name {
   min-width: 0;
   max-width: 100%;
-  font-size: clamp(2rem, 5vw, 3.5rem);
+  font-size: var(--one-pager-display-heading-size);
   font-weight: 700;
   line-height: 1.15;
   text-transform: uppercase;
@@ -101,9 +225,64 @@
   text-wrap: balance;
   color: var(--portfolio-text);
 }
+.hero[data-stuck] {
+  --one-pager-mode-inset: max(var(--header-edge), calc((var(--one-pager-bar-height, 0px) - var(--input-height)) / 2));
+}
+.hero[data-stuck] .identityBar {
+  display: flex;
+  align-items: center;
+  justify-content: var(--header-align, center);
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 3;
+  box-sizing: border-box;
+  min-height: var(--one-pager-bar-min-height);
+  padding: var(--header-edge) calc(var(--input-height) + 2 * var(--header-edge));
+  background: var(--portfolio-surface);
+  pointer-events: auto;
+}
+.heroLeft[data-stuck] .identityBar {
+  padding-inline-start: max(var(--one-pager-page-padding), calc((100% - 80rem) / 2 + var(--one-pager-page-padding)), env(safe-area-inset-left));
+}
+.hero[data-stuck] .identityBar .identity {
+  --portfolio-role-continuation: inline;
+  overflow-wrap: anywhere;
+  grid-template-columns: auto minmax(0, auto) minmax(0, auto);
+  align-items: center;
+  gap: 0 12px;
+  text-align: start;
+}
+.hero[data-stuck] .identityBar .logo {
+  --logo-stroke-width: 4px;
+  margin: 0;
+}
+.hero[data-stuck] .identityBar .name {
+  font-size: clamp(1rem, 2vw, 1.5rem);
+}
+.hero[data-stuck] .identityBar .role {
+  contain: none;
+  width: auto;
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.25;
+}
+@media (width > 34rem) {
+  .hero[data-stuck] .identityBar :is(.name, .role) {
+    align-self: baseline;
+  }
+}
 .intro .headline,
 .projectsTitle {
-  font-size: clamp(1.5rem, 3.5vw, 2.5rem);
+  font-size: var(--one-pager-section-heading-size);
+}
+/* The hero's text moves inside its full-bleed portrait. Its padded box is
+   also the box centred by the scroll animation. */
+.heroHeading > .identity,
+.headline,
+.biography,
+.project {
+  box-sizing: border-box;
+  padding-block: var(--one-pager-section-padding);
 }
 .intro .headline {
   /* The deck deliberately spans the page, independently of the center track. */
@@ -112,7 +291,8 @@
   isolation: isolate;
   display: grid;
   width: 100%;
-  margin: 72px 0 clamp(72px, 12vw, 144px);
+  min-height: 25vh;
+  align-content: center;
   font-weight: 700;
   line-height: 1.25;
   letter-spacing: normal;
@@ -127,7 +307,7 @@
   content: '';
   position: absolute;
   z-index: -1;
-  inset-block: -72px;
+  inset-block: 0;
   left: 50%;
   width: 100vw;
   transform: translateX(-50%);
@@ -139,30 +319,103 @@
   --about-body-leading: 1.65;
   --about-body-weight: 400;
   --about-body-strong-weight: 700;
-  container: one-pager-copy / inline-size;
-  width: 100%;
+  min-height: 60vh;
+  align-content: center;
   font-size: var(--about-body-size);
 }
-.links {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 9px;
-  margin-top: var(--about-section-gap);
-  /* Compensate the icon slot's inset and the final label's trailing padding. */
-  margin-inline: calc(var(--input-height) * -0.125)
-    calc(var(--input-height) / -3);
+.biography > * {
+  container: one-pager-copy / inline-size;
 }
 .projects {
+  --project-nav-height: var(--input-height);
+  padding-block-start: var(--one-pager-section-padding);
   row-gap: 0;
 }
 .projectsTitle {
   grid-column: 1 / -1;
-  margin: 0;
+  margin: 0 0 0.75rem;
   font-weight: 700;
   line-height: 1.15;
   text-align: center;
   text-wrap: balance;
+}
+
+/* Sharing the list's grid area gives the sticky bar the full run of projects. */
+.projectTypeNav,
+.projectList {
+  grid-area: 2 / 1 / 3 / -1;
+}
+.projectTypeNav {
+  position: sticky;
+  top: var(--one-pager-bar-height);
+  z-index: 2;
+  place-self: start center;
+  display: flex;
+  align-items: center;
+  justify-content: safe center;
+  width: 100vw;
+  height: var(--project-nav-height);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.projectTypeNav::before {
+  /* Keep the fill at the header even when scrolling outpaces the scroll listener. */
+  content: '';
+  position: fixed;
+  inset-inline: 0;
+  top: var(--one-pager-bar-height);
+  height: var(--project-nav-height);
+  z-index: -1;
+  pointer-events: none;
+}
+.projectTypeNav[data-stuck]::before {
+  background-color: var(--portfolio-surface);
+}
+.projectTypeNav a {
+  --action-count-color: var(--portfolio-text);
+}
+.projectList {
+  /* Reserve the navigation row and the section padding below the links. */
+  padding-block-start: calc(var(--project-nav-height) + var(--one-pager-section-padding));
+}
+@supports (timeline-scope: --project-list) and (animation-range: contain) and (animation-timeline: view()) {
+  .projects {
+    timeline-scope: --project-list;
+  }
+  .projectList {
+    view-timeline-name: --project-list;
+    /* The list covers this strip exactly while the nav is pinned. */
+    view-timeline-inset: var(--one-pager-bar-height) calc(100% - var(--one-pager-bar-height) - var(--project-nav-height));
+  }
+  .projectTypeNav::before {
+    /* Step on and off at the two edges, including during compositor-only scroll frames. */
+    will-change: opacity;
+    animation: pinnedNavFill step-start both;
+    animation-timeline: --project-list;
+    animation-range: contain;
+  }
+}
+@keyframes pinnedNavFill {
+  from, to { opacity: 0; }
+  50% { opacity: 1; animation-timing-function: step-end; }
+}
+/* Place the fragment at the first project's midpoint, even when its caption wraps. */
+.projectGroupAnchor,
+.projectGroupAnchor + .project {
+  grid-row: 1;
+}
+.projectGroupAnchor {
+  grid-column: 1 / -1;
+  align-self: center;
+  block-size: 0;
+  overflow: clip;
+  scroll-margin-top: calc((100dvh + var(--one-pager-bar-height) + var(--project-nav-height)) / 2);
+}
+@media (max-width: 34rem) {
+  .projectTypeNav a {
+    --face-label-inset: 0.45rem;
+    font-size: 0.875rem;
+  }
 }
 .project {
   --one-pager-spotlight: 0.7;
@@ -177,9 +430,19 @@
   transform: scale(var(--one-pager-spotlight));
   transform-origin: center;
 }
+.page [data-one-pager-section]:focus-visible {
+  outline: var(--logo-stroke-width) solid var(--portfolio-accent-decoration);
+}
+.page .project:focus-visible {
+  outline: none;
+}
+.project:is(:focus-visible, :has([data-mosaic-project]:focus-visible)) > :is(.caption, .media) {
+  --one-pager-spotlight: 1;
+}
 .caption {
   contain: inline-size;
   min-width: 0;
+  row-gap: var(--portfolio-logo-size);
   font-size: 1.125rem;
   line-height: 1.6;
   color: light-dark(
@@ -187,8 +450,26 @@
     var(--one-pager-project-light)
   );
 }
+.caption,
 .projectHeading {
-  margin-bottom: 18px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.projectHeading {
+  row-gap: var(--portfolio-logo-half);
+}
+.projectHeading,
+.summary {
+  /* Subtract the space outside the capitals at each line's own font size. */
+  --caption-trim: calc((1cap - 1lh) / 2);
+}
+.projectHeading > .projectType,
+.projectTitle {
+  margin: 0;
+  margin-block-end: var(--caption-trim);
+}
+.projectType + .projectTitle {
+  margin-block-start: var(--caption-trim);
 }
 .projectType {
   /* Rows share a changing background. A small contrast reserve keeps adjacent
@@ -211,8 +492,7 @@
   letter-spacing: 0.05em;
 }
 .projectTitle {
-  margin: 0;
-  font-size: clamp(1.5rem, 2.5vw, 2rem);
+  font-size: var(--one-pager-project-heading-size);
   font-weight: 700;
   line-height: 1.2;
   text-wrap: balance;
@@ -224,8 +504,13 @@
 .headline p {
   text-wrap: balance;
 }
+.summary {
+  --portfolio-paragraph-gap: 1em;
+  /* Measure the gap to the lowercase letters in the first line of copy. */
+  margin-block-start: calc(var(--caption-trim) + 1ex - 1cap);
+}
 .summary p + p {
-  margin-top: 1em;
+  margin-top: var(--portfolio-paragraph-gap);
 }
 .media {
   container-type: inline-size;
@@ -241,6 +526,12 @@
   --gallery-width: 100cqw;
 }
 
+/* Leave room to centre the final tile below its caption in the stacked layout. */
+@media (width < 60rem) {
+  .page {
+    padding-block-end: 50vh;
+  }
+}
 @media (min-width: 60rem) {
   .page {
     column-gap: 45px;
@@ -270,6 +561,25 @@
   }
 }
 
+@media (max-width: 34rem) {
+  .hero[data-stuck] .identityBar .identity {
+    grid-template-columns: auto minmax(0, auto);
+    justify-items: start;
+    gap: 2px 9px;
+  }
+  .hero[data-stuck] .identityBar .logo {
+    grid-row: span 2;
+  }
+  .hero[data-stuck] .identityBar .role {
+    grid-column: 2;
+    font-size: 0.75rem;
+  }
+  /* The mobile role enters behind the name and becomes visible in its own row. */
+  .hero[data-header-entering] .identityBar .role {
+    clip-path: inset(var(--identity-lift) -1em -1em);
+  }
+}
+
 @media (max-width: 42rem) {
   .intro {
     --about-section-gap: 32px;
@@ -277,6 +587,19 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  /* Put the observer above the heading so its bottom marks the native scroll threshold. */
+  .heroColumn {
+    flex-direction: column-reverse;
+  }
+  .heroHeading {
+    position: relative;
+    bottom: 50%;
+    transform: translateY(50%);
+    align-content: center;
+  }
+  .hero[data-stuck] .heroHeading {
+    visibility: hidden;
+  }
   .project > :is(.caption, .media) {
     transform: none;
   }

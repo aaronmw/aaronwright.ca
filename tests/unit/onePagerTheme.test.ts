@@ -27,17 +27,7 @@ function fixture(initialScroll = 0, reducedMotion = false) {
   const absoluteTops = [1000, 1600, 2200]
   const cardCentreOffsets = [300, 400, 300]
   const glow = { opacity: 0 }
-  const heroDimensions = { height: 500, contentHeight: 180 }
-  const identity = {
-    y: 0,
-    getBoundingClientRect: vi.fn(() => ({
-      height: heroDimensions.contentHeight,
-    })),
-  }
-  const hero = {
-    getBoundingClientRect: vi.fn(() => ({ height: heroDimensions.height })),
-    querySelector: () => identity,
-  }
+  const hero = {}
   const rows = ['loopio', 'freshbooks', 'cycles-dot-money'].map(
     (id, index) => ({
       'dataset': { onePagerProject: id },
@@ -119,40 +109,7 @@ function fixture(initialScroll = 0, reducedMotion = false) {
     }),
     kill: vi.fn(),
   }
-  type PinConfig = {
-    pin: true
-    pinSpacing: boolean
-    trigger: typeof hero
-    animation: gsap.core.Tween
-    end: () => string
-    scrub: number
-    onRefresh: (self: typeof pin) => void
-  }
-  let pinConfig: PinConfig | undefined
-  let pinDistance = 0
-  const pin = {
-    progress: 0,
-    getTween: () => undefined,
-    update: () => {
-      pin.progress = Math.max(0, Math.min(1, scroll / (pinDistance || 1)))
-      pinConfig?.animation.progress(pin.progress)
-    },
-    refresh: () => {
-      if (!pinConfig) return
-      pinDistance = Number(pinConfig.end().slice(2))
-      pinConfig.onRefresh(pin)
-    },
-    kill: vi.fn(() => {
-      pinConfig?.animation.revert()
-      pinConfig = undefined
-    }),
-  }
-  animation.create.mockImplementation((options: Config | PinConfig) => {
-    if ('pin' in options) {
-      pinConfig = options
-      pin.refresh()
-      return pin
-    }
+  animation.create.mockImplementation((options: Config) => {
     config = options
     trigger.refresh()
     return trigger
@@ -162,12 +119,6 @@ function fixture(initialScroll = 0, reducedMotion = false) {
     surface,
     glow,
     hero,
-    identity,
-    heroDimensions,
-    pin,
-    get pinConfig() {
-      return pinConfig
-    },
     observe,
     rows,
     absoluteTops,
@@ -183,7 +134,6 @@ function fixture(initialScroll = 0, reducedMotion = false) {
     resize: () => resize(),
     scrollTo: (next: number) => {
       scroll = next
-      if (pinConfig) pin.update()
       config.animation.totalProgress(
         Math.max(0, Math.min(1, scroll / config.end())),
       )
@@ -209,48 +159,6 @@ describe('One-pager scroll timeline', () => {
     }
     page.cleanup()
     expect(page.glow.opacity).toBe(0)
-  })
-  it('pins the hero with a smoothed content transform and preserves project boundaries', () => {
-    const page = fixture()
-    expect(page.pinConfig).toMatchObject({
-      trigger: page.hero,
-      pin: true,
-      pinSpacing: false,
-      scrub: 0.1,
-    })
-    expect(page.identity.y).toBe(0)
-    const reads = page.hero.getBoundingClientRect.mock.calls.length
-    page.scrollTo(125)
-    expect(page.identity.y).toBe(-62.5)
-    page.scrollTo(250)
-    expect(page.identity.y).toBe(-125)
-    page.scrollTo(1100)
-    expect(page.identity.y).toBe(-125)
-    expect(page.spotlight()).toEqual([0.85, 0.85, 0.7])
-    page.scrollTo(125)
-    expect(page.identity.y).toBe(-62.5)
-    expect(page.hero.getBoundingClientRect).toHaveBeenCalledTimes(reads)
-    expect(page.observe.mock.calls.map(([target]) => target)).toEqual([
-      page.surface,
-      page.identity,
-    ])
-    page.cleanup()
-  })
-  it('restores a partially collapsed hero and adapts to viewport and text height changes', async () => {
-    const page = fixture(125)
-    expect(page.identity.y).toBe(-62.5)
-    page.heroDimensions.height = 600
-    page.resize()
-    page.flush()
-    expect(page.identity.y).toBeCloseTo(-62.5)
-    page.heroDimensions.contentHeight = 480
-    page.fontsReady()
-    await Promise.resolve()
-    page.flush()
-    expect(page.identity.y).toBe(-60)
-    page.scrollTo(500)
-    expect(page.identity.y).toBe(-60)
-    page.cleanup()
   })
   it('covers every project and uses the sampled Toolbox lavender across its theme', () => {
     expect(Object.keys(onePagerThemes)).toEqual(
@@ -352,6 +260,7 @@ describe('One-pager scroll timeline', () => {
   it('restores a mid-handoff scroll position and refreshes resized geometry at the same scroll', async () => {
     const page = fixture(1100)
     expect(page.spotlight()).toEqual([0.85, 0.85, 0.7])
+    expect(page.observe.mock.calls.map(([target]) => target)).toEqual([page.surface, page.hero])
     page.absoluteTops[1] = 1900
     page.absoluteTops[2] = 2500
     page.resize()
@@ -367,22 +276,17 @@ describe('One-pager scroll timeline', () => {
   })
   it('uses discrete reduced-motion handoffs and rebuilds safely when the preference changes', () => {
     const page = fixture(1050, true)
-    expect(page.pinConfig).toBeUndefined()
-    expect(page.identity.y).toBe(0)
     expect(page.spotlight()).toEqual([1, 0.7, 0.7])
     expect(page.glow.opacity).toBe(0)
     page.scrollTo(1150)
     expect(page.spotlight()).toEqual([0.7, 1, 0.7])
     page.reduced.matches = false
     page.reduced.dispatchEvent(new Event('change'))
-    expect(page.identity.y).toBe(-125)
     expect(page.spotlight()).toEqual([0.775, 0.925, 0.7])
     page.scrollTo(1500)
     expect(page.glow.opacity).toBe(1)
     page.reduced.matches = true
     page.reduced.dispatchEvent(new Event('change'))
-    expect(page.pinConfig).toBeUndefined()
-    expect(page.identity.y).toBe(0)
     expect(page.spotlight()).toEqual([0.7, 1, 0.7])
     expect(page.glow.opacity).toBe(0)
     page.cleanup()
@@ -393,8 +297,6 @@ describe('One-pager scroll timeline', () => {
     page.resize()
     page.cleanup()
     expect(page.spotlight()).toEqual([0.7, 0.7, 0.7])
-    expect(page.pin.kill).toHaveBeenCalledWith(true)
-    expect(page.identity.y).toBe(0)
     expect(page.surface['--one-pager-light-surface']).toBe('#ffffff')
     expect(page.trigger.kill).toHaveBeenCalledOnce()
     expect(page.timeline.parent).toBeNull()

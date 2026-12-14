@@ -1,5 +1,5 @@
 {
-  "version": 4,
+  "version": 5,
   "repetitions": 3,
   "profiles": [
     {
@@ -42,10 +42,10 @@
   "tasks": [
     "cold-entry",
     "open-project",
-    "toggle-notes",
     "video-controls",
     "close-viewer",
-    "read-biography"
+    "read-biography",
+    "inspect-image"
   ],
   "regression": {
     "durationMs": {

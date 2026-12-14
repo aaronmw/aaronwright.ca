@@ -107,7 +107,7 @@ export function CardFramingPreview({
 
   return (
     <>
-      <div className={styles.previewBox}>
+      <div className={`dp-custom ${styles.previewBox}`}>
         <div
           className={gallery.slot}
           data-sizing="square"

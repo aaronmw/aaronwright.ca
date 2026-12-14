@@ -47,15 +47,20 @@ Light/Dark override. Development uses the shared settings panel and inline
 Markdown editors. The older cutover notes below describe historical contracts.
 
 Project details now dock to the left in landscape and below the slide in portrait.
-The toggle-notes journey checks the shared edge with the slide and the collapsed
-logo-width rail. This replaces the corner-placement animation contract. Slide and
-comparison-phase drawers follow the active media and can also select it.
+In portrait, the lower 40% previews the details. Tap the preview or tug it up
+to read and use its links. Tap the handle, tug the header down, or press Escape
+to return to the media. Scrolling the open details keeps the sheet open.
+Notes stay in the dock while visitors browse. Slide and comparison-phase drawers
+follow the active media and can also select it. A still image opens fullscreen
+with the whole image in view on every device. A second click or tap zooms in
+at that point so visitors can choose a detail after seeing the whole image.
+A comparison side opens once fully revealed, and closing the image returns the
+visitor to the same divider position.
 
-Version 4 measures homepage entry, opening a project, toggling Notes, video
-controls, returning to the list and reading the inline biography. The last
-journey replaces opening a separate About viewer. The browser suite checks the
-one-pager, its public appearance choices, transitions, canonical links and
-production isolation. Existing profiles, repetitions and budgets still apply.
+Version 5 replaces the retired toggle-notes journey with fullscreen image
+inspection because Notes no longer have a separate show/hide control. It also
+measures homepage entry, opening a project, video controls, returning to the
+list and reading the inline biography. Existing profiles, repetitions and budgets still apply.
 Historical receipts and the accepted baseline retain their original fingerprint.
 A new browser run and reviewed measurements are required before release.
 
@@ -130,6 +135,11 @@ its outcome and any remaining visual acceptance in the release evidence.
   slide navigation, before/after comparisons, Notes and video playback.
   A background video plays only when eligible and pauses behind the viewer.
   Reduced motion shows static previews and opens videos paused.
+- FreshBooks compares the invoice list and invoice creation independently.
+  On slide two, fully revealing After demonstrates the invoice's editing controls.
+  Hovering the invoice sheet also reveals them, including in fullscreen. Touch
+  devices repeat the demo every five seconds or show the editing state with
+  reduced motion. The design system image now opens from slide three.
 - System follows the OS. Explicit Light and Dark choices persist across reloads
   and apply to both the page and its viewer. The gear and editable Markdown are
   development features. Production shows the published copy.
@@ -155,7 +165,7 @@ physical phone's GPU, thermal state, browser chrome, or ergonomics.
 | -------------- | ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
 | cold-entry     | Open `/` with an empty cache. | Fonts are ready, the introduction is visible, and all nine project controls have layout. |
 | open-project   | Open Informal Systems. | The viewer opens on `/work/informal-systems` with ready media and visible Notes. |
-| toggle-notes   | Minimize and reopen Notes. | Both animations finish and the content becomes interactive again. |
+| inspect-image  | Open the fully revealed FreshBooks Before image. Click or tap the fitted image to zoom in. Activate the magnified image to return. | The whole image fits fullscreen before zooming. Returning restores focus to the same comparison. |
 | video-controls | Pause, seek to the midpoint, then resume. | Playback pauses and resumes at the requested position. |
 | close-viewer   | Close Informal Systems. | The viewer exits and the homepage becomes interactive again. |
 | read-biography | Scroll to the biography. | The biography and contact link are visible on the homepage. |

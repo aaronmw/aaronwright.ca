@@ -12,7 +12,7 @@ describe('expanded project blurb', () => {
     'preserves the $slug destination and external-link affordance',
     project => {
       const markup = renderToStaticMarkup(
-        <MosaicProjectLink href={project.url!} title={project.title} />,
+        <MosaicProjectLink projectId={project.id} href={project.url!} title={project.title} />,
       )
       expect(markup).toContain(`href="${project.url}"`)
       expect(markup).toContain(`Visit ${project.title.replace(/\u00ad/g, '')}`)

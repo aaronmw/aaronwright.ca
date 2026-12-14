@@ -73,6 +73,58 @@ function storage() {
 const create = () => createMediaDraftStore(projects)
 afterEach(() => vi.unstubAllGlobals())
 
+it('restores a saved cover without moving media edits between slides, and clears a reverted order', () => {
+  const saved = storage()
+  const store = create()
+  for (const invalid of [['pair'], ['movie', 'movie'], ['pair', 'missing']])
+    store.changeSlideOrder('work', invalid)
+  expect(saved.size).toBe(0)
+  store.changeSlideOrder('work', ['pair', 'movie'])
+  store.changeSegments('work', 'movie', [])
+  const restored = create()
+  const [cover, video] = restored.apply(projects, restored.getSnapshot())[0].media
+  expect(cover).toBe(projects[0].media[1])
+  expect(video).toMatchObject({ id: 'movie', segments: [], annotations: { slide: [item] } })
+  expect(projects[0].media[0].id).toBe('movie')
+  restored.changeSlideOrder('work', ['movie', 'pair'])
+  expect(restored.changes(restored.getSnapshot()).projects?.work).not.toHaveProperty('slideOrder')
+  expect(create().orderedMedia(projects[0])).toEqual(projects[0].media)
+})
+
+it('keeps new slides and drops retired and repeated IDs from old drafts and published orders', () => {
+  const saved = storage()
+  const slideOrder = ['retired', 'pair', 'pair']
+  saved.set('portfolio.one-pager.slide-media.v1/work/slideOrder', JSON.stringify(slideOrder))
+  const store = create()
+  expect(store.changes(store.getSnapshot()).projects?.work.slideOrder).toEqual(['pair', 'movie'])
+  const source = onePagerProjects(mosaicProjects).find(project => project.id === 'freshbooks')!
+  const first = 'freshbooks-new-client'
+  const published = onePagerProjects(mosaicProjects, {
+    projects: { freshbooks: { slideOrder: [first, 'retired', first] } },
+  }).find(project => project.id === 'freshbooks')!
+  expect(published.media.map(slide => slide.id)).toEqual([
+    first, ...source.media.map(slide => slide.id).filter(id => id !== first),
+  ])
+})
+
+it('persists project overlay colors independently, exports them with copy, and restores the authored color', () => {
+  storage()
+  const portfolio = onePagerProjects(mosaicProjects)
+  const store = createMediaDraftStore(portfolio)
+  expect(store.overlayIconTone('aarons-toolbox')).toBe('light')
+  store.changeOverlayIconTone('aarons-toolbox', 'dark')
+  const restored = createMediaDraftStore(portfolio)
+  const changes = restored.changes(restored.getSnapshot())
+  expect(mergeMediaChanges({ projects: { 'aarons-toolbox': { title: 'Toolbox' } } }, changes)).toEqual({
+    projects: { 'aarons-toolbox': { title: 'Toolbox', overlayIconTone: 'dark' } },
+  })
+  const updated = restored.apply(portfolio, restored.getSnapshot())
+  expect(updated.find(p => p.id === 'aarons-toolbox')?.overlayIconTone).toBe('dark')
+  expect(updated.find(p => p.id === 'freshbooks')).toBe(portfolio.find(p => p.id === 'freshbooks'))
+  restored.changeOverlayIconTone('aarons-toolbox', 'light')
+  expect(restored.changes(restored.getSnapshot())).toEqual({})
+})
+
 it('clips source rectangles and filters timed annotations at exact media boundaries', () => {
   expect(normalizeAnnotationRect(item.rect)).toEqual(item.rect)
   expect(normalizeAnnotationRect({ x: -0.25, y: 0.75, width: 0.75, height: 0.5 })).toEqual({
@@ -182,12 +234,13 @@ it('ignores malformed lists without losing valid siblings and keeps blocked writ
     throw Error('Storage unavailable')
   })
   fresh.changeSegments('work', 'movie', [])
-  expect(fresh.changes(fresh.getSnapshot()).projects?.work.slides.movie.segments).toEqual([])
+  expect(fresh.changes(fresh.getSnapshot()).projects?.work.slides?.movie.segments).toEqual([])
 })
 
 it('merges media patches with existing text, titles, groups and other slides', () => {
   storage()
   const store = create()
+  store.changeSlideOrder('work', ['pair', 'movie'])
   store.changeSegments('work', 'movie', [])
   store.changeAnnotations('work', 'pair', 'after', [])
   const text = {
@@ -210,6 +263,7 @@ it('merges media patches with existing text, titles, groups and other slides', (
     projects: {
       ...text.projects,
       work: {
+        slideOrder: ['pair', 'movie'],
         summary: 'Summary',
         slides: {
           ...text.projects.work.slides,
@@ -238,4 +292,18 @@ it('applies published annotations to generated comparison and ordinary slides by
   expect(media.find(slide => slide.id === 'freshbooks-shared-patterns')?.annotations).toEqual({
     slide: [item],
   })
+})
+
+it('edits an annotation by ID while preserving its geometry, timing and siblings', () => {
+  storage()
+  const store = create()
+  const timed = { ...item, time: { start: 2, end: 4 } }
+  const other = { ...item, id: 'second' }
+  store.changeAnnotations('work', 'movie', 'slide', [timed, other])
+  store.changeAnnotationText('work', 'movie', 'slide', timed.id, 'markdown', 'New **body**')
+  store.changeAnnotationText('work', 'movie', 'slide', timed.id, 'title', 'Updated title')
+  const restored = create()
+  expect(restored.apply(projects, restored.getSnapshot())[0].media[0].annotations?.slide).toEqual([
+    { ...timed, markdown: 'New **body**', title: 'Updated title' }, other,
+  ])
 })

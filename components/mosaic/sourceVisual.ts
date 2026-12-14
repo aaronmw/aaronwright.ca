@@ -2,6 +2,7 @@ type HeldSource = {
   media: HTMLElement
   style: string | null
   opacity: string
+  slot: HTMLElement | null
 }
 const heldSources = new WeakMap<HTMLElement, HeldSource>()
 type ReturnFrameReceiver = (frame: HTMLCanvasElement, time: number) => boolean
@@ -57,17 +58,20 @@ function freezeMedia(media: HTMLElement) {
 }
 
 /** Keep the clicked visual stationary while the lazily loaded viewer prepares. */
-export function holdMosaicSource(tile: HTMLElement) {
+export function holdMosaicSource(tile: HTMLElement, transform?: string) {
   if (heldSources.has(tile)) return
   const media = tile.querySelector<HTMLElement>('[data-mosaic-media]')
   if (!media) return
+  const slot = transform ? tile.closest<HTMLElement>('[data-gallery-slot]') : null
+  if (slot && transform) slot.style.setProperty('--gallery-held-transform', transform)
   heldSources.set(tile, {
     media,
+    slot,
     style: media.getAttribute('style'),
     opacity: tile.style.opacity,
   })
   const fit =
-    tile.matches(':focus-visible, [data-mosaic-return-focus]:focus') ||
+    tile.closest(':focus-visible, [data-mosaic-return-focus]:focus') !== null ||
     (matchMedia('(hover: hover) and (pointer: fine)').matches &&
       tile.matches(':hover'))
   tile.dataset.mosaicSource = 'held'
@@ -86,6 +90,7 @@ export function prepareMosaicReturn(tile: HTMLElement) {
   if (!held) holdMosaicSource(tile)
   const source = heldSources.get(tile)
   if (!source) return
+  source.slot?.style.removeProperty('--gallery-held-transform')
   if (source.style === null) source.media.removeAttribute('style')
   else source.media.setAttribute('style', source.style)
   source.media.style.transition = 'none'
@@ -98,6 +103,7 @@ export function releaseMosaicSource(tile: HTMLElement | null) {
   if (!tile) return
   const source = heldSources.get(tile)
   if (source) {
+    source.slot?.style.removeProperty('--gallery-held-transform')
     if (source.style === null) source.media.removeAttribute('style')
     else source.media.setAttribute('style', source.style)
     tile.style.opacity = source.opacity

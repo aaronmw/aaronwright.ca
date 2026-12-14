@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react'
+import type { OpeningSweep } from '../gallery/openingSweep'
 import type { PortfolioMediaClip, PortfolioProject } from '@/lib/portfolio'
 import type { ComparisonImage, ComparisonPair } from '../comparison/types'
 import type { SlideAnnotations } from './annotations'
@@ -47,11 +48,14 @@ export type MosaicMedia = {
   segments?: MosaicSegment[]
   annotations?: SlideAnnotations
   comparison?: MosaicComparison
+  /** Additional comparisons own their notes, including intentionally empty fields. */
+  comparisonBlurbs?: ComparisonBlurbs
 }
 
 export type MosaicComparisonImage = ComparisonImage
 export type MosaicComparison = ComparisonPair
 export type ComparisonState = 'midpoint' | 'before' | 'after'
+export type OverlayIconTone = 'light' | 'dark'
 export type ComparisonBlurbs = Record<ComparisonState, string>
 
 export type MosaicBlurbPosition = {
@@ -76,6 +80,7 @@ export type MosaicProject = MosaicProjectCopy & {
   /** Palette overrides supplied by layouts that theme individual projects. */
   accentStyle?: ProjectAccentStyle
   viewerAccentStyle?: ProjectAccentStyle
+  overlayIconTone?: OverlayIconTone
   url?: string
   media: MosaicMedia[]
   composition: MosaicComposition
@@ -103,8 +108,10 @@ export type MosaicOrigin = {
   tile: MosaicRect
   media: MosaicRect
   poster: string
+  pose?: { transform: string; perspective: number }
   /** Client-only painted frame; never serialized across a server boundary. */
   frame?: HTMLCanvasElement
+  openingSweep?: OpeningSweep
   videoTime?: number
 }
 

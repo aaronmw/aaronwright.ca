@@ -2,11 +2,11 @@
 
 import { useRef, useState, type HTMLAttributes } from 'react'
 import { mosaicFont } from '@/lib/mosaicFonts'
-import Lightbox from 'yet-another-react-lightbox'
+import Lightbox, { isImageSlide, type SlideImage, type ZoomRef } from 'yet-another-react-lightbox'
 import Video from 'yet-another-react-lightbox/plugins/video'
+import Zoom from 'yet-another-react-lightbox/plugins/zoom'
 import 'yet-another-react-lightbox/styles.css'
-import { MosaicViewerButton as ViewerButton } from './MosaicViewerButton'
-import { PortfolioIcon } from '../portfolio/presentation/PortfolioIcon'
+import { MosaicFullscreenImage } from './MosaicFullscreenImage'
 import {
   useMosaicViewerTransition,
   type MosaicViewerProps,
@@ -18,19 +18,25 @@ import { MosaicVideoControls } from './MosaicVideoControls'
 import treatment from './mediaTreatment.module.css'
 import { MosaicMediaClip } from './MosaicMediaClip'
 import { MosaicComparison } from './MosaicComparison'
-import { projectViewerSlides } from './projectSlides'
+import { MosaicZoomImage } from './MosaicZoomImage'
+import { hasSlideFilmstrip, projectViewerSlides } from './projectSlides'
 import { useViewerAnnotations } from './ViewerAnnotations'
-import { MosaicViewerChrome } from './MosaicViewerChrome'
+import { MosaicViewerChrome, MosaicViewerToolbar } from './MosaicViewerChrome'
 import { useMosaicViewerInput } from './useMosaicViewerInput'
 import { portfolioMotion } from '@/lib/portfolioTokens'
 import { useMosaicViewerComparison } from './useMosaicViewerComparison'
 import { prepareNotesClose, type NotesExitHandle } from './notesPresentation'
 
 import { ProjectDetailsDock } from '../one-pager/ProjectDetailsDock'
+import { useProjectDetailsSheet } from '../one-pager/ProjectDetailsSheet'
 import { ProjectViewerLayoutContext, ProjectViewerLayoutPlugin } from './projectViewerLayoutPlugin'
 
+// Zoom must wrap the image renderer directly so it receives the current scale.
+const viewerPlugins = [Zoom, Video]
+const dockedViewerPlugins = [...viewerPlugins, ProjectViewerLayoutPlugin]
+
 function viewerClassName(
-  navigation: boolean,
+  hasBottomControls: boolean,
   phase: 'opening' | 'open' | 'closing',
 ) {
   const phaseClass = {
@@ -41,9 +47,10 @@ function viewerClassName(
   return [
     styles.root,
     theme.scope,
+    theme.viewerControls,
     mosaicFont.className,
     treatment.surface,
-    navigation && styles.slidesViewer,
+    hasBottomControls && styles.withBottomControls,
     phaseClass[phase],
   ]
     .filter(Boolean)
@@ -52,10 +59,13 @@ function viewerClassName(
 
 export function MosaicViewer(props: MosaicViewerProps) {
   const { project, index, open } = props
-  const [detailsExpanded, setDetailsExpanded] = useState(true)
+  const [fullscreenImage, setFullscreenImage] = useState<SlideImage | null>(null)
+  const [imageZoomed, setImageZoomed] = useState(false)
+  const sheet = useProjectDetailsSheet(Boolean(props.dockedDetails))
+  const zoomRef = useRef<ZoomRef>(null)
   const media = project.media[index]
-  const navigation = Boolean(props.projectSlides && project.media.length > 1)
-  const { split, changeComparison, selectPhase, grabComparison, revealBefore, prepareClose } =
+  const navigation = hasSlideFilmstrip(props)
+  const { split, splitFor, changeComparison, releaseComparison, selectPhase, grabComparison, revealBefore, prepareClose, handoffComparison } =
     useMosaicViewerComparison(props)
   const notes = useRef<NotesExitHandle>(null)
   const prepareExit =
@@ -75,7 +85,10 @@ export function MosaicViewer(props: MosaicViewerProps) {
     beginOpen,
     handleView,
     requestClose,
-  } = useMosaicViewerTransition(props, prepareExit)
+  } = useMosaicViewerTransition(
+    props, prepareExit, handoffComparison,
+    sheet?.full ? () => sheet.setFull(false) : undefined,
+  )
 
   const slides = projectViewerSlides(
     project,
@@ -90,15 +103,22 @@ export function MosaicViewer(props: MosaicViewerProps) {
   }
 
   const unavailable = !open || phase !== 'open'
+  function showDetails() {
+    const zoom = zoomRef.current
+    if (zoom && zoom.zoom > 1) zoom.changeZoom(1)
+    if (sheet && !sheet.full) sheet.setFull(true)
+  }
   const annotations = useViewerAnnotations({
     media,
     enabled: Boolean(props.dockedDetails && !unavailable),
     authoring: Boolean(props.viewerTools),
     reveal: selectPhase,
-    openDock: () => setDetailsExpanded(true),
+    openDock: showDetails,
+    request: props.annotationRequest,
+    finishRequest: props.finishAnnotationRequest,
   })
   const input = useMosaicViewerInput(
-    navigation,
+    navigation || !media.video,
     Boolean(props.projectSlides && unavailable),
   )
   const controls = (
@@ -108,7 +128,6 @@ export function MosaicViewer(props: MosaicViewerProps) {
       notesVisible={phase === 'open'}
       split={split}
       disabled={unavailable}
-      navigation={navigation}
       tools={!unavailable && props.viewerTools?.({ project, media, reveal: selectPhase, getVideo: annotations.getVideo, targets: annotations.targets })}
       select={selectSlide}
     />
@@ -119,11 +138,16 @@ export function MosaicViewer(props: MosaicViewerProps) {
       close={requestClose}
       index={index}
       slides={slides}
-      plugins={props.dockedDetails ? [Video, ProjectViewerLayoutPlugin] : [Video]}
+      plugins={props.dockedDetails ? dockedViewerPlugins : viewerPlugins}
       className={viewerClassName(navigation, phase)}
       portal={{
+        root: props.directPortal,
         container: {
           'data-interactive-pop': 'off',
+          'data-direct-entry': props.directPortal ? '' : undefined,
+          'data-controls-ready': !unavailable,
+          'data-image-zoomed': imageZoomed || undefined,
+          'data-overlay-icons': project.overlayIconTone ?? 'dark',
           'style': project.viewerAccentStyle ?? project.accentStyle,
           ...input,
         } as HTMLAttributes<HTMLDivElement>,
@@ -138,7 +162,8 @@ export function MosaicViewer(props: MosaicViewerProps) {
       }}
       carousel={{
         finite: true,
-        preload: navigation ? 1 : 0,
+        // A filmstrip jump animates across every slide between the two thumbnails.
+        preload: navigation ? slides.length - 1 : 0,
         padding: 0,
         spacing: 0,
       }}
@@ -146,27 +171,62 @@ export function MosaicViewer(props: MosaicViewerProps) {
         fade: 0,
         swipe: reducedMotion ? 0 : portfolioMotion.viewerSwipe,
         navigation: reducedMotion ? 0 : portfolioMotion.viewerNavigation,
+        zoom: reducedMotion ? 0 : portfolioMotion.viewerZoom,
+      }}
+      zoom={{
+        ref: zoomRef,
+        maxZoomPixelRatio: 2,
+        pinchZoomV4: true,
+        // The image button owns clicks and taps. Zoom owns panning and pinching.
+        doubleClickDelay: 0,
+        doubleTapDelay: 0,
       }}
       toolbar={{ buttons: ['close'] }}
       render={{
         controls: () => (props.dockedDetails ? null : controls),
-        slide: ({ slide, offset }) => {
+        buttonZoom: () => null,
+        slide: ({ slide, offset, rect, zoom = 1 }) => {
+          if (isImageSlide(slide)) {
+            return (
+              <MosaicZoomImage
+                slide={slide}
+                rect={rect}
+                offset={offset}
+                onOpen={props.dockedDetails && !imageZoomed ? setFullscreenImage : undefined}
+                zoomRef={zoomRef}
+                zoomed={offset === 0 && zoom > 1}
+                disabled={unavailable || offset !== 0}
+              >
+                {offset === 0 && slides[index] === slide && annotations.frame}
+              </MosaicZoomImage>
+            )
+          }
           const media = project.media[slides.indexOf(slide)]
           if (!media?.comparison) return undefined
+          const active = offset === 0 && slides[index] === slide
+          const position = splitFor(media.id)
           return (
             <MosaicComparison
+              key={media.id}
               comparison={media.comparison}
               interactive
               maxTilt={props.comparisonTilt}
+              dividerFade={props.dividerFade}
               dividerAngle={props.dividerAngle}
               hitboxWidth={props.dividerHitboxWidth}
-              value={split.value}
+              value={position.value}
+              logoOffset={position.logoOffset}
+              openingSkew={position.skew}
+              hoverPaused={Boolean(!open || fullscreenImage || sheet?.full)}
+              onOpenImage={props.dockedDetails ? setFullscreenImage : undefined}
               onChange={changeComparison}
-              renderSideOverlay={offset === 0 ? annotations.renderSide : undefined}
+              onRelease={releaseComparison}
+              frameOverlay={active && annotations.comparisonFrame}
+              renderSideOverlay={active ? annotations.renderSide : undefined}
               onGrab={() => { annotations.clear(); grabComparison() }}
               onInteractiveReady={props.dockedDetails ? revealBefore : undefined}
-              disabled={unavailable || offset !== 0}
-              effectEnabled={phase === 'open' && offset === 0}
+              disabled={unavailable || !active}
+              effectEnabled={phase === 'open' && active}
             />
           )
         },
@@ -176,7 +236,7 @@ export function MosaicViewer(props: MosaicViewerProps) {
           return (
             <MosaicMediaClip clip={item?.clip}>
               {children}
-              {slideIndex === index && annotations.frame}
+              {item?.video && slideIndex === index && annotations.frame}
             </MosaicMediaClip>
           )
         },
@@ -192,13 +252,7 @@ export function MosaicViewer(props: MosaicViewerProps) {
             />
           ) : null,
         buttonClose: () => (
-          <ViewerButton
-            key="close"
-            label="Close viewer"
-            onClick={requestClose}
-          >
-            <PortfolioIcon name="close" />
-          </ViewerButton>
+          <MosaicViewerToolbar key="close" ready={!unavailable} close={requestClose} />
         ),
         buttonPrev: () => null,
         buttonNext: () => null,
@@ -208,23 +262,43 @@ export function MosaicViewer(props: MosaicViewerProps) {
       }}
       on={{
         entering: beginOpen,
-        view: handleView,
+        view: view => {
+          setImageZoomed(false)
+          handleView(view)
+        },
+        zoom: ({ zoom }) => setImageZoomed(zoom > 1),
       }}
     />
   )
   if (!props.dockedDetails) return lightbox
   return (
     <ProjectViewerLayoutContext.Provider value={{
-      expanded: detailsExpanded,
-      controls,
+      expanded: !imageZoomed,
+      sheetFull: sheet?.full,
+      controls: <>
+        {controls}
+        {open && fullscreenImage && (
+          <MosaicFullscreenImage
+            image={fullscreenImage}
+            hoverImage={fullscreenImage.src === media.comparison?.after.src ? media.comparison.after : undefined}
+            close={() => setFullscreenImage(null)}
+          />
+        )}
+      </>,
       details: (
         <ProjectDetailsDock
           viewer={props}
-          expanded={detailsExpanded}
-          toggle={() => setDetailsExpanded(expanded => !expanded)}
+          sheet={sheet}
+          expanded={!imageZoomed}
           disabled={unavailable}
           phase={split.state}
           annotation={annotations.selected}
+          readyAnnotationRequest={props.annotationRequest && !unavailable && !imageZoomed && (
+            props.annotationRequest.scope === 'slide' ||
+            (split.state === props.annotationRequest.scope && (
+              split.state === 'before' ? split.value === 100 && split.logoOffset === 1 : split.value === 0 && split.logoOffset === -1
+            ))
+          ) ? props.annotationRequest : undefined}
           selectAnnotation={annotations.select}
           clearAnnotation={annotations.clear}
           selectSlide={selectSlide}

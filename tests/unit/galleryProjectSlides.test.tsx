@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mosaicProjects } from '@/lib/mosaic'
 import { galleryProject } from '@/components/gallery/projects'
 import { MosaicSlideNavigation } from '@/components/mosaic/MosaicSlideNavigation'
+import { thumbnailMarkerBox } from '@/components/mosaic/ActiveThumbnailMarker'
 import {
   createSlideClickGuard,
   projectSlideNotes,
@@ -16,6 +17,7 @@ import {
   comparisonDividerGeometry,
 } from '@/components/comparison/comparisonInput'
 import { ImageComparison } from '@/components/comparison/ImageComparison'
+import { cursorDemoTiming } from '@/components/comparison/AfterHover'
 
 const projects = mosaicProjects.map(galleryProject)
 const toolbox = projects.find(project => project.id === 'aarons-toolbox')!
@@ -33,7 +35,13 @@ describe('Gallery project slides', () => {
       projects
         .find(project => project.id === 'freshbooks')!
         .media.map(media => media.id),
-    ).toEqual(['freshbooks-comparison', 'freshbooks-shared-patterns'])
+    ).toEqual([
+      'freshbooks-comparison',
+      'freshbooks-new-invoice',
+      'freshbooks-new-client',
+      'freshbooks-new-expense',
+      'freshbooks-shared-patterns',
+    ])
     expect(toolbox.media.map(media => media.id)).toEqual([
       'aarons-toolbox-overview',
       'normalizer',
@@ -47,8 +55,42 @@ describe('Gallery project slides', () => {
     )
     for (const project of projects)
       expect(
-        project.media.slice(1).every(media => media.description?.trim()),
+        project.media.slice(1).every(media => media.comparison || media.description?.trim()),
       ).toBe(true)
+  })
+  it('keeps the cursor demo on the invoice and gives each creation slide its own notes and framing', () => {
+    const project = projects.find(item => item.id === 'freshbooks')!
+    const [list, invoice, client, expense] = project.media
+    expect(list.comparison!.after.hover).toBeUndefined()
+    expect(client.comparison!.after.hover).toBeUndefined()
+    expect(expense.comparison!.after.hover).toBeUndefined()
+    for (const [slide, height] of [[invoice, 1080], [client, 1335], [expense, 1109]] as const) {
+      expect(slide).toMatchObject({ width: 1440, height })
+      expect(slide.comparison!.before).toMatchObject({ width: 1440, height })
+      expect(slide.comparison!.after).toMatchObject({ width: 1440, height: 1080 })
+      for (const side of ['before', 'after'] as const) {
+        expect(projectSlideNotes(project, slide, side)).toBe('')
+      }
+    }
+    const pair = invoice.comparison!
+    const hover = pair.after.hover!
+    expect(hover.src).toBe('/portfolio/freshbooks-case-study/redesigned-new-invoice-hover.png')
+    expect(renderToStaticMarkup(<ImageComparison comparison={pair} />)).not.toContain(hover.src)
+    for (const side of ['before', 'after'] as const) {
+      expect(projectSlideNotes(project, list, side)).toBeTruthy()
+    }
+    const { exit, repeatDelay } = cursorDemoTiming(hover.cursor)
+    expect(exit).toBeCloseTo(0.65 + 0.3 + 2)
+    expect(exit + 0.65 + repeatDelay).toBeCloseTo(5)
+    expect(cursorDemoTiming({ ...hover.cursor, holdSeconds: 6 }).repeatDelay).toBe(0)
+  })
+  it('requires the entire divider to clear the image before enabling After', () => {
+    const side = (x: number, skew = 0) => comparisonDividerGeometry(x, 0, 0, 4 / 3, skew).revealedSide
+    expect(side(0.01)).toBeNull()
+    expect(side(-1, 8)).toBeNull()
+    expect(side(0)).toBe('after')
+    expect(side(-10, 8)).toBe('after')
+    expect(side(100)).toBe('before')
   })
   it('uses per-slide Markdown and comparison states, with project-copy fallback', () => {
     expect(projectSlideNotes(toolbox, toolbox.media[1], 'midpoint')).toBe(
@@ -100,9 +142,10 @@ describe('Gallery project slides', () => {
     expect(markup).toContain(toolbox.media[0].poster)
     expect(markup.match(/aria-label="Slide /g)).toHaveLength(6)
     expect(markup).toContain('aria-current="true"')
-    expect(markup).toMatch(
-      /<button[^>]*disabled=""[^>]*aria-label="Previous slide"/,
-    )
+    expect(markup.match(/data-active-thumbnail-marker/g)).toHaveLength(1)
+    expect(markup).toMatch(/<button[^>]* disabled=""[^>]*aria-label="Previous slide"/)
+    expect(markup).toContain('aria-label="Next slide"')
+    expect(markup.match(/<button[^>]* disabled=""/g)).toHaveLength(1)
     const comparison = renderToStaticMarkup(
       <MosaicSlideNavigation
         media={loopio.media}
@@ -111,6 +154,9 @@ describe('Gallery project slides', () => {
         select={() => {}}
       />,
     )
+    expect(comparison).toContain('aria-label="Previous slide"')
+    expect(comparison).toMatch(/<button[^>]* disabled=""[^>]*aria-label="Next slide"/)
+    expect(comparison.match(/<button[^>]* disabled=""/g)).toHaveLength(1)
     expect(comparison).toContain('data-comparison-value="50"')
     expect(comparison).not.toContain('type="range"')
     expect(comparison).not.toContain('<canvas')
@@ -124,6 +170,15 @@ describe('Gallery project slides', () => {
         />,
       ),
     ).toBe('')
+  })
+  it('tracks both thumbnail edges through a partial swipe, its handoff, and its reversal', () => {
+    const boxes = [{ left: 40, width: 80 }, { left: 140, width: 120 }, { left: 280, width: 60 }]
+    const halfway = { left: 90, width: 100 }
+    expect(thumbnailMarkerBox(boxes, 0, -400, 800)).toEqual(halfway)
+    expect(thumbnailMarkerBox(boxes, 1, 400, 800)).toEqual(halfway)
+    expect(thumbnailMarkerBox(boxes, 0, -200, 800)).toEqual({ left: 65, width: 90 })
+    expect(thumbnailMarkerBox(boxes, 0, 0, 800)).toEqual(boxes[0])
+    expect(thumbnailMarkerBox(boxes, 2, 0, 800)).toEqual(boxes[2])
   })
   it('renders the reusable comparison without Mosaic markup or viewer dependencies', () => {
     const markup = renderToStaticMarkup(
@@ -160,12 +215,19 @@ describe('gesture ownership', () => {
     guard.down(1, 10, 10)
     guard.end(1)
     expect(guard.click(1)).toBe(false)
+    guard.down(1, 10, 10)
+    guard.down(2, 20, 20, false)
+    guard.end(2)
+    guard.end(1)
+    expect(guard.click(1)).toBe(true)
+    expect(guard.click(0)).toBe(false)
   })
   function fixture(
     min = 0,
     max = 100,
     left = 0,
     tilt?: Parameters<typeof bindComparisonRange>[4],
+    initialValue = 50,
   ) {
     let captured: number | null = null
     const input = Object.assign(new EventTarget(), {
@@ -182,6 +244,7 @@ describe('gesture ownership', () => {
       }),
     })
     const frame = Object.assign(new EventTarget(), {
+      closest: () => null,
       getBoundingClientRect: vi.fn(() => ({
         width: 200,
         height: 600,
@@ -194,25 +257,105 @@ describe('gesture ownership', () => {
     const destroy = bindComparisonRange(
       input as unknown as HTMLInputElement,
       frame as unknown as HTMLElement,
-      () => 50,
+      () => initialValue,
       change,
       tilt,
       controls as unknown as HTMLElement,
     )
-    function pointer(type: string, x = 100, id = 1) {
+    function pointer(
+      type: string, x = 100, pointerType = 'touch',
+      target = type === 'pointerdown' ? controls : input,
+    ) {
       const event = Object.assign(new Event(type, { cancelable: true }), {
-        pointerId: id,
+        pointerId: 1,
+        pointerType,
         clientX: x,
         clientY: 140,
         button: 0,
         isPrimary: true,
       })
-      const target = type === 'pointerdown' ? controls : input
       target.dispatchEvent(event)
       return event
     }
     return { input, frame, change, destroy, pointer }
   }
+  it('eases from the current split to a moving mouse, then tracks directly until release', () => {
+    vi.useFakeTimers()
+    try {
+      vi.stubGlobal('matchMedia', () => ({ matches: false }))
+      vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) =>
+        setTimeout(() => callback(performance.now()), 16))
+      vi.stubGlobal('cancelAnimationFrame', clearTimeout)
+      const { pointer, frame, change, destroy } = fixture(0, 100, 20)
+      expect(pointer('pointerdown', 200, 'touch', frame).defaultPrevented).toBe(false)
+      expect(pointer('pointerdown', 200, 'mouse', frame).defaultPrevented).toBe(true)
+      vi.advanceTimersByTime(32)
+      expect(change.mock.lastCall![0]).toBeGreaterThan(50)
+      expect(change.mock.lastCall![0]).toBeLessThan(90)
+      pointer('pointermove', 60, 'mouse')
+      vi.runAllTimers()
+      expect(change).toHaveBeenLastCalledWith(20)
+      pointer('pointermove', 170, 'mouse')
+      expect(change).toHaveBeenLastCalledWith(75)
+      pointer('pointerup', 170, 'mouse')
+      pointer('pointermove', 200, 'mouse')
+      expect(change).toHaveBeenLastCalledWith(75)
+
+      // A quick click still selects its position and leaves no pickup in flight.
+      pointer('pointerdown', 80, 'mouse', frame)
+      pointer('pointerup', 80, 'mouse')
+      expect(change).toHaveBeenLastCalledWith(30)
+      expect(vi.getTimerCount()).toBe(0)
+      destroy()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+  it('positions the divider on mouse press immediately with reduced motion', () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true }))
+    const { pointer, frame, change, destroy } = fixture()
+    pointer('pointerdown', 10, 'mouse', frame)
+    expect(change).toHaveBeenLastCalledWith(5)
+    destroy()
+  })
+  it.each([-5, 105])('keeps fullscreen clicks and picks up a drag from a fully revealed image at %s', start => {
+    vi.useFakeTimers()
+    try {
+      vi.stubGlobal('matchMedia', () => ({ matches: false }))
+      vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) =>
+        setTimeout(() => callback(performance.now()), 16))
+      vi.stubGlobal('cancelAnimationFrame', clearTimeout)
+      const { pointer, frame, input, change, destroy } = fixture(-10, 110, 0, undefined, start)
+      // A press on the invoice hover region still belongs to its fullscreen button.
+      const button = Object.assign(frame, { closest: () => frame, setPointerCapture: vi.fn() })
+      expect(pointer('pointerdown', 100, 'touch', button).defaultPrevented).toBe(false)
+      expect(button.setPointerCapture).not.toHaveBeenCalled()
+      for (const end of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+        expect(pointer('pointerdown', 100, 'mouse', button).defaultPrevented).toBe(false)
+        pointer('pointermove', 106, 'mouse', button)
+        pointer(end, 106, 'mouse', button)
+        pointer('pointermove', 140, 'mouse', button)
+      }
+      expect(input.setPointerCapture).not.toHaveBeenCalled()
+      expect(change).not.toHaveBeenCalled()
+      pointer('pointerdown', 100, 'mouse', button)
+      pointer('pointermove', 110, 'mouse', button)
+      expect(input.setPointerCapture).toHaveBeenCalledWith(1)
+      pointer('lostpointercapture', 110, 'mouse', button)
+      vi.advanceTimersByTime(32)
+      expect(change.mock.lastCall![0]).toBeGreaterThan(Math.min(start, 55))
+      expect(change.mock.lastCall![0]).toBeLessThan(Math.max(start, 55))
+      pointer('pointermove', 140, 'mouse')
+      vi.runAllTimers()
+      expect(change).toHaveBeenLastCalledWith(70)
+      pointer('pointermove', 80, 'mouse')
+      expect(change).toHaveBeenLastCalledWith(40)
+      pointer('pointerup', 80, 'mouse')
+      destroy()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
   it('measures once, captures divider dragging, and clamps to both endpoints', () => {
     const { pointer, input, change, frame, destroy } = fixture()
     expect(pointer('pointerdown').defaultPrevented).toBe(true)

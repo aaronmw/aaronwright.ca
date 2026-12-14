@@ -6,61 +6,27 @@ import {
   useLayoutEffect,
   useRef,
   useState,
-  type ReactNode,
 } from 'react'
-import { createPortal } from 'react-dom'
-import { mountPanel, type Field, type Panel } from '@aaronmw/dev-panel'
+import {
+  getPanelLauncherProps,
+  mountPanel,
+  type Panel,
+} from '@aaronmw/dev-panel'
 import '@aaronmw/dev-panel/style.css'
-import { stopNavigationEventsPropagation } from 'yet-another-react-lightbox'
 import { MosaicViewerButton } from '../mosaic/MosaicViewerButton'
-import { PortfolioIcon } from '../portfolio/presentation/PortfolioIcon'
 import { devPanelFields, type PanelProps } from './devPanelFields'
+import { isTuningPopupTarget } from './tuningTargets'
 import styles from './DevPanel.module.css'
 
-type Props = PanelProps & {
-  annotations?: ReactNode
-  video?: ReactNode
-  editing?: boolean
-  drawing?: boolean
-  closeEditor?: () => void
-}
-
-function EditorSection({
-  label,
-  children,
-  onClose,
-}: {
-  label: string
-  children: ReactNode
-  onClose?: () => void
-}) {
-  const [open, setOpen] = useState(false)
-  return (
-    <details
-      className="dp-group"
-      onToggle={event => {
-        const visible = event.currentTarget.open
-        setOpen(visible)
-        if (!visible) onClose?.()
-      }}
-    >
-      <summary className="dp-summary">{label}</summary>
-      {open && children}
-    </details>
-  )
-}
-
-export function DevPanel(props: Props) {
+export function DevPanel(props: PanelProps) {
   const id = useId()
+  const launcher = getPanelLauncherProps(id, 'Project development tools')
   const host = useRef<HTMLDivElement>(null)
   const surface = useRef<HTMLElement>(null)
   const trigger = useRef<HTMLButtonElement | null>(null)
   const panel = useRef<Panel | null>(null)
+  const disclosures = useRef(new Map<string, boolean>())
   const [open, setOpen] = useState(false)
-  const [annotationsHost, setAnnotationsHost] = useState<HTMLElement | null>(
-    null,
-  )
-  const [videoHost, setVideoHost] = useState<HTMLElement | null>(null)
   const model = useRef(props)
   useLayoutEffect(() => {
     model.current = props
@@ -68,37 +34,24 @@ export function DevPanel(props: Props) {
   useLayoutEffect(() => {
     panel.current?.refresh()
   }, [props.changes, open])
-  const { cards, viewer } = props
-  const hasAnnotations = Boolean(props.annotations)
-  const hasVideo = Boolean(props.video)
+  const { cards, viewer, tuning, readiness } = props
   useLayoutEffect(() => {
-    if (!host.current) return
+    const root = host.current
+    if (!root) return
     const popover = surface.current!
     let mounted = true
-    const fields = devPanelFields(model.current)
-    function slot(
-      id: string,
-      label: string,
-      mount: (node: HTMLElement | null) => void,
-    ): Field {
-      return {
-        kind: 'custom',
-        id,
-        label,
-        mount(node) {
-          mount(node)
-          return { dispose: () => mount(null) }
-        },
-      }
-    }
-    if (hasAnnotations)
-      fields.push(slot('annotations', 'Annotations', setAnnotationsHost))
-    if (hasVideo) fields.push(slot('card-video', 'Card video', setVideoHost))
-    const instance = mountPanel(host.current, {
+    const instance = mountPanel(root, {
       title: 'Developer tools',
-      fields,
-      snapshot: () => model.current.changes,
-      canCopy: () => Boolean(model.current.changes),
+      fields: devPanelFields({ cards }),
+      tuning,
+      readiness,
+      copyChanges: {
+        defaults: () => ({}),
+        current: () => model.current.changes,
+      },
+      canCopy: () => Boolean(
+        Object.keys(model.current.changes).length || Object.keys(tuning?.getChanges() ?? {}).length,
+      ),
       onScreenshotChange(hidden) {
         if (!mounted) return
         if (trigger.current) {
@@ -110,101 +63,85 @@ export function DevPanel(props: Props) {
       },
     })
     panel.current = instance
+    const groups = Array.from(root.querySelectorAll<HTMLDetailsElement>('[data-field-id] > details'))
+    for (const group of groups) {
+      const key = group.parentElement!.dataset.fieldId!
+      group.open = disclosures.current.get(key) ?? group.open
+    }
     return () => {
       mounted = false
+      for (const group of groups) disclosures.current.set(group.parentElement!.dataset.fieldId!, group.open)
       panel.current = null
       instance.dispose()
     }
-  }, [viewer, cards, hasAnnotations, hasVideo])
-  // Media is an editor input, outside the popover. Keep native light dismissal
-  // on the homepage and allow viewer authoring gestures through to their target.
+  }, [cards, tuning, readiness])
+  // The main panel and the portaled tuning controls can be open together.
   useEffect(() => {
-    if (!open || !viewer) return
+    if (!open) return
+    const popover = surface.current!
     const outside = (event: PointerEvent) => {
       const target = event.target
       if (
         !(target instanceof Element) ||
+        isTuningPopupTarget(target) ||
         surface.current?.contains(target) ||
         trigger.current?.contains(target)
       )
         return
-      if (model.current.editing) return
+      if (popover.hasAttribute('data-dp-detached')) return
       surface.current?.hidePopover()
     }
     const escape = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing)
         return
-      if (model.current.editing) {
-        // The form and the canvas own their Save/Cancel and draw-only Escape.
-        if (
-          event.target instanceof Element &&
-          event.target.closest(
-            '[data-annotation-editor], [data-annotation-editor-surface]',
-          )
-        )
-          return
-        model.current.closeEditor?.()
-      } else {
-        surface.current?.hidePopover()
-        trigger.current?.focus({ preventScroll: true })
-      }
+      surface.current?.hidePopover()
+      trigger.current?.focus({ preventScroll: true })
       event.preventDefault()
       event.stopPropagation()
     }
+    const outsideKey = (event: KeyboardEvent) => {
+      const target = event.target
+      if (!(target instanceof Node) || popover.contains(target) || isTuningPopupTarget(target)) return
+      if (target instanceof Element && target.closest('[popover], [data-annotation-editor-surface]')) return
+      escape(event)
+    }
     document.addEventListener('pointerdown', outside, true)
-    document.addEventListener('keydown', escape, true)
+    // Fields and menus get first use of Escape inside; outside, precede the lightbox.
+    popover.addEventListener('keydown', escape)
+    document.addEventListener('keydown', outsideKey, viewer)
     return () => {
       document.removeEventListener('pointerdown', outside, true)
-      document.removeEventListener('keydown', escape, true)
+      popover.removeEventListener('keydown', escape)
+      document.removeEventListener('keydown', outsideKey, viewer)
     }
   }, [open, viewer])
   return (
-    <div {...stopNavigationEventsPropagation()}>
+    <>
       <MosaicViewerButton
+        {...launcher}
         buttonRef={node => {
           trigger.current = node
         }}
-        label="Project development tools"
+        action="settings"
         className={styles.gear}
-        popoverTarget={id}
         data-mosaic-dev-trigger
-      >
-        <PortfolioIcon name="settings" />
-      </MosaicViewerButton>
+        data-viewer-chrome={viewer || undefined}
+      />
       <aside
         id={id}
         ref={surface}
         className={styles.panel}
-        popover={viewer ? 'manual' : 'auto'}
-        data-drawing={props.drawing || undefined}
+        popover="manual"
         data-dev-panel
         aria-label="Developer tools"
         onToggle={event => {
           if (event.target !== event.currentTarget) return
           const visible = event.currentTarget.matches(':popover-open')
           setOpen(visible)
-          if (!visible) model.current.closeEditor?.()
         }}
       >
         <div ref={host} />
-        {open &&
-          annotationsHost &&
-          createPortal(
-            <EditorSection
-              label="Annotations"
-              onClose={props.closeEditor}
-            >
-              {props.annotations}
-            </EditorSection>,
-            annotationsHost,
-          )}
-        {open &&
-          videoHost &&
-          createPortal(
-            <EditorSection label="Card video">{props.video}</EditorSection>,
-            videoHost,
-          )}
       </aside>
-    </div>
+    </>
   )
 }

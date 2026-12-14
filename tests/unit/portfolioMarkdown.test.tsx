@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { mosaicProjects } from '../../lib/mosaic'
 import { getPortfolioProject, portfolioSlides } from '../../lib/portfolio'
 import {
   PortfolioInlineMarkdown,
@@ -7,6 +8,8 @@ import {
 } from '../../components/portfolio/presentation/PortfolioText'
 
 describe('portfolio Markdown sanitization', () => {
+  afterEach(() => vi.unstubAllEnvs())
+
   it('preserves generated abbreviation titles', () => {
     const markup = renderToStaticMarkup(
       <PortfolioInlineMarkdown>
@@ -25,6 +28,27 @@ describe('portfolio Markdown sanitization', () => {
     )
 
     expect(markup).toContain('<abbr title="Progressive Web App">PWA</abbr>')
+  })
+
+  it('expands the raw NextPhrase notes used by the one-pager', () => {
+    const notes = mosaicProjects.find(project => project.id === 'nextphrase-dot-app')!.longSummary!
+    const markup = renderToStaticMarkup(<PortfolioMarkdown>{notes}</PortfolioMarkdown>)
+    expect(markup).toContain('simple <abbr title="Progressive Web App">PWA</abbr> because')
+  })
+
+  it.each([PortfolioInlineMarkdown, PortfolioMarkdown])('flags unknown terms only in development', Markdown => {
+    const source = 'UX/UI, **APIs**, LEGO, LOT, UIkit, `SDK` and [PDF](/docs/PDF).'
+    vi.stubEnv('NODE_ENV', 'development')
+    const preview = renderToStaticMarkup(<Markdown>{source}</Markdown>)
+    expect(preview).toContain('<abbr title="User Experience">UX</abbr>/<abbr title="User Interface">UI</abbr>')
+    expect(preview).toMatch(/<strong><mark [^>]*data-unknown-acronym[^>]*>APIs<\/mark><\/strong>/)
+    expect(preview.match(/<mark\b/g)).toHaveLength(1)
+    expect(preview).toContain('<code>SDK</code>')
+
+    vi.stubEnv('NODE_ENV', 'production')
+    const published = renderToStaticMarkup(<Markdown>{source}</Markdown>)
+    expect(published).toContain('<strong>APIs</strong>')
+    expect(published).not.toContain('data-unknown-acronym')
   })
 
   it('expands newer acronyms throughout the portfolio copy', () => {

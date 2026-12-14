@@ -1,4 +1,5 @@
 .loading {
+  composes: viewerControls from './MosaicTheme.module.css';
   position: fixed;
   inset: 0;
   z-index: var(--portfolio-layer-viewer);
@@ -15,19 +16,6 @@
   place-items: center;
 }
 
-.loadingDock {
-  background: var(--portfolio-surface);
-  border-inline-end: var(--project-dock-rail) solid
-    var(--portfolio-accent-decoration);
-}
-@media (orientation: portrait) {
-  .loadingDock {
-    border-inline-end: 0;
-    border-block-start: var(--project-dock-rail) solid
-      var(--portfolio-accent-decoration);
-  }
-}
-
 .loadingIndicator {
   /* Cover the centred logo without obscuring the held project media. */
   background: var(--portfolio-surface);
@@ -36,4 +24,19 @@
 /* Preserve source layout while the single transition/viewer visual owns it. */
 :global([data-mosaic-source-hidden]) {
   visibility: hidden !important;
+}
+
+.directPortal {
+  position: relative;
+  z-index: var(--portfolio-layer-viewer, 9999);
+}
+
+.initialLoader {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--portfolio-layer-viewer, 9999) + 1);
+  display: grid;
+  place-items: center;
+  background-color: light-dark(var(--one-pager-light-surface, #fff), var(--one-pager-dark-surface, #0c0a09));
+  color: var(--portfolio-accent-decoration);
 }

@@ -1,5 +1,4 @@
 .shell {
-  --project-dock-rail: calc(5 * var(--logo-stroke-width));
   --project-dock-expanded-width: min(40vw, clamp(18rem, 30vw, 27rem));
   --project-dock-size: var(--project-dock-expanded-width);
   --project-dock-bottom: 0px;
@@ -20,10 +19,18 @@
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr) var(--project-dock-size);
   }
+
+  /* Reserve the media row even while the details sheet covers it. */
+  .shell > .details {
+    grid-row: 1 / -1;
+    align-items: end;
+    z-index: 1;
+    pointer-events: none;
+  }
 }
 
 .shell[data-expanded='false'] {
-  --project-dock-size: var(--project-dock-rail);
+  --project-dock-size: 0px;
 }
 
 @media (prefers-reduced-motion: no-preference) {

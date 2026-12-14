@@ -1,4 +1,8 @@
 .root {
+  --media-overlay-ink: var(--portfolio-neutral-950);
+  --media-overlay-edge: rgb(255 255 255 / 65%);
+  --yarl__slide_icon_loading_color: var(--media-overlay-ink);
+  --yarl__slide_icon_error_color: var(--media-overlay-ink);
   --yarl__container_background_color: transparent;
   background-color: light-dark(
     var(--one-pager-light-surface, #fff),
@@ -7,25 +11,85 @@
   background-image: var(--portfolio-project-glow);
   background-blend-mode: overlay;
   --portfolio-logo-size: var(--input-height);
+  --viewer-media-gutter: var(--viewer-spacing);
+}
+.root[data-image-zoomed],
+.imageDialog {
+  --viewer-media-gutter: 0px;
+}
+.root[data-overlay-icons='light'] {
+  --media-overlay-ink: var(--portfolio-neutral-50);
+  --media-overlay-edge: rgb(0 0 0 / 65%);
+}
+.root :is(:global(.yarl__slide_loading), :global(.yarl__slide_error)),
+.videoPlaybackIcon,
+.videoReplay [data-portfolio-icon] {
+  filter: drop-shadow(0 0 1px var(--media-overlay-edge));
 }
 
 .comparison[data-interactive] {
+  /* At either end, the divider parks one full handle width outside the image. */
   width: min(
-    calc(var(--viewer-stage-width, 100vw) - 48px),
+    calc(var(--viewer-stage-width, 100vw) - 2 * max(var(--viewer-media-gutter), var(--comparison-control-size))),
     calc(
-      (var(--viewer-stage-height, 100dvh) - 96px - var(--slide-strip-space, 0px))
+      (var(--viewer-stage-height, 100dvh) - var(--viewer-comparison-top) -
+        var(--viewer-comparison-bottom) - var(--slide-strip-space, 0px))
         * var(--comparison-ratio)
     ),
     var(--comparison-source-width)
   );
   max-width: 100%;
+  margin-block: var(--viewer-comparison-top) var(--viewer-comparison-bottom);
 }
 .root [data-project-viewer-stage] .slideNavigation {
   position: absolute;
 }
 
-/* The portal clips at the viewport. Keep each slide's horizontal clipping,
-   but allow its decorative divider to continue behind the viewer chrome. */
+.imageDialog {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background-color: var(--portfolio-surface);
+  background-image: var(--portfolio-project-glow);
+  background-blend-mode: overlay;
+}
+
+.zoomImage {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+.zoomButton {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: zoom-in;
+}
+.zoomButton[data-zoomed] {
+  cursor: zoom-out;
+}
+.zoomButton[data-zoomed]:active {
+  cursor: grabbing;
+}
+.zoomButton:focus-visible {
+  outline: 2px solid var(--media-overlay-ink);
+  outline-offset: -3px;
+}
+.zoomImage:has(:global(.yarl__slide_image_loading)) > :is(button, [data-annotation-scope]) {
+  visibility: hidden;
+}
+
+/* Keep horizontal slide clipping without cutting off the divider fade. */
 .root :global(.yarl__container):has(.comparison) {
   overflow: visible;
 }
@@ -33,18 +97,21 @@
   overflow: visible;
   clip-path: inset(-100dvh 0);
 }
-.comparison[data-interactive] [data-comparison-divider] {
-  top: calc(50% - 100dvh);
-  bottom: auto;
-  height: 200dvh;
-}
-.slidesViewer {
+.withBottomControls {
   composes: withNavigation from './SlideNavigationLayout.module.css';
 }
-.root.slidesViewer :global(.yarl__container) {
+.root.withBottomControls :global(.yarl__container) {
   bottom: var(--slide-strip-space);
 }
-.root.slidesViewer:has(.blurb) :global(.yarl__container) {
+.root.withBottomControls[data-image-zoomed] :global(.yarl__container) {
+  bottom: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .root.withBottomControls :global(.yarl__container) {
+    transition: bottom var(--portfolio-motion-viewer-chrome, 240ms) ease;
+  }
+}
+.root.withBottomControls:has(.blurb) :global(.yarl__container) {
   touch-action: auto;
 }
 .slideNavigation {
@@ -52,61 +119,84 @@
   position: fixed;
   inset: 0;
   pointer-events: none;
-  opacity: 0;
-  transition: opacity var(--portfolio-motion-viewer-chrome, 240ms);
 }
-.slideNavigation[data-visible] {
-  opacity: 1;
-}
-.thumbnails {
+.bottomBar {
   position: absolute;
-  bottom: var(--mosaic-viewer-bottom);
+  bottom: var(--slide-strip-bottom);
   left: var(--mosaic-viewer-left);
   right: var(--mosaic-viewer-right);
+  display: grid;
+  grid-template-columns: minmax(max-content, 1fr) minmax(0, max-content) minmax(max-content, 1fr);
+  align-items: center;
+  column-gap: var(--logo-stroke-width);
+}
+.button[aria-pressed='true'] {
+  box-shadow: inset 0 -3px currentColor;
+}
+.thumbnails {
+  position: relative;
   display: flex;
-  gap: var(--logo-stroke-width);
+  min-width: 0;
+  gap: calc(var(--viewer-spacing) / 2);
   overflow-x: auto;
   overscroll-behavior-x: contain;
-  padding: var(--logo-stroke-width);
+  padding: var(--thumbnail-ring-space);
   pointer-events: auto;
   touch-action: pan-x;
 }
 .thumbnail {
-  composes: unfilled from '../portfolio/presentation/PortfolioButtonHover.module.css';
+  composes: filled from '../portfolio/presentation/PortfolioButtonHover.module.css';
+  position: relative;
   display: grid;
   place-items: center;
   flex: none;
+  box-sizing: content-box;
   min-width: var(--input-height);
   min-height: var(--input-height);
   padding: 0;
   border: 0;
-  background: var(--portfolio-surface);
+  background: transparent;
+  color: inherit;
   cursor: pointer;
-  transition:
-    outline-color var(--portfolio-motion-feedback, 150ms),
-    background-color var(--portfolio-motion-feedback, 150ms);
-  outline: 2px solid transparent;
-  outline-offset: 2px;
+  transition: background-color var(--portfolio-motion-feedback, 150ms);
 }
-.thumbnail:first-child {
-  margin-left: auto;
+.thumbnailMarker {
+  position: absolute;
+  inset-block: var(--thumbnail-ring-space);
+  left: 0;
+  pointer-events: none;
+  box-sizing: content-box;
+  margin: -1px;
+  background: var(--portfolio-accent-decoration);
+  border: 1px solid white;
+  outline: var(--logo-stroke-width) solid var(--portfolio-accent-decoration);
 }
-.thumbnail:last-child {
-  margin-right: auto;
+.thumbnailMarker:is([data-moving], [data-scrolling]) {
+  border-color: rgb(255 255 255 / 0);
 }
-.thumbnail[aria-current] {
-  outline-color: var(--portfolio-accent-decoration);
+@media (prefers-reduced-motion: no-preference) {
+  .thumbnailMarker {
+    transition: border-color var(--portfolio-motion-feedback, 150ms) ease-out;
+  }
 }
 .thumbnail:focus-visible {
-  outline-color: var(--portfolio-text);
+  outline: 2px dashed var(--portfolio-text);
+  outline-offset: 2px;
+}
+.thumbnail[aria-current]:focus-visible {
+  outline-color: var(--viewer-action-fill);
+  outline-offset: calc(var(--logo-stroke-width) - 2px);
 }
 .thumbnail:disabled {
   cursor: default;
 }
 .thumbnailMedia {
   display: block;
-  justify-self: center;
-  height: var(--slide-thumbnail-height);
+  margin: auto;
+  aspect-ratio: var(--thumbnail-ratio);
+  /* Fit the artwork inside the existing button, including tall comparisons. */
+  width: max(var(--input-height), calc(var(--slide-thumbnail-height) * var(--thumbnail-ratio)));
+  max-width: calc(var(--thumbnail-button-height) * var(--thumbnail-ratio));
 }
 .thumbnailMedia > img {
   width: 100%;
@@ -115,19 +205,24 @@
 }
 .previousSlide,
 .nextSlide {
-  position: absolute;
-  top: calc((100% - var(--slide-strip-space)) / 2);
-  transform: translateY(-50%);
+  display: flex;
+  min-width: var(--input-height);
+}
+.bottomBar .button {
   pointer-events: auto;
 }
+.bottomBar .button:disabled {
+  --disabled-control-fill: var(--viewer-button-fill);
+  opacity: 0.3;
+  pointer-events: none;
+}
 .previousSlide {
-  left: var(--mosaic-viewer-left);
+  justify-self: end;
 }
 .nextSlide {
-  right: var(--mosaic-viewer-right);
+  justify-self: start;
 }
 @media (prefers-reduced-motion: reduce) {
-  .slideNavigation,
   .thumbnail {
     transition: none;
   }
@@ -145,38 +240,46 @@
       var(--logo-stroke-width)
   );
   /* Inset the media without changing the carousel's equal-width slides. */
-  flex-basis: calc(100% - var(--portfolio-logo-size) * 2);
+  flex-basis: calc(100% - var(--viewer-media-gutter) * 2);
   min-width: 0;
   max-height: calc(
-    100% - var(--portfolio-logo-size) - var(--mosaic-video-bottom-space)
+    100% - var(--viewer-spacing) - var(--mosaic-video-bottom-space)
   );
-  margin-block: var(--portfolio-logo-size) var(--mosaic-video-bottom-space);
+  margin-block: var(--viewer-spacing) var(--mosaic-video-bottom-space);
 }
 
 .button {
-  composes: unfilled from '../portfolio/presentation/PortfolioButtonHover.module.css';
-  width: var(--input-height);
+  composes: filled from '../portfolio/presentation/PortfolioButtonHover.module.css';
+  --viewer-button-fill: var(--viewer-action-fill, var(--portfolio-surface-translucent));
+  font-weight: 700;
+  min-width: var(--input-height);
+  width: max-content;
   height: var(--input-height);
   flex-shrink: 0;
   padding: 0;
   border: 0;
-  color: var(--mosaic-viewer-control-color);
-  background: var(--mosaic-viewer-control-background);
+  color: var(--viewer-action-ink, var(--portfolio-text));
+  background: var(--viewer-button-fill);
   cursor: pointer;
   transition:
     opacity var(--portfolio-motion-feedback, 150ms),
     background-color var(--portfolio-motion-feedback, 150ms);
 }
 
-.button:disabled {
+.button:where(:disabled) {
   opacity: 0.35;
   cursor: default;
+}
+/* Viewer chrome owns the opacity transition. */
+.root .button {
+  transition-property: background-color;
 }
 .button:focus-visible {
   outline: 2px solid var(--portfolio-text);
   outline-offset: 3px;
 }
-.opening {
+/* Keep the portal transparent until the card-to-viewer fade takes over. */
+.root.opening {
   opacity: 0;
 }
 .root:not([data-mosaic-transition-state]) :global(.yarl__carousel),
@@ -196,8 +299,7 @@
   overflow: hidden;
 }
 
-.transition img,
-.transition canvas {
+.transition > :is(img, canvas, div) {
   position: absolute;
   max-width: none;
   transform-origin: 0 0;
@@ -217,16 +319,24 @@
   .button:focus-visible {
     outline-color: Highlight;
   }
+  .thumbnailMarker {
+    outline-color: Highlight;
+  }
+  .thumbnail[aria-current]:focus-visible {
+    outline-color: HighlightText;
+  }
 }
 
 .videoControls {
   --mosaic-video-controls-left: var(--mosaic-viewer-left);
   position: absolute;
   z-index: 1;
-  inset: 0;
+  left: var(--mosaic-video-controls-left);
+  right: var(--mosaic-viewer-right);
+  bottom: var(--mosaic-viewer-bottom);
+  display: flex;
+  height: var(--input-height);
   pointer-events: none;
-  opacity: 0;
-  transition: opacity var(--portfolio-motion-viewer-chrome, 240ms);
 }
 
 .videoPlaybackFlash {
@@ -235,13 +345,29 @@
   display: grid;
   place-items: center;
   pointer-events: none;
-  color: var(--portfolio-text);
+  color: var(--media-overlay-ink);
   animation: videoPlaybackFlash 2400ms linear both;
 }
 
 .videoPlaybackIcon {
   font-size: 20vh;
   line-height: 1;
+}
+
+/* The centered replay action uses the same glyph scale as playback feedback. */
+.videoReplay {
+  --portfolio-icon-font-size: 20vh;
+  --action-slot-size: calc(1.25 * var(--portfolio-icon-font-size));
+  --portfolio-logo-size: var(--action-slot-size);
+  --viewer-action-fill: transparent;
+  --viewer-action-hover: transparent;
+  --viewer-action-ink: var(--media-overlay-ink);
+  --viewer-action-hover-ink: var(--media-overlay-ink);
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  height: var(--action-slot-size);
+  pointer-events: auto;
 }
 
 /* 200ms fade in, two seconds at 85%, then 200ms fade out. */
@@ -270,32 +396,20 @@
     opacity: 0;
   }
 }
-.root[data-mosaic-transition-state='open'] .videoControls {
-  opacity: 1;
-}
 .videoPlayPause {
-  composes: filled from '../portfolio/presentation/PortfolioButtonHover.module.css';
-  position: absolute;
-  bottom: var(--mosaic-viewer-bottom);
-  left: var(--mosaic-video-controls-left);
   pointer-events: auto;
 }
 .videoScrubber {
-  position: absolute;
-  left: calc(var(--mosaic-video-controls-left) + var(--portfolio-logo-size));
-  right: var(--mosaic-viewer-right);
-  bottom: var(--mosaic-viewer-bottom);
-  height: var(--input-height);
+  position: relative;
+  flex: 1;
   min-width: 0;
   pointer-events: auto;
 }
-/* The dev gear shares this row on single-slide videos. */
-.root:not(.slidesViewer):has([data-mosaic-dev-trigger]) .videoScrubber {
-  right: calc(
-    var(--mosaic-viewer-right) + var(--input-height) + var(--logo-stroke-width)
-  );
+/* Leave the playback strip its full width when it occupies the bottom row. */
+.root:not(.withBottomControls):has(.videoControls) {
+  --viewer-tools-lift: calc(var(--input-height) + var(--logo-stroke-width));
 }
-.slidesViewer:has([data-mosaic-dev-trigger]) .thumbnails {
+.withBottomControls:has([data-mosaic-dev-trigger]) .bottomBar {
   padding-inline: calc(var(--input-height) + var(--logo-stroke-width));
 }
 .root:has(.blurbLayer[data-video]) .videoControls {
@@ -322,9 +436,9 @@
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   align-items: start;
   justify-items: start;
-  padding: calc(var(--mosaic-viewer-top) + var(--portfolio-logo-size) * 2)
+  padding: calc(var(--mosaic-viewer-top) + var(--portfolio-logo-size) + var(--viewer-spacing))
     var(--mosaic-viewer-right)
-    calc(var(--mosaic-viewer-bottom) + var(--portfolio-logo-size) * 2)
+    calc(var(--mosaic-viewer-bottom) + var(--portfolio-logo-size) + var(--viewer-spacing))
     var(--mosaic-viewer-left);
   pointer-events: none;
   opacity: 0;
@@ -370,7 +484,7 @@
 }
 .blurbContent {
   min-height: 0;
-  margin: var(--portfolio-logo-size);
+  margin: var(--viewer-spacing);
   overflow-y: auto;
   overscroll-behavior: contain;
 }
@@ -428,20 +542,12 @@
 .blurbAnchor {
   grid-area: auto;
 }
-.blurbMinimize,
-.blurbToggle,
-.videoPlayPause {
-  color: var(--portfolio-on-accent, var(--portfolio-neutral-50));
-  background: var(--portfolio-accent-decoration);
-}
 .blurbMinimize {
-  composes: filled from '../portfolio/presentation/PortfolioButtonHover.module.css';
   position: absolute;
   top: 0;
   right: 0;
 }
 .blurbToggle {
-  composes: filled from '../portfolio/presentation/PortfolioButtonHover.module.css';
   z-index: 3;
 }
 .blurbLayer[data-controls-ready] .blurbToggle {
@@ -483,8 +589,7 @@
 @media (prefers-reduced-motion: reduce) {
   .blurbLayer,
   .button,
-  .thumbnail,
-  .videoControls {
+  .thumbnail {
     transition: none;
   }
 }

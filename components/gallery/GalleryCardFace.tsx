@@ -37,6 +37,7 @@ export function GalleryCardFace({
         data-mosaic-media
       >
         <MosaicCoverMedia
+          key={media.id}
           media={media}
           {...playback}
         />

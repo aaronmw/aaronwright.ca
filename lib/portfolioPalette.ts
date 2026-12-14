@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react'
 import colors from 'tailwindcss/colors'
+import { controlStyle } from './accentColors'
 
 // Shared neutral ramp; main surfaces stay pure white/black.
 export const portfolioNeutralPalette = colors.stone
@@ -22,6 +23,7 @@ export const portfolioImagePalette = {
 
 // Rendered on <html> so portaled menus and the viewer share the same palette.
 export const portfolioPaletteStyle = {
+  ...controlStyle(portfolioImagePalette.accent),
   '--portfolio-surface-light': portfolioSurfaceColors.light,
   '--portfolio-surface-dark': portfolioSurfaceColors.dark,
   '--portfolio-accent-decoration': portfolioAccentColor,

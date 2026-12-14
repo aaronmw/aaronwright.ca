@@ -71,39 +71,69 @@ export async function prepareMosaicViewerVideo(
   })
 }
 
-export async function waitForMosaicViewerVisual(
-  viewer: HTMLElement,
-  { signal, current }: Preparation,
-) {
-  // YARL may report entry before its measured slide or loaded-image state has
-  // committed. Observe that commit instead of hiding the source prematurely.
-  if (!current() || signal.aborted) return
+/** A video element can be mounted long before it has anything to paint. */
+async function waitForVideoPixels(video: HTMLVideoElement, signal: AbortSignal) {
+  if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA || signal.aborted) return
+  const poster = new Image()
+  const events = new AbortController()
   await new Promise<void>(resolve => {
     const done = () => {
-      clearTimeout(timer)
-      signal?.removeEventListener('abort', done)
-      observer.disconnect()
+      events.abort()
+      signal.removeEventListener('abort', done)
       resolve()
     }
+    const fallback = () => {
+      video.poster = '/portfolio/missing-media.svg'
+      poster.src = video.poster
+      void poster.decode().then(done, done)
+    }
+    const loadFrame = () => {
+      if (events.signal.aborted) return
+      if (video.error || video.networkState === HTMLMediaElement.NETWORK_NO_SOURCE) fallback()
+      else {
+        video.addEventListener('error', fallback, { capture: true, once: true, signal: events.signal })
+        video.preload = 'auto'
+        video.load()
+      }
+    }
+    signal.addEventListener('abort', done, { once: true })
+    video.addEventListener('loadeddata', done, { once: true, signal: events.signal })
+    if (video.poster) {
+      poster.src = video.poster
+      void poster.decode().then(done, loadFrame)
+    } else loadFrame()
+  })
+}
+
+export async function waitForMosaicViewerVisual(
+  viewer: HTMLElement,
+  { signal, current, direct = false }: Preparation & { direct?: boolean },
+) {
+  // YARL can report entry before committing its measured slide or loaded-image state.
+  if (!current() || signal.aborted) return
+  const visual = await new Promise<Element | undefined>(resolve => {
+    const done = (element?: Element) => {
+      clearTimeout(timer)
+      signal.removeEventListener('abort', cancel)
+      observer.disconnect()
+      resolve(element)
+    }
+    const cancel = () => done()
     const check = () => {
-      const visual = viewer.querySelector<HTMLElement>(
-        '.yarl__slide_current [data-image-comparison]:not([data-comparison-state="loading"]), .yarl__slide_current img.yarl__slide_image:not(.yarl__slide_image_loading), .yarl__slide_current video, .yarl__slide_current .yarl__slide_error',
+      if (!current() || signal.aborted) return cancel()
+      if (direct && !viewer.querySelector('[data-project-details-dock]')) return
+      const slide = viewer.querySelector('.yarl__slide_current')
+      const element = slide?.querySelector(
+        '[data-image-comparison]:not([data-comparison-state="loading"]), img.yarl__slide_image:not(.yarl__slide_image_loading), video, .yarl__slide_error',
       )
-      if (
-        !current() ||
-        signal.aborted ||
-        (visual && visual.getBoundingClientRect().width > 0)
-      )
-        done()
+      if (element && element.getBoundingClientRect().width > 0) done(element)
     }
     const observer = new MutationObserver(check)
-    const timer = setTimeout(done, 1500)
-    signal?.addEventListener('abort', done, { once: true })
-    observer.observe(viewer, {
-      childList: true,
-      subtree: true,
-      attributes: true,
-    })
+    // A card transition has a held source to fall back on. A cold URL has none.
+    const timer = direct ? undefined : setTimeout(cancel, 1500)
+    signal.addEventListener('abort', cancel, { once: true })
+    observer.observe(viewer, { childList: true, subtree: true, attributes: true })
     check()
   })
+  if (direct && visual instanceof HTMLVideoElement) await waitForVideoPixels(visual, signal)
 }

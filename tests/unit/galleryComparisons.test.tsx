@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mosaicProjects } from '@/lib/mosaic'
 import { galleryProject } from '@/components/gallery/projects'
+import { onePagerTheme } from '@/components/one-pager/themes'
 import {
   comparisonBlurb,
   comparisonFrame,
@@ -44,7 +45,7 @@ describe('gallery-only comparison media', () => {
         expect(original.media[0].segments?.length).toBeGreaterThan(0)
         expect(original.comparisonBlurbs).toBeUndefined()
         expect(original.media[0].comparison).toBeUndefined()
-        expect(gallery.media).toHaveLength(2)
+        expect(gallery.media).toHaveLength(original.id === 'freshbooks' ? 5 : 2)
         expect(gallery.media[0].video).toBe(false)
         expect(gallery.media[0].segments).toBeUndefined()
         expect(gallery.composition.zoom).toBe(1)
@@ -73,7 +74,7 @@ describe('gallery-only comparison media', () => {
         expect(cover).not.toContain('type="range"')
         expect(cover).toContain('data-comparison-value="50"')
         expect(cover).toContain(
-          `--comparison-before-tint:${project.id === 'loopio' ? '#c7eeec' : '#cae1f8'}`,
+          `--comparison-before-tint:${onePagerTheme(project.id).fill}`,
         )
       }
       const preview = renderToStaticMarkup(
@@ -165,11 +166,13 @@ describe('complete image framing and controls', () => {
     ),
     { activeDissolve: false, value: 25, slope: 0.1 },
     { activeDissolve: false, value: 75, slope: -0.1 },
+    { activeDissolve: false, value: 0, slope: 0 },
   ])(
     'snapshots the visible comparison at $value with slope $slope and active dissolve: $activeDissolve',
     ({ activeDissolve, value, slope }) => {
       const pair = comparisons.find(project => project.id === 'freshbooks')!
-        .media[0].comparison!
+        .media[value === 0 ? 1 : 0].comparison!
+      const editing = pair.after.hover && { naturalWidth: pair.after.width, naturalHeight: pair.after.height }
       const frame = comparisonFrame(pair)
       const context = {
         fillStyle: '',
@@ -192,6 +195,7 @@ describe('complete image framing and controls', () => {
       }
       const canvas = { width: 0, height: 0, getContext: () => context }
       vi.stubGlobal('document', { createElement: () => canvas })
+      const surface = {}
       const divider = {}
       const dividerColor = 'rgb(15, 117, 221)' // FreshBooks navigation blue
       const dissolve = { width: 1200, height: 900 }
@@ -216,6 +220,7 @@ describe('complete image framing and controls', () => {
                 backgroundColor: overlay,
               }
             : {
+                opacity: _element === editing ? '0.6' : '1',
                 left: activeDissolve
                   ? undefined
                   : `${(frame.width * value) / 200}px`,
@@ -251,7 +256,9 @@ describe('complete image framing and controls', () => {
           comparisonState: 'ready',
         },
         querySelector: (query: string) => {
+          if (query === '[data-comparison-surface]') return surface
           if (query === '[data-comparison-divider]') return divider
+          if (query === 'img[data-comparison-hover]') return editing
           if (query === 'canvas[data-comparison-dissolve]:not([hidden])')
             return activeDissolve ? dissolve : null
           return images[query.includes('before') ? 'before' : 'after']
@@ -266,16 +273,16 @@ describe('complete image framing and controls', () => {
         images.after,
         0,
         0,
-        3098,
-        2348,
+        frame.width,
+        (pair.after.height * frame.width) / pair.after.width,
       )
       expect(context.drawImage).toHaveBeenNthCalledWith(
         2,
         images.before,
         0,
         0,
-        3098,
-        (1348 * 3098) / 2400,
+        frame.width,
+        (pair.before.height * frame.width) / pair.before.width,
       )
       const dividerX = (frame.width * value) / 100
       const offset = (canvas.height / 2) * slope
@@ -293,12 +300,14 @@ describe('complete image framing and controls', () => {
       ])
       expect(context.transform).toHaveBeenCalledWith(1, 0, slope, 1, -offset, 0)
       expect(context.fillRect).toHaveBeenLastCalledWith(
-        (3098 * value) / 100 - 6,
+        dividerX - 6,
         0,
         12,
-        2348,
+        Math.ceil(frame.height),
       )
-      expect(context.drawImage).toHaveBeenCalledTimes(activeDissolve ? 3 : 2)
+      expect(context.drawImage).toHaveBeenCalledTimes(activeDissolve || editing ? 3 : 2)
+      if (editing)
+        expect(context.drawImage).toHaveBeenLastCalledWith(editing, 0, 0, frame.width, frame.height)
       if (value > 0 && tintOpacity > 0) {
         expect(context.fillRect).toHaveBeenNthCalledWith(
           2,
@@ -323,11 +332,12 @@ describe('complete image framing and controls', () => {
           dissolve,
           0,
           0,
-          3098,
-          2348,
+          frame.width,
+          Math.ceil(frame.height),
         )
-      expect(context.fillRect).toHaveBeenCalledWith(0, 0, 3098, 2348)
+      expect(context.fillRect).toHaveBeenCalledWith(0, 0, frame.width, Math.ceil(frame.height))
       expect(getComputedStyle).toHaveBeenCalledWith(divider)
+      expect(getComputedStyle).toHaveBeenCalledWith(surface, '::after')
       expect(context.fillStyle).toBe(dividerColor)
       comparison.dataset.comparisonState = 'loading'
       context.drawImage.mockClear()

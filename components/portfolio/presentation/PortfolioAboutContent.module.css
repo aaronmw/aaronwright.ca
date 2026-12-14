@@ -29,18 +29,33 @@
   }
 }
 .biography {
+  --portfolio-paragraph-gap: 0.9em;
   font-size: var(--about-body-size, clamp(18px, 1.25vw, 24px));
   line-height: var(--about-body-leading, 1.5);
   font-weight: var(--about-body-weight, 300);
+}
+.links {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  inline-size: fit-content;
+  margin-inline: auto;
+  margin-block-start: var(--about-section-gap);
+  gap: 9px;
+}
+.links > [data-icon-only] {
+  inline-size: auto;
+  max-inline-size: none;
+  justify-content: center;
 }
 .biography :global([data-portfolio-selectable-text]) {
   padding-bottom: 0;
 }
 .biography :global(.portfolio-markdown) {
+  --portfolio-paragraph-gap: inherit;
   font-weight: inherit;
 }
 .biography :global(.portfolio-markdown p) {
-  margin-bottom: 0.9em;
+  margin-bottom: var(--portfolio-paragraph-gap);
 }
 .biography :global(.portfolio-markdown p:last-child) {
   margin-bottom: 0;
@@ -48,8 +63,13 @@
 .biography :global(.portfolio-markdown strong) {
   font-weight: var(--about-body-strong-weight, 600);
 }
+/* The editor preserves the authored continuation as a source range. */
+.role [data-inline-copy-editor] > span {
+  white-space: inherit !important;
+}
 @media (max-width: 42rem) {
-  .role > span {
-    display: block;
+  .roleContinuation,
+  .role [data-inline-copy-editor] > span {
+    display: var(--portfolio-role-continuation, block);
   }
 }

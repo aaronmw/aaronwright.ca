@@ -2,7 +2,6 @@
 
 import { useId, type ReactNode, type Ref } from 'react'
 import { stopNavigationEventsPropagation } from 'yet-another-react-lightbox'
-import { PortfolioIcon } from '@/components/portfolio/presentation/PortfolioIcon'
 import { DEFAULT_MOSAIC_BLURB_POSITION } from './blurbPosition'
 import type { MosaicProject } from './types'
 import styles from './MosaicViewer.module.css'
@@ -29,7 +28,7 @@ export function MosaicProjectBlurb({
 }: {
   project: Pick<
     MosaicProject,
-    'title' | 'longSummary' | 'blurbPosition' | 'url'
+    'id' | 'title' | 'longSummary' | 'blurbPosition' | 'url'
   >
   video: boolean
   visible: boolean
@@ -90,12 +89,10 @@ export function MosaicProjectBlurb({
       >
         <MosaicViewerButton
           className={styles.blurbMinimize}
-          label="Minimize project details"
+          action="minimize"
           aria-controls={contentId}
           onClick={toggle}
-        >
-          <PortfolioIcon name="collapse" />
-        </MosaicViewerButton>
+        />
         <MosaicBlurbRegion
           id={contentId}
           label={`${title} description`}
@@ -107,6 +104,7 @@ export function MosaicProjectBlurb({
         />
         {project.url ? (
           <MosaicProjectLink
+            projectId={project.id}
             href={project.url}
             title={project.title}
           />
@@ -120,16 +118,14 @@ export function MosaicProjectBlurb({
       <MosaicViewerButton
         buttonRef={control}
         className={styles.blurbToggle}
-        label={collapsed ? 'Show project details' : 'Hide project details'}
+        action={collapsed ? 'show-details' : 'hide-details'}
         aria-controls={contentId}
         aria-expanded={!collapsed}
         tabIndex={toggleTabIndex}
         onClick={toggle}
         disabled={closing}
         {...stopNavigationEventsPropagation()}
-      >
-        <PortfolioIcon name="notes" />
-      </MosaicViewerButton>
+      />
       <MosaicBlurbInk bindings={bindings} />
     </div>
   )

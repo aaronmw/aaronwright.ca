@@ -1,4 +1,5 @@
 import { captureComparisonSurface } from '../comparison/snapshot'
+import { galleryOpeningGeometry } from '../gallery/openingGeometry'
 import type { MosaicOrigin } from './types'
 
 export function captureComparisonCanvas(
@@ -39,6 +40,7 @@ export function captureVideoCanvas(
 export function captureMosaicOrigin(
   tile: HTMLButtonElement,
   fallback: string,
+  { opening = false } = {},
 ): MosaicOrigin {
   const media = tile.querySelector<HTMLElement>('[data-mosaic-media]')
   const video = tile.querySelector<HTMLVideoElement>('[data-mosaic-video]')
@@ -48,10 +50,13 @@ export function captureMosaicOrigin(
   const videoTime = showingVideo ? video.currentTime : undefined
   const frame = showingVideo
     ? captureVideoCanvas(video)
-    : captureComparisonCanvas(tile)
+    : opening ? null : captureComparisonCanvas(tile)
+  const geometry = opening && media ? galleryOpeningGeometry(tile, media) : undefined
   return {
-    tile: tile.getBoundingClientRect().toJSON(),
-    media: (media ?? tile).getBoundingClientRect().toJSON(),
+    ...(geometry ?? {
+      tile: tile.getBoundingClientRect().toJSON(),
+      media: (media ?? tile).getBoundingClientRect().toJSON(),
+    }),
     poster: fallback,
     ...(frame ? { frame } : {}),
     ...(frame && Number.isFinite(videoTime) ? { videoTime } : {}),

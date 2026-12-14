@@ -2,7 +2,7 @@
 .panel {
   position: fixed;
   right: var(--mosaic-viewer-right);
-  bottom: var(--mosaic-viewer-bottom);
+  bottom: calc(var(--mosaic-viewer-bottom) + var(--viewer-tools-lift, 0px));
 }
 .gear {
   z-index: 4;
@@ -13,18 +13,22 @@
 .gear[hidden] {
   display: none;
 }
-.panel {
+.panel,
+body:has(.panel) :global(.dp-tuning-overlay) {
   --dp-bg: var(--portfolio-surface);
   --dp-surface: var(--portfolio-field);
   --dp-text: var(--portfolio-text);
   --dp-muted: var(--portfolio-text-dimmed);
   --dp-border: var(--portfolio-border);
-  --dp-accent: var(--portfolio-accent-decoration);
+  --dp-accent: var(--portfolio-accent-decoration, var(--portfolio-accent));
   --dp-font: 'Ubuntu Sans', Arial, sans-serif;
+  color-scheme: inherit;
+}
+.panel {
   inset: auto var(--mosaic-viewer-right)
     calc(
       var(--project-dock-bottom, 0px) + var(--mosaic-viewer-bottom) +
-        var(--input-height) + 8px
+      var(--input-height) + var(--viewer-tools-lift, 0px) + 8px
     )
     auto;
   margin: 0;
@@ -38,31 +42,73 @@
   );
   --panel-height: calc(
     100dvh - var(--project-dock-bottom, 0px) - var(--mosaic-viewer-top) -
-      var(--mosaic-viewer-bottom) - var(--input-height) - 10px
+      var(--mosaic-viewer-bottom) - var(--input-height) - var(--viewer-tools-lift, 0px) - 10px
   );
-  max-height: var(--panel-height);
   overflow: auto;
   overscroll-behavior: contain;
   background: var(--dp-bg);
   color: var(--dp-text);
   border: 1px solid var(--dp-border);
 }
-.panel :global(.dp-panel) {
+.panel:not([data-dp-sized]),
+.panel:not([data-dp-sized]) :global(.dp-panel) {
   max-height: var(--panel-height);
 }
-.panel
-  [data-field-id='redesignHoverAnimation']:has(input:not(:checked))
-  ~ :is(
-    [data-field-id='hoverTravel'],
-    [data-field-id='hoverCycle'],
-    [data-field-id='hoverRamp'],
-    [data-field-id='hoverRampDown'],
-    [data-field-id='hoverTilt']
-  ) {
-  display: none;
-}
-.panel :is(:global(.dp-panel), :global(.dp-footer)) {
+.panel :is(:global(.dp-panel), :global(.dp-footer)),
+body:has(.panel) :global(.dp-tuning-toolbar) {
   color-scheme: inherit;
 }
 
-.panel[data-drawing] { visibility: hidden; }
+body:has(.panel) :global(.dp-tuning-overlay:has([data-annotation-editor][data-drawing])),
+body:has(:global([data-annotation-editor][data-drawing])) .panel {
+  visibility: hidden;
+}
+.panel :global(.dp-group-body),
+body:has(.panel) :global(.dp-tuning-toolbar .dp-group-body:has(.dp-custom)) {
+  --dp-section-gap: var(--dp-field-gap);
+}
+/* The editor applies only to video covers. Keep the sorter mounted when the cover changes. */
+body:has(.panel) :global(.dp-tuning-toolbar [data-field-id$='-card-video'][inert]) {
+  display: none;
+}
+/* A custom editor already starts at the child indent. Its actual fields
+   own the branches and share that inset, including disabled fieldsets. */
+:is(.panel, body:has(.panel) :global(.dp-tuning-toolbar)) :global(.dp-custom > .dp-group-fields),
+:is(.panel, body:has(.panel) :global(.dp-tuning-toolbar)) :global(.dp-custom > .dp-group-fields > fieldset.dp-group-fields) {
+  --dp-child-indent: 0px;
+}
+:is(.panel, body:has(.panel) :global(.dp-tuning-toolbar)) :global(.dp-custom:has(> .dp-group-fields))::before {
+  content: none;
+}
+
+/* A tone has one name. Its derived hex and swatch only need their content width. */
+:is(.panel, body:has(.panel) :global(.dp-tuning-toolbar)) :global([data-field-id$='-colours'] .dp-pair) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+
+  & > :global(.dp-number) {
+    flex: 1 1 13rem;
+    grid-template-columns: minmax(0, 1fr) min(80px, 25%) 3rem;
+  }
+
+  & > :global(.dp-color) {
+    flex: 1;
+  }
+
+  /* A filter can show the swatch alone, in which case it needs its own label. */
+  & > :global(.dp-number:not([data-dp-filtered-out]) + .dp-color) {
+    display: block;
+    flex: 0 0 calc(4rem + var(--dp-row-height, 24px));
+    margin-inline-start: auto;
+
+    & > :global(.dp-label) {
+      display: none;
+    }
+  }
+}
+
+/* The derived picker is disabled, but its chip previews the actual opaque colour. */
+:is(.panel, body:has(.panel) :global(.dp-tuning-toolbar)) :global([data-field-id$='-colours'] input[type='color']:disabled) {
+  opacity: 1;
+}

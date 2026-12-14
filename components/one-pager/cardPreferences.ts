@@ -1,3 +1,4 @@
+import { normalizePalettes, type PaletteDrafts } from './projectPalette'
 import {
   defaultCardSettings,
   defaultPhaseTransitionSeconds,
@@ -9,25 +10,7 @@ import {
 import { defaultDividerAngle, defaultDividerHitboxWidth } from '../comparison/types'
 
 const key = 'portfolio.one-pager.v1'
-export const cardFields = [
-  { key: 'angle', label: 'Angle', min: 0, max: 55, step: 1, unit: '°' },
-  {
-    key: 'thickness',
-    label: 'Thickness',
-    min: 2,
-    max: 24,
-    step: 1,
-    unit: 'px',
-  },
-  {
-    key: 'dividerFade',
-    label: 'Divider fade',
-    min: 0,
-    max: 200,
-    step: 1,
-    unit: 'px',
-  },
-  { key: 'redesignHoverAnimation', label: 'Redesign hover animation' },
+const hoverAnimationFields = [
   {
     key: 'hoverTravel',
     label: 'Travel from centre (±)',
@@ -68,6 +51,28 @@ export const cardFields = [
     step: 1,
     unit: '°',
   },
+] as const
+
+export const cardFields = [
+  { key: 'angle', label: 'Angle', min: 0, max: 55, step: 1, unit: '°' },
+  {
+    key: 'thickness',
+    label: 'Thickness',
+    min: 2,
+    max: 24,
+    step: 1,
+    unit: 'px',
+  },
+  {
+    key: 'dividerFade',
+    label: 'Divider fade',
+    min: 0,
+    max: 200,
+    step: 1,
+    unit: 'px',
+  },
+  { key: 'dividerRestingTilt', label: 'Resting divider tilt', min: -60, max: 60, step: 1, unit: '°' },
+  { key: 'redesignHoverAnimation', label: 'Redesign hover animation', fields: hoverAnimationFields },
   { key: 'tilt', label: 'Pointer tilt', min: 0, max: 12, step: 1, unit: '°' },
   {
     key: 'hoverScale',
@@ -85,6 +90,12 @@ export const cardFields = [
     step: 0.02,
   },
 ] as const
+
+type CardField = (typeof cardFields)[number] | (typeof hoverAnimationFields)[number]
+export type NumericCardField = Exclude<CardField, { key: 'redesignHoverAnimation' }>
+const storedCardFields = cardFields.flatMap<CardField>(field =>
+  'fields' in field ? [field, ...field.fields] : [field],
+)
 
 export const phaseTransitionField = {
   id: 'phaseTransitionSeconds',
@@ -119,15 +130,55 @@ export const dividerAngleField = {
   unit: '°',
 } as const
 
+export const sectionPaddingField = {
+  id: 'sectionPadding',
+  label: 'Vertical padding',
+  min: 0,
+  max: 240,
+  step: 1,
+  unit: 'px',
+  default: 32,
+} as const
+
+export const defaultElasticSlideGap = false
+
+export const sidebarBranchFields = [
+  { id: 'weight', label: 'Line weight', min: 1, max: 6, step: 1, unit: 'px', default: 1 },
+  { id: 'opacity', label: 'Line opacity', min: 0, max: 100, step: 1, unit: '%', default: 10 },
+  { id: 'length', label: 'Horizontal length', min: 0, max: 200, step: 1, unit: '%', default: 100 },
+  { id: 'iconGap', label: 'Icon to content gap', min: 0, max: 200, step: 1, unit: '%', default: 100 },
+] as const
+
+export type SidebarBranches = Record<(typeof sidebarBranchFields)[number]['id'], number>
+
+function normalizeBranches(input?: Partial<SidebarBranches>): SidebarBranches {
+  const branches = {} as SidebarBranches
+  for (const field of sidebarBranchFields) {
+    const value = input?.[field.id]
+    branches[field.id] = typeof value === 'number' && Number.isFinite(value)
+      ? Math.max(field.min, Math.min(field.max, Math.round(value)))
+      : field.default
+  }
+  return branches
+}
+
 export type CardPreferences = {
+  sectionPadding: number
+  projectThemes: PaletteDrafts
   mode: GalleryMediaMode
   settings: GallerySettings
   dividerAngle: number
   dividerHitboxWidth: number
   openingRevealSeconds: number
   phaseTransitionSeconds: number
+  elasticSlideGap: boolean
+  sidebarBranches: SidebarBranches
 }
 const defaults: CardPreferences = {
+  sectionPadding: sectionPaddingField.default,
+  projectThemes: {},
+  elasticSlideGap: defaultElasticSlideGap,
+  sidebarBranches: normalizeBranches(),
   dividerAngle: defaultDividerAngle,
   dividerHitboxWidth: defaultDividerHitboxWidth,
   mode: 'stills',
@@ -143,9 +194,13 @@ function normalizePreferences(
   dividerHitboxWidth?: unknown,
   dividerAngle?: unknown,
   openingRevealSeconds?: unknown,
+  sidebarBranches?: Partial<SidebarBranches>,
+  projectThemes?: unknown,
+  sectionPadding?: unknown,
+  elasticSlideGap?: unknown,
 ): CardPreferences {
   const settings = { ...defaultCardSettings }
-  for (const field of cardFields) {
+  for (const field of storedCardFields) {
     const value = input?.[field.key]
     if (field.key === 'redesignHoverAnimation') {
       if (typeof value === 'boolean') settings[field.key] = value
@@ -154,6 +209,12 @@ function normalizePreferences(
     }
   }
   return {
+    sectionPadding: typeof sectionPadding === 'number' && Number.isFinite(sectionPadding)
+      ? Math.max(sectionPaddingField.min, Math.min(sectionPaddingField.max, Math.round(sectionPadding)))
+      : sectionPaddingField.default,
+    projectThemes: normalizePalettes(projectThemes),
+    elasticSlideGap: typeof elasticSlideGap === 'boolean' ? elasticSlideGap : defaultElasticSlideGap,
+    sidebarBranches: normalizeBranches(sidebarBranches),
     mode: mode === 'segments' ? mode : defaults.mode,
     settings,
     dividerAngle:
@@ -183,7 +244,7 @@ export function changedCardSettings({ mode, settings }: CardPreferences) {
   return {
     ...(mode !== defaults.mode && { mode }),
     ...Object.fromEntries(
-      cardFields
+      storedCardFields
         .filter(({ key }) => settings[key] !== defaultCardSettings[key])
         .map(({ key }) => [key, settings[key]]),
     ),
@@ -203,6 +264,10 @@ export function createCardStore() {
         saved?.dividerHitboxWidth,
         saved?.dividerAngle,
         saved?.openingRevealSeconds,
+        saved?.sidebarBranches,
+        saved?.projectThemes,
+        saved?.sectionPadding,
+        saved?.elasticSlideGap,
       )
     } catch {
       return defaults
@@ -235,6 +300,10 @@ export function createCardStore() {
         next.dividerHitboxWidth,
         next.dividerAngle,
         next.openingRevealSeconds,
+        next.sidebarBranches,
+        next.projectThemes,
+        next.sectionPadding,
+        next.elasticSlideGap,
       )
       try {
         localStorage.setItem(
@@ -245,6 +314,10 @@ export function createCardStore() {
             dividerHitboxWidth: snapshot.dividerHitboxWidth,
             dividerAngle: snapshot.dividerAngle,
             openingRevealSeconds: snapshot.openingRevealSeconds,
+            elasticSlideGap: snapshot.elasticSlideGap,
+            sidebarBranches: snapshot.sidebarBranches,
+            projectThemes: snapshot.projectThemes,
+            sectionPadding: snapshot.sectionPadding,
             settings: { straight: snapshot.settings },
           }),
         )

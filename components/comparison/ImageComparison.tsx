@@ -1,6 +1,8 @@
 'use client'
 
 import Image from 'next/image'
+import { preload } from 'react-dom'
+import { PortfolioButton } from '../portfolio/presentation/PortfolioControls'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faArrowsLeftRight } from '@fortawesome/free-solid-svg-icons'
 import {
@@ -23,6 +25,7 @@ import {
   type ComparisonImage as ImageData,
 } from './types'
 import { ComparisonDissolve } from './ComparisonDissolve'
+import { AfterHover } from './AfterHover'
 import { bindComparisonRange, comparisonDividerGeometry, comparisonInputBounds } from './comparisonInput'
 import styles from './ImageComparison.module.css'
 
@@ -31,14 +34,22 @@ export type ImageComparisonProps = {
   comparison: ComparisonPair
   interactive?: boolean
   viewportControls?: boolean
+  dividerFade?: number
   dividerAngle?: number
+  openingSkew?: number
   hitboxWidth?: number
   maxTilt?: number
   value?: number
+  /** Additional travel in logo widths during an animated full reveal. */
+  logoOffset?: number
   onChange?: (value: number) => void
   onGrab?: () => void
+  onRelease?: (value: number) => void
+  onOpenImage?: (image: ImageData) => void
   disabled?: boolean
   effectEnabled?: boolean
+  hoverPaused?: boolean
+  frameOverlay?: ReactNode
   renderSideOverlay?: (side: keyof ComparisonPair, boundary: { top: number; bottom: number }) => ReactNode
   onInteractiveReady?: () => void
   onReady?: () => void
@@ -90,6 +101,8 @@ function ComparisonControls({
   geometry,
   onChange,
   onGrab,
+  onRelease,
+  onLogoWidth,
   disabled,
   frame,
   viewport,
@@ -101,6 +114,8 @@ function ComparisonControls({
   value: number
   onChange: Props['onChange']
   onGrab?: () => void
+  onRelease?: Props['onRelease']
+  onLogoWidth: (percent: number) => void
   disabled: boolean
   viewport: boolean
   maxTilt: number
@@ -108,22 +123,25 @@ function ComparisonControls({
 }) {
   const input = useRef<HTMLInputElement>(null)
   const controls = useRef<HTMLDivElement>(null)
+  const handle = useRef<HTMLSpanElement>(null)
   const [sizes, setSizes] = useState({ imageWidth: 0, railWidth: 0 })
   const railRatio = sizes.imageWidth ? sizes.railWidth / sizes.imageWidth : 1
   const bounds = comparisonInputBounds(1, railRatio)
-  const latest = useRef({ value, onChange })
+  const latest = useRef({ value, onChange, onGrab, onRelease })
   useLayoutEffect(() => {
-    latest.current = { value, onChange }
+    latest.current = { value, onChange, onGrab, onRelease }
   })
-  useEffect(() => {
-    if (!viewport || !frame.current || !controls.current) return
+  useLayoutEffect(() => {
+    if (!viewport || !frame.current || !controls.current || !handle.current) return
     const surface = frame.current
     const rail = controls.current
+    const logo = handle.current
     function measure() {
       const width = surface.getBoundingClientRect().width
       if (!width) return
       const railWidth = rail.getBoundingClientRect().width
       if (!railWidth) return
+      onLogoWidth(100 * logo.getBoundingClientRect().width / width)
       setSizes(previous =>
         previous.imageWidth === width && previous.railWidth === railWidth
           ? previous
@@ -134,8 +152,9 @@ function ComparisonControls({
     const observer = new ResizeObserver(measure)
     observer.observe(surface)
     observer.observe(rail)
+    observer.observe(logo)
     return () => observer.disconnect()
-  }, [frame, viewport])
+  }, [frame, viewport, onLogoWidth])
   useEffect(() => {
     if (disabled || !viewport || !sizes.imageWidth) return
     const current = latest.current
@@ -143,8 +162,6 @@ function ComparisonControls({
     if (clamped !== current.value) current.onChange?.(clamped)
   }, [bounds.min, bounds.max, sizes.imageWidth, disabled, viewport])
   useEffect(() => {
-    // Child layout effects precede the parent frame's ref attachment. Bind
-    // after the complete commit so the divider always owns its pointer events.
     if (disabled || !input.current || !frame.current || !controls.current) return
     return bindComparisonRange(
       input.current,
@@ -153,6 +170,8 @@ function ComparisonControls({
       value => latest.current.onChange?.(value),
       { max: maxTilt, change: onTilt },
       controls.current,
+      () => latest.current.onGrab?.(),
+      value => latest.current.onRelease?.(value),
     )
   }, [frame, bounds.min, bounds.max, sizes.imageWidth, disabled, maxTilt, onTilt])
   const revealed = Math.round(geometry.revealed)
@@ -162,7 +181,6 @@ function ComparisonControls({
       className={styles.controls}
       data-viewport={viewport || undefined}
       data-angled={geometry.skew !== 0 || undefined}
-      onPointerDownCapture={onGrab}
       style={
         {
           '--comparison-before': `${50 + (geometry.center - 50) / railRatio}%`,
@@ -171,7 +189,10 @@ function ComparisonControls({
       }
     >
       <span
+        ref={handle}
         className={styles.handle}
+        data-comparison-handle
+        data-viewer-chrome={viewport || undefined}
         aria-hidden="true"
       >
         <FontAwesomeIcon icon={faArrowsLeftRight} />
@@ -211,13 +232,7 @@ function ComparisonStatus({
         <>
           <span>Images couldn’t load.</span>
           {interactive ? (
-            <button
-              type="button"
-              aria-label="Retry comparison images"
-              onClick={retry}
-            >
-              Retry
-            </button>
+            <PortfolioButton action="retry" aria-label="Retry comparison images" onClick={retry} />
           ) : null}
         </>
       ) : (
@@ -247,21 +262,29 @@ function ComparisonSurface({
   interactive = false,
   viewportControls = false,
   hitboxWidth = defaultDividerHitboxWidth,
+  dividerFade,
   dividerAngle = defaultDividerAngle,
+  openingSkew,
   maxTilt = 0,
   value = 50,
+  logoOffset = 0,
   onChange,
   onGrab,
+  onRelease,
   disabled,
   effectEnabled = true,
+  hoverPaused,
   onReady,
   onInteractiveReady,
+  onOpenImage,
+  frameOverlay,
   renderSideOverlay,
   className = '',
   ref,
   retry,
 }: Props & { retry: () => void }) {
   const root = useRef<HTMLDivElement>(null)
+  const surface = useRef<HTMLDivElement>(null)
   useImperativeHandle(ref, () => root.current!, [])
   const beforeImage = useRef<HTMLImageElement>(null)
   const afterImage = useRef<HTMLImageElement>(null)
@@ -271,14 +294,25 @@ function ComparisonSurface({
   })
   const [state, setState] = useState<LoadState>('loading')
   const [tilt, setTilt] = useState(0)
+  const [logoWidthPercent, setLogoWidthPercent] = useState(0)
   const frame = comparisonFrame(comparison)
   const ratio = frame.width / frame.height
   const geometry = comparisonDividerGeometry(
-    interactive ? value : 50,
+    interactive ? value + logoOffset * logoWidthPercent : 50,
     interactive ? dividerAngle : 0,
     tilt,
     ratio,
+    openingSkew,
   )
+  const { revealedSide } = geometry
+  const { after } = comparison
+  const hover = revealedSide === 'after' && effectEnabled ? after.hover : undefined
+  // Close locks input one render before the viewer takes its return snapshot.
+  const keepHoverFrame = hover && hoverPaused
+  if (interactive && !disabled && after.hover) {
+    // Fetch independently of the two images that gate divider readiness and retry.
+    preload(after.hover.src, { as: 'image', fetchPriority: 'low' })
+  }
   const notifyInteractive = useEffectEvent(() => onInteractiveReady?.())
   useEffect(() => {
     if (interactive && !disabled && state === 'ready') notifyInteractive()
@@ -313,10 +347,9 @@ function ComparisonSurface({
       style={
         {
           'aspectRatio': `${frame.width} / ${frame.height}`,
-          '--comparison-before': interactive
-            ? `${geometry.center}%`
-            : 'var(--comparison-preview-before, 50%)',
+          '--comparison-before': interactive ? `${geometry.center}%` : undefined,
           '--comparison-before-tint': interactive ? undefined : comparison.before.tint,
+          '--comparison-divider-fade': dividerFade === undefined ? undefined : `${dividerFade}px`,
           '--comparison-skew': interactive ? `${geometry.skew}deg` : undefined,
           '--comparison-edge-offset': interactive ? `${geometry.edgeOffset}%` : undefined,
           '--comparison-revealed': interactive ? `${geometry.revealed}%` : undefined,
@@ -326,7 +359,7 @@ function ComparisonSurface({
         } as CSSProperties
       }
     >
-      <div className={styles.surface}>
+      <div ref={surface} className={styles.surface} data-comparison-surface>
         {(['after', 'before'] as const).map(side => (
           <div
             key={side}
@@ -341,6 +374,16 @@ function ComparisonSurface({
             />
           </div>
         ))}
+        {interactive && state === 'ready' ? (
+          <ComparisonDissolve
+            root={root}
+            before={beforeImage}
+            after={afterImage}
+            value={geometry.center}
+            slope={geometry.slope}
+            disabled={!effectEnabled || Boolean(disabled)}
+          />
+        ) : null}
         {state !== 'ready' ? (
           <ComparisonStatus
             failed={state === 'error'}
@@ -348,7 +391,25 @@ function ComparisonSurface({
             retry={retry}
           />
         ) : null}
+        {interactive && (!disabled || keepHoverFrame) && state === 'ready' && onOpenImage && revealedSide && (
+          <button
+            type="button"
+            disabled={disabled}
+            className={styles.openImage}
+            style={{ aspectRatio: `${comparison[revealedSide].width} / ${comparison[revealedSide].height}` }}
+            aria-label={`Open ${revealedSide} image fullscreen`}
+            onClick={event => {
+              event.currentTarget.focus({ preventScroll: true })
+              onOpenImage(comparison[revealedSide])
+            }}
+          >
+            {hover && (
+              <AfterHover hover={hover} width={after.width} height={after.height} paused={hoverPaused} />
+            )}
+          </button>
+        )}
       </div>
+      {frameOverlay && state === 'ready' && <div className={styles.overlayMask}>{frameOverlay}</div>}
       {renderSideOverlay && state === 'ready' && (['before', 'after'] as const).map(side => {
         // The images share a top edge and width. A shorter source leaves blank
         // space below it, outside that side's authorable rectangle.
@@ -366,14 +427,16 @@ function ComparisonSurface({
       })}
       {interactive ? (
         <ComparisonControls
-          frame={root}
+          frame={surface}
           viewport={viewportControls}
           maxTilt={maxTilt}
           onTilt={setTilt}
-          value={value}
+          value={geometry.center}
           geometry={geometry}
           onChange={onChange}
           onGrab={onGrab}
+          onRelease={onRelease}
+          onLogoWidth={setLogoWidthPercent}
           disabled={state !== 'ready' || Boolean(disabled)}
         />
       ) : null}
@@ -382,16 +445,6 @@ function ComparisonSurface({
         data-comparison-divider
         aria-hidden="true"
       />
-      {interactive && state === 'ready' ? (
-        <ComparisonDissolve
-          root={root}
-          before={beforeImage}
-          after={afterImage}
-          value={geometry.center}
-          slope={geometry.slope}
-          disabled={!effectEnabled || Boolean(disabled)}
-        />
-      ) : null}
     </div>
   )
 }

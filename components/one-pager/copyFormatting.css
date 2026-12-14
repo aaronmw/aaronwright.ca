@@ -1,0 +1,19 @@
+/* Only active development previews carry these attributes. Markdown and inputs
+   can set their own alignment or wrapping independently of their parent. */
+[data-copy-text-align='left'] { --copy-align: left; }
+[data-copy-text-align='center'] { --copy-align: center; }
+[data-copy-text-align='right'] { --copy-align: right; }
+[data-copy-text-align='justify'] { --copy-align: justify; }
+[data-copy-text-wrap-style='auto'] { --copy-wrap: auto; }
+[data-copy-text-wrap-style='balance'] { --copy-wrap: balance; }
+[data-copy-text-wrap-style='pretty'] { --copy-wrap: pretty; }
+[data-copy-text-wrap-style='nowrap'] { --copy-wrap: nowrap; }
+
+[data-copy-text-align],
+[data-copy-text-align] :is(p, h1, h2, h3, h4, h5, h6, li, blockquote, pre, th, td, [data-inline-copy-editor], [data-copy-label], input, textarea) {
+  text-align: var(--copy-align) !important;
+}
+[data-copy-text-wrap-style],
+[data-copy-text-wrap-style] :is(p, h1, h2, h3, h4, h5, h6, li, blockquote, pre, th, td, [data-inline-copy-editor], [data-copy-label], input, textarea) {
+  text-wrap: var(--copy-wrap) !important;
+}

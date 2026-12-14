@@ -38,7 +38,7 @@ function NumberField({
   return (
     <>
       <label className="dp-row">
-        {label}
+        <span className="dp-label">{label}</span>
         <input
           type="number"
           min={min}
@@ -59,7 +59,7 @@ function NumberField({
       </label>
       {draft?.error && (
         <div
-          className="dp-status"
+          className="dp-custom dp-status"
           id={errorId}
           role="status"
         >
@@ -82,7 +82,7 @@ function FadeField({
   const colorKey = `${edge}Color` as const
   return (
     <label className="dp-row">
-      {edge === 'fadeIn' ? 'Fade in from' : 'Fade out to'}
+      <span className="dp-label">{edge === 'fadeIn' ? 'Fade in from' : 'Fade out to'}</span>
       <select
         value={segment[edge] ? (segment[colorKey] ?? 'black') : 'off'}
         onChange={event => {
@@ -190,7 +190,7 @@ function VideoEditor({ project, change }: EditorProps) {
 
   return (
     <section
-      className={styles.editor}
+      className="dp-group-fields"
       aria-label="Card video editor"
       onErrorCapture={event => {
         if (event.target instanceof HTMLVideoElement) setFailed(true)
@@ -213,7 +213,7 @@ function VideoEditor({ project, change }: EditorProps) {
       {!duration && (
         <p
           role="status"
-          className="dp-status"
+          className="dp-custom dp-status"
         >
           {failed
             ? 'Couldn’t load the cover video.'
@@ -222,11 +222,11 @@ function VideoEditor({ project, change }: EditorProps) {
       )}
       <fieldset
         disabled={!duration}
-        className={styles.fields}
+        className={`dp-group-fields ${styles.fields}`}
         aria-label="Video segments"
       >
         <label className="dp-row">
-          Segment
+          <span className="dp-label">Segment</span>
           <select
             value={index}
             onChange={event => select(Number(event.currentTarget.value))}
@@ -241,7 +241,7 @@ function VideoEditor({ project, change }: EditorProps) {
             ))}
           </select>
         </label>
-        <div className={styles.actions}>
+        <div className={`dp-actions ${styles.actions}`}>
           <button
             type="button"
             className="dp-button"
@@ -287,68 +287,70 @@ function VideoEditor({ project, change }: EditorProps) {
             Move later
           </button>
         </div>
-        <div className={styles.timeline}>
-          <span
-            id={timelineHelp}
-            className="sr-only"
-          >
-            Drag to move a segment. Arrow keys move it by a tenth of a second.
-            Hold Shift to move it by a second.
-          </span>
-          <div className={styles.track}>
-            {segments.map((item, i) => (
-              <button
-                key={item.id ?? i}
-                type="button"
-                className={styles.bar}
-                aria-pressed={i === index}
-                aria-label={`Move segment ${i + 1}`}
-                aria-describedby={timelineHelp}
-                style={{
-                  left: `${percent(item.start)}%`,
-                  width: `${percent(item.end - item.start)}%`,
-                }}
-                onPointerDown={event => drag.start(event, i)}
-                onPointerMove={drag.move}
-                onPointerUp={drag.end}
-                onPointerCancel={drag.end}
-                onLostPointerCapture={drag.end}
-                onKeyDown={event => drag.key(event, i)}
-                onClick={event => {
-                  if (!event.detail) select(i)
+        <div className="dp-custom">
+          <div className={styles.timeline}>
+            <span
+              id={timelineHelp}
+              className="sr-only"
+            >
+              Drag to move a segment. Arrow keys move it by a tenth of a second.
+              Hold Shift to move it by a second.
+            </span>
+            <div className={styles.track}>
+              {segments.map((item, i) => (
+                <button
+                  key={item.id ?? i}
+                  type="button"
+                  className={styles.bar}
+                  aria-pressed={i === index}
+                  aria-label={`Move segment ${i + 1}`}
+                  aria-describedby={timelineHelp}
+                  style={{
+                    left: `${percent(item.start)}%`,
+                    width: `${percent(item.end - item.start)}%`,
+                  }}
+                  onPointerDown={event => drag.start(event, i)}
+                  onPointerMove={drag.move}
+                  onPointerUp={drag.end}
+                  onPointerCancel={drag.end}
+                  onLostPointerCapture={drag.end}
+                  onKeyDown={event => drag.key(event, i)}
+                  onClick={event => {
+                    if (!event.detail) select(i)
+                  }}
+                />
+              ))}
+            </div>
+            {(['start', 'end'] as const).map(edge => (
+              <input
+                key={edge}
+                type="range"
+                className={styles.handle}
+                data-edge={edge}
+                aria-label={`Drag loop ${edge}`}
+                aria-valuetext={`${clip[edge].toFixed(2)} seconds`}
+                min={0}
+                max={duration || 1}
+                step={0.01}
+                value={clip[edge]}
+                onChange={event => {
+                  const raw = event.currentTarget.valueAsNumber
+                  const next =
+                    edge === 'start'
+                      ? Math.max(0, Math.min(raw, clip.end - 0.01))
+                      : Math.min(duration, Math.max(raw, clip.start + 0.01))
+                  replace({ ...clip, [edge]: next })
                 }}
               />
             ))}
           </div>
-          {(['start', 'end'] as const).map(edge => (
-            <input
-              key={edge}
-              type="range"
-              className={styles.handle}
-              data-edge={edge}
-              aria-label={`Drag loop ${edge}`}
-              aria-valuetext={`${clip[edge].toFixed(2)} seconds`}
-              min={0}
-              max={duration || 1}
-              step={0.01}
-              value={clip[edge]}
-              onChange={event => {
-                const raw = event.currentTarget.valueAsNumber
-                const next =
-                  edge === 'start'
-                    ? Math.max(0, Math.min(raw, clip.end - 0.01))
-                    : Math.min(duration, Math.max(raw, clip.start + 0.01))
-                replace({ ...clip, [edge]: next })
-              }}
-            />
-          ))}
-        </div>
-        <div
-          className={styles.scale}
-          aria-hidden="true"
-        >
-          <span>0s</span>
-          <span>{duration.toFixed(2)}s</span>
+          <div
+            className={styles.scale}
+            aria-hidden="true"
+          >
+            <span>0s</span>
+            <span>{duration.toFixed(2)}s</span>
+          </div>
         </div>
         {(['start', 'end'] as const).map(edge => (
           <NumberField
@@ -380,7 +382,7 @@ function VideoEditor({ project, change }: EditorProps) {
           segment={clip}
           change={replace}
         />
-        <div className={styles.actions}>
+        <div className={`dp-actions ${styles.actions}`}>
           <button
             type="button"
             className="dp-button"

@@ -19,12 +19,19 @@ test('the homepage has an inline biography and nine keyboard-accessible projects
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBe(true)
-  await cards.first().focus()
-  await cards.first().press('Enter')
+  const sections = page.locator('[data-one-pager-project]')
+  await sections.first().evaluate(section => section.scrollIntoView({ block: 'center', behavior: 'instant' }))
+  await page.keyboard.press('ArrowDown')
+  await expect(sections.first()).toBeFocused()
+  await page.keyboard.press('ArrowDown')
+  await expect(sections.nth(1)).toBeFocused()
+  await page.keyboard.press('ArrowUp')
+  await expect(sections.first()).toBeFocused()
+  await page.keyboard.press('Enter')
   await viewerReady(page)
   await expect(page).toHaveURL('/work/loopio')
   await page.keyboard.press('Escape')
-  await expect(cards.first()).toBeFocused()
+  await expect(sections.first()).toBeFocused()
 })
 
 test('display mode follows System, retains overrides and works inside the viewer', async ({

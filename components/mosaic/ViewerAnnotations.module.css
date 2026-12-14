@@ -37,7 +37,7 @@
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   :where(
       :global(.yarl__slide):has(
-        :global(.yarl__slide_image):hover,
+        [data-zoom-image]:hover,
         video:hover,
         [data-annotation-scope] button:hover
       ),
@@ -76,7 +76,7 @@
   }
   :where(
       :global(.yarl__slide):has(
-        :global(.yarl__slide_image):hover,
+        [data-zoom-image]:hover,
         video:hover,
         [data-annotation-scope] button:hover
       ),
@@ -87,8 +87,5 @@
   }
 }
 :global(.yarl__slide):has([data-annotation-editor-target]:not(:empty)) .region {
-  visibility: hidden;
-}
-:global(.yarl__slide):has(:global(.yarl__slide_image_loading)) .frame {
   visibility: hidden;
 }

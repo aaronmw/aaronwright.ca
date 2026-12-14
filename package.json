@@ -32,7 +32,7 @@
     "yet-another-react-lightbox": "3.32.2"
   },
   "devDependencies": {
-    "@aaronmw/dev-panel": "file:.local-packages/aaronmw-dev-panel-0.2.0.tgz",
+    "@aaronmw/dev-panel": "file:.local-packages/fecfbbf934bb/aaronmw-dev-panel-0.10.0.tgz",
     "@playwright/test": "^1.64.1",
     "@tailwindcss/forms": "^0.5.11",
     "@tailwindcss/typography": "^0.5.20",
@@ -41,6 +41,7 @@
     "@types/react-dom": "^19.3.0",
     "autoprefixer": "^10.6.1",
     "babel-plugin-react-compiler": "^1.0.0",
+    "fast-diff": "1.3.0",
     "postcss": "^8.5.30",
     "prettier": "^3.9.10",
     "prettier-plugin-tailwindcss": "^0.8.1",

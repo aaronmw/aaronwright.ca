@@ -1,8 +1,38 @@
-/* Shared portfolio scope, including portaled viewers and transition layers. */
+@property --mosaic-chrome-opacity {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+
+.viewerControls {
+  --mosaic-chrome-opacity: 0;
+  --viewer-action-fill: var(--project-control-fill);
+  --viewer-action-hover: var(--project-control-hover);
+  --viewer-action-ink: var(--project-control-ink);
+  --viewer-action-hover-ink: var(--project-control-hover-ink);
+}
+
+.viewerControls[data-controls-ready='true'] {
+  --mosaic-chrome-opacity: 1;
+}
+
+/* One fade on the viewer lets even newly mounted controls join at the same opacity. */
+.viewerControls [data-viewer-chrome] {
+  opacity: var(--mosaic-chrome-opacity);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .viewerControls[data-controls-ready] {
+    transition: --mosaic-chrome-opacity var(--portfolio-motion-viewer-chrome, 240ms) ease-out;
+  }
+}
+
 .scope {
-  --mosaic-viewer-control-background: var(--portfolio-surface-translucent);
-  --mosaic-viewer-control-color: var(--portfolio-text);
-  --mosaic-viewer-control-edge: var(--input-height);
+  --mosaic-logo-size: var(--input-height);
+  --viewer-spacing: var(--mosaic-logo-size);
+  --viewer-comparison-top: 48px;
+  --viewer-comparison-bottom: 48px;
+  --mosaic-viewer-control-edge: var(--viewer-spacing);
   --mosaic-viewer-left: max(
     var(--mosaic-viewer-control-edge),
     env(safe-area-inset-left)
@@ -19,17 +49,24 @@
     var(--mosaic-viewer-control-edge),
     env(safe-area-inset-bottom)
   );
-  --mosaic-logo-size: var(--input-height);
   --portfolio-list-marker-size: calc(var(--logo-stroke-width) * 5);
 }
 
-@media (max-width: 42rem) {
+@media (max-width: 42rem), (orientation: landscape) and (max-height: 30rem) {
   .scope {
+    --viewer-spacing: calc(var(--mosaic-logo-size) / 2);
     --mosaic-viewer-control-edge: var(--logo-stroke-width);
+    /* Fit the comparison between the toolbar and the reserved filmstrip row. */
+    --viewer-comparison-top: calc(var(--mosaic-viewer-top) + var(--input-height));
+    --viewer-comparison-bottom: var(--mosaic-viewer-bottom);
   }
 }
 
 .scope :global(.portfolio-markdown a:not(:hover):not(:focus-visible)),
 .scope :global(.portfolio-prose-link:not(:hover):not(:focus-visible)) {
   text-decoration-line: none;
+}
+
+.viewerControls[data-direct-entry][data-controls-ready='true'] {
+  transition: none;
 }

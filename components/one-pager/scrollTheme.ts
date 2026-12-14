@@ -1,60 +1,26 @@
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { gsap } from '../mosaic/motion'
-import { onePagerIntroTheme, onePagerTheme, surfaceColors } from './themes'
+import { onePagerIntroTheme, onePagerTheme, surfaceColors, type OnePagerTheme } from './themes'
 
-function pinHero(hero: HTMLElement, identity: HTMLElement) {
-  const motion = gsap.fromTo(
-    identity,
-    { y: 0 },
-    { y: 0, ease: 'none', paused: true, immediateRender: false },
-  )
-  return ScrollTrigger.create({
-    trigger: hero,
-    start: 'top top',
-    end: () => {
-      const height = hero.getBoundingClientRect().height
-      const content = identity.getBoundingClientRect().height
-      const distance = Math.max(0, Math.min(height / 2, height - content))
-      // ScrollTrigger measures the natural hero here with the pin reverted.
-      motion.vars.y = -distance / 2
-      motion.invalidate()
-      return `+=${distance}`
-    },
-    pin: true,
-    // Keep the full-height spacer, without adding the pin duration below it.
-    pinSpacing: false,
-    animation: motion,
-    scrub: 0.1,
-    onRefresh: self => {
-      self.update()
-      self.getTween()?.progress(1)
-      motion.progress(self.progress, true)
-    },
-  })
-}
-
-export function observeOnePagerTheme(surface: HTMLElement) {
+export function observeOnePagerTheme(surface: HTMLElement, overrides?: Record<string, OnePagerTheme>) {
   gsap.registerPlugin(ScrollTrigger)
   const rows = Array.from(
     surface.querySelectorAll<HTMLElement>('[data-one-pager-project]'),
   )
+  const themes = rows.map(row => {
+    const id = row.dataset.onePagerProject ?? ''
+    return overrides?.[id] ?? onePagerTheme(id)
+  })
   const glow = surface.querySelector<HTMLElement>('[data-one-pager-glow]')
   const cards = rows.map(
     row => row.querySelector<HTMLElement>('[data-gallery-slot]') ?? row,
   )
   const hero = surface.querySelector<HTMLElement>('[data-one-pager-hero]')
-  const identity = hero?.querySelector<HTMLElement>(
-    '[data-one-pager-hero-content]',
-  )
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
   let refreshFrame = 0
   let disposed = false
   let trigger: ScrollTrigger
   let timeline: gsap.core.Timeline
-  const createHeroPin = () =>
-    hero && identity && !reduced.matches ? pinHero(hero, identity) : undefined
-  let heroPin = createHeroPin()
-
   function rebuild() {
     if (disposed) return
     timeline.pause(0).clear()
@@ -83,9 +49,7 @@ export function observeOnePagerTheme(surface: HTMLElement) {
     timeline.set(rows, { '--one-pager-spotlight': 0.7 }, 0)
 
     rows.forEach((row, index) => {
-      const theme = onePagerTheme(
-        row.dataset.onePagerProject ?? '',
-      )
+      const theme = themes[index]
       if (reduced.matches) {
         const at = Math.max(0, starts[index])
         timeline.set(surface, surfaceColors(theme), at)
@@ -106,7 +70,7 @@ export function observeOnePagerTheme(surface: HTMLElement) {
       }
       const previous =
         index > 0
-          ? onePagerTheme(rows[index - 1].dataset.onePagerProject ?? '')
+          ? themes[index - 1]
           : onePagerIntroTheme
       timeline.fromTo(
         surface,
@@ -157,20 +121,15 @@ export function observeOnePagerTheme(surface: HTMLElement) {
     if (disposed || refreshFrame) return
     refreshFrame = requestAnimationFrame(() => {
       refreshFrame = 0
-      heroPin?.refresh()
       trigger.refresh()
     })
   }
   function motionChanged() {
-    heroPin?.kill(true)
-    heroPin = createHeroPin()
     trigger.refresh()
   }
   const resize = new ResizeObserver(scheduleRefresh)
   resize.observe(surface)
-  // Natural text height can change after font loading without changing the
-  // outer wrapper. Never observe the animated surface's changing height.
-  if (identity) resize.observe(identity)
+  if (hero) resize.observe(hero)
   document.fonts?.ready.then(scheduleRefresh)
   reduced.addEventListener('change', motionChanged)
 
@@ -179,7 +138,6 @@ export function observeOnePagerTheme(surface: HTMLElement) {
     cancelAnimationFrame(refreshFrame)
     resize.disconnect()
     reduced.removeEventListener('change', motionChanged)
-    heroPin?.kill(true)
     trigger.kill()
     context.revert()
   }

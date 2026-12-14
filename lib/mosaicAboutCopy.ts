@@ -1,14 +1,15 @@
-import { transformPortfolioMarkdown } from './portfolio'
+import { transformPortfolioMarkdown } from './portfolioMarkdown'
 
-// The staged grid biography is independent of the published portfolio copy.
-export const mosaicAboutCopy = {
-  overviewMarkdown: transformPortfolioMarkdown(`
+export const biographySource = `
 I’m hooked on turning ideas into working software and building tools that help others do the same. I love a good, candid critique—giving it, getting it, and making the work better together as only a strong team can. At **FreshBooks**, **Loopio**, and **Informal Systems** I worked on product designs and the systems behind them.
 
 I’ve built shared React component libraries and taught interaction design for the **York/Sheridan School of Design** in Toronto. I’ve also spent countless hours designing and building my own pet projects, ranging from tools to toys both digital and tangible.
 
 My adoption of AI tools has made me quicker and afforded for much more rapid experimentation. Suffice to say, I’m *very excited* for the future of human-computer interaction design.
-`),
+`.trim()
+
+export const mosaicAboutCopy = {
+  overviewMarkdown: transformPortfolioMarkdown(biographySource),
   detailsMarkdown: transformPortfolioMarkdown(`
 ## Situations I know well
 

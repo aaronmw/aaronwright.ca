@@ -40,7 +40,7 @@ export function VideoScrubber({
         } as VideoScrubberStyle
       }
     >
-      <div className="absolute inset-x-0 bottom-0 h-[var(--portfolio-logo-size)] bg-portfolio-accent-decoration">
+      <div className="absolute inset-x-0 bottom-0 h-[var(--portfolio-logo-size)] bg-[var(--viewer-action-fill,var(--project-control-fill))] text-[color:var(--viewer-action-ink,var(--project-control-ink))]">
         <input
           type="range"
           min={0}
@@ -54,9 +54,9 @@ export function VideoScrubber({
         />
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-portfolio-text"
+          className="pointer-events-none absolute inset-0 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-current"
         >
-          <span className="absolute left-[calc(var(--logo-stroke-width)*2)] right-[calc(var(--logo-stroke-width)*2)] top-[calc(var(--logo-stroke-width)*2)] h-[var(--logo-stroke-width)] bg-portfolio-black/30">
+          <span className="portfolio-video-scrubber-track absolute left-[calc(var(--logo-stroke-width)*2)] right-[calc(var(--logo-stroke-width)*2)] top-[calc(var(--logo-stroke-width)*2)] h-[var(--logo-stroke-width)]">
             <span className="absolute inset-y-0 left-[calc(var(--portfolio-logo-size)/2_-_var(--logo-stroke-width)*2)] right-[calc(var(--portfolio-logo-size)/2_-_var(--logo-stroke-width)*2)]">
               {buffered.map(range => (
                 <span
@@ -69,10 +69,10 @@ export function VideoScrubber({
                   }}
                 />
               ))}
-              <span className="absolute inset-y-0 left-[calc(var(--logo-stroke-width)*2_-_var(--portfolio-logo-size)/2)] [right:calc(100%_-_var(--portfolio-video-progress))] bg-portfolio-black" />
+              <span className="absolute inset-y-0 left-[calc(var(--logo-stroke-width)*2_-_var(--portfolio-logo-size)/2)] [right:calc(100%_-_var(--portfolio-video-progress))] bg-current" />
               <FiveByFive
                 variant="center"
-                className="absolute top-[calc(var(--logo-stroke-width)*-2)] left-[var(--portfolio-video-progress)] -translate-x-1/2 text-portfolio-white"
+                className="absolute top-[calc(var(--logo-stroke-width)*-2)] left-[var(--portfolio-video-progress)] -translate-x-1/2"
               />
             </span>
           </span>

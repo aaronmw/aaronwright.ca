@@ -1,5 +1,12 @@
 import { clipComparisonSide } from './types'
 
+/** Keep the static card's divider treatment when its preview leaves the gallery. */
+export function cloneComparisonPreview(card: HTMLElement) {
+  const image = card.cloneNode(true) as HTMLDivElement
+  image.style.setProperty('--comparison-divider-fade', getComputedStyle(card).getPropertyValue('--comparison-divider-fade'))
+  return image
+}
+
 /** Paint the same top-aligned, width-normalized layers used by MosaicComparison. */
 export function captureComparisonSurface(
   comparison: HTMLElement,
@@ -57,18 +64,29 @@ export function captureComparisonSurface(
       )
     context.restore()
   }
+  // Keep the invoice's visible editing state during a return, without the demo hand.
+  const hover = comparison.querySelector<HTMLImageElement>('img[data-comparison-hover]')
+  if (hover) {
+    const opacity = Number(getComputedStyle(hover).opacity)
+    if (opacity > 0) {
+      context.save()
+      context.globalAlpha = opacity
+      context.drawImage(hover, 0, 0, canvas.width, hover.naturalHeight * canvas.width / hover.naturalWidth)
+      context.restore()
+    }
+  }
   const dissolve = comparison.querySelector<HTMLCanvasElement>(
     'canvas[data-comparison-dissolve]:not([hidden])',
   )
   if (dissolve && dissolve.width > 0 && dissolve.height > 0)
     context.drawImage(dissolve, 0, 0, canvas.width, canvas.height)
-  const tint = getComputedStyle(comparison, '::after')
-  const tintOpacity = Number(tint.opacity)
-  if (Math.max(topX, bottomX) > 0 && tintOpacity > 0) {
+  const surface = comparison.querySelector('[data-comparison-surface]')
+  const tint = surface && getComputedStyle(surface, '::after')
+  if (tint && Math.max(topX, bottomX) > 0 && Number(tint.opacity) > 0) {
     context.save()
     clipComparisonSide(context, 0, topX, bottomX, 0, canvas.height)
     context.globalCompositeOperation = 'color'
-    context.globalAlpha = tintOpacity
+    context.globalAlpha = Number(tint.opacity)
     context.fillStyle = tint.backgroundColor
     context.fillRect(0, 0, canvas.width, canvas.height)
     context.restore()

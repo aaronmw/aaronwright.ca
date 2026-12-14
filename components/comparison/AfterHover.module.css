@@ -1,0 +1,67 @@
+.layer {
+  --demo-opacity: 0;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  container-type: inline-size;
+}
+.editing {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+.editing[data-comparison-hover] {
+  opacity: var(--demo-opacity);
+  transition: opacity var(--hover-dissolve) ease-out;
+}
+/* A non-focusable part of the existing button, which retains all click and drag handling. */
+@media (hover: hover) and (pointer: fine) {
+  .region {
+    position: absolute;
+    pointer-events: auto;
+  }
+  .region:hover + .editing[data-comparison-hover] {
+    opacity: 1;
+  }
+}
+.track {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  visibility: hidden;
+  text-align: left;
+  color: #171717;
+  font-size: clamp(30px, 7cqw, 72px);
+  line-height: 1;
+}
+.track svg {
+  display: block;
+  height: 1em;
+  width: 0.875em;
+  /* The fingertip sits at x=168 in the 448-wide hand-pointer viewBox. */
+  transform-origin: 37.5% 0;
+  transform: translateX(-37.5%) rotate(-45deg);
+  filter: drop-shadow(0 2px 3px rgb(0 0 0 / 25%));
+  overflow: visible;
+  stroke: white;
+  stroke-width: 32;
+  stroke-linejoin: round;
+  paint-order: stroke fill;
+}
+@media (prefers-reduced-motion: reduce) {
+  .editing[data-comparison-hover] {
+    transition: none;
+  }
+  .track {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) and (hover: none),
+  (prefers-reduced-motion: reduce) and (pointer: coarse) {
+  .editing[data-comparison-hover] {
+    opacity: 1;
+  }
+}

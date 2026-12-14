@@ -6,9 +6,10 @@ import { authoredGalleryNotes } from './notesPositions'
 import { galleryNotesPosition } from '../mosaic/notesPresentation'
 import { onePagerTheme } from '../one-pager/themes'
 
+type RedesignImage = Pick<MosaicMedia, 'id' | 'alt' | 'width' | 'height'> & { src?: string }
 type RedesignSource = Pick<MosaicMedia, 'title' | 'phaseTitles'> & {
-  before: Pick<MosaicMedia, 'id' | 'alt' | 'width' | 'height'>
-  after: Pick<MosaicMedia, 'id' | 'alt' | 'width' | 'height'>
+  before: RedesignImage
+  after: RedesignImage
 }
 
 const redesigns: Partial<Record<string, RedesignSource>> = {
@@ -29,15 +30,17 @@ const redesigns: Partial<Record<string, RedesignSource>> = {
   freshbooks: {
     before: {
       id: 'freshbooks-early-client-overview',
+      src: '/portfolio/freshbooks-case-study/classic-invoice-list.png',
       width: 2400,
-      height: 1348,
-      alt: 'FreshBooks’ classic invoice screen',
+      height: 2156,
+      alt: 'FreshBooks Classic invoice list with currency totals and an invoice status legend',
     },
     after: {
       id: 'freshbooks-early-client-activity',
-      width: 3098,
-      height: 2348,
-      alt: 'FreshBooks’ modern invoice screen',
+      src: '/portfolio/freshbooks-case-study/redesigned-invoice-list.png',
+      width: 1549,
+      height: 1794,
+      alt: 'FreshBooks’ redesigned invoice list with payment totals and recently updated invoices',
     },
   },
 }
@@ -52,6 +55,87 @@ const extraIds: Record<string, Set<string>> = {
     'distributor',
     'selection-saver',
   ]),
+}
+
+function freshBooksCreationSlide({
+  slug,
+  title,
+  alt,
+  classicHeight,
+  before,
+  after,
+  hover,
+}: {
+  slug: string
+  title?: string
+  alt: string
+  classicHeight: number
+  before: string
+  after: string
+  hover?: MosaicComparison['after']['hover']
+}): MosaicMedia {
+  const directory = '/portfolio/freshbooks-case-study'
+  const comparison: MosaicComparison = {
+    before: {
+      width: 1440,
+      height: classicHeight,
+      src: `${directory}/classic-${slug}.png`,
+      alt: before,
+      tint: onePagerTheme('freshbooks').fill,
+    },
+    after: {
+      width: 1440,
+      height: 1080,
+      src: `${directory}/redesigned-${slug}.png`,
+      alt: after,
+      hover,
+    },
+  }
+  return {
+    id: `freshbooks-${slug}`,
+    slug,
+    title,
+    alt,
+    src: comparison.after.src,
+    ...comparisonFrame(comparison),
+    video: false,
+    comparison,
+    comparisonBlurbs: { before: '', after: '', midpoint: '' },
+  }
+}
+
+function freshBooksCreationSlides() {
+  return [
+    freshBooksCreationSlide({
+      slug: 'new-invoice',
+      alt: 'FreshBooks invoice creation before and after',
+      classicHeight: 1080,
+      before: 'FreshBooks Classic invoice form with separate client, payment and line item fields',
+      after: 'Redesigned FreshBooks invoice with editing controls on the document and settings beside it',
+      hover: {
+        src: '/portfolio/freshbooks-case-study/redesigned-new-invoice-hover.png',
+        // Figma’s invoice sheet, shifted left by the 240px of empty space removed beside the nav.
+        region: { x: 259.47, y: 85.41, width: 653.118, height: 845.202 },
+        cursor: { x: 46, y: 46, delaySeconds: 0, holdSeconds: 2, replaySeconds: 5 },
+      },
+    }),
+    freshBooksCreationSlide({
+      slug: 'new-client',
+      title: 'New Client',
+      alt: 'FreshBooks client creation before and after',
+      classicHeight: 1335,
+      before: 'FreshBooks Classic form with organization, contact and address fields stacked above Save',
+      after: 'Redesigned FreshBooks client form with reminders, late fees and currency settings on the right',
+    }),
+    freshBooksCreationSlide({
+      slug: 'new-expense',
+      title: 'New Expense',
+      alt: 'FreshBooks expense entry before and after',
+      classicHeight: 1109,
+      before: 'FreshBooks Classic expense entry form above the list of past expenses',
+      after: 'Redesigned FreshBooks expense form shaped like a receipt, with a photo upload and settings on the right',
+    }),
+  ]
 }
 
 /** Gallery owns these overrides; the original /work objects remain untouched. */
@@ -82,7 +166,7 @@ export function galleryProject(project: MosaicProject): MosaicProject {
     before: {
       src: before.src,
       ...redesign.before,
-      tint: onePagerTheme(project.id).tint100,
+      tint: onePagerTheme(project.id).fill,
     },
     after: { src: after.src, ...redesign.after },
   }
@@ -110,6 +194,7 @@ export function galleryProject(project: MosaicProject): MosaicProject {
         video: false,
         comparison,
       },
+      ...(project.id === 'freshbooks' ? freshBooksCreationSlides() : []),
       ...extras,
     ],
   }

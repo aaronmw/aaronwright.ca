@@ -2,6 +2,8 @@
 
 import {
   useCallback,
+  useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -11,6 +13,7 @@ import {
 import type { ReactNode } from 'react'
 import {
   isAnnotationVisibleAt,
+  type AnnotationLocation,
   type AnnotationRect,
   type AnnotationScope,
   type SlideAnnotation,
@@ -25,6 +28,7 @@ export type SelectedAnnotation = {
   scope: AnnotationScope
   id: string
   fromRegion: boolean
+  request?: AnnotationLocation
 }
 export type SelectAnnotation = (
   scope: AnnotationScope,
@@ -45,12 +49,16 @@ export function useViewerAnnotations({
   authoring,
   reveal,
   openDock,
+  request,
+  finishRequest,
 }: {
   media: MosaicMedia
   enabled: boolean
   authoring: boolean
   reveal: ViewerAuthoring['reveal']
   openDock: () => void
+  request?: AnnotationLocation
+  finishRequest?: (request: AnnotationLocation) => void
 }) {
   const [slide, slideRef] = useState<HTMLDivElement | null>(null)
   const [before, beforeRef] = useState<HTMLDivElement | null>(null)
@@ -79,10 +87,12 @@ export function useViewerAnnotations({
     [media.id],
   )
   function clear() {
+    if (request) finishRequest?.(request)
     waiting.current = null
     setSelected(null)
   }
   const select: SelectAnnotation = (scope, note, fromRegion) => {
+    if (request) finishRequest?.(request)
     openDock()
     setSelected({ mediaId: media.id, scope, id: note.id, fromRegion })
     if (scope !== 'slide') reveal(scope)
@@ -91,6 +101,28 @@ export function useViewerAnnotations({
       else waiting.current = { mediaId: media.id, note }
     }
   }
+  const targets = { slide, before, after }
+  const target = request && targets[request.scope]
+  const requestedNote = request && media.annotations?.[request.scope]?.find(note => note.id === request.noteId)
+  const prepare = useEffectEvent((location: AnnotationLocation) => {
+    openDock()
+    if (location.scope !== 'slide') reveal(location.scope)
+  })
+  const discard = useEffectEvent((location: AnnotationLocation) => finishRequest?.(location))
+  useEffect(() => {
+    if (!request || !enabled || request.mediaId !== media.id) return
+    if (!requestedNote) {
+      discard(request)
+      return
+    }
+    if (!target || target.dataset.annotationMedia !== media.id) return
+    prepare(request)
+    const ready = () => setSelected({
+      mediaId: media.id, scope: request.scope, id: request.noteId, fromRegion: true, request,
+    })
+    if (media.video && source.current) return prepareVideoAnnotation(source.current, requestedNote, ready)
+    if (!media.video) ready()
+  }, [request, requestedNote, enabled, media.id, media.video, target])
   const visible = enabled && (authoring || Boolean(media.annotations))
   const refs = { before: beforeRef, after: afterRef }
   const renderSide: NonNullable<ImageComparisonProps['renderSideOverlay']> = (
@@ -106,31 +138,31 @@ export function useViewerAnnotations({
       editorRef={authoring ? refs[side] : undefined}
     />
   )
+  const slideRegions = (video: HTMLVideoElement | null) => (
+    <AnnotationRegions
+      media={media}
+      scope="slide"
+      video={video}
+      selected={selected}
+      select={select}
+      editorRef={authoring ? slideRef : undefined}
+    />
+  )
   const frame = visible && !media.comparison && (
-    <SlideAnnotationFrame
-      key={media.id}
-      video={media.video}
-      bindVideo={bindVideo}
-    >
-      {video => (
-        <AnnotationRegions
-          media={media}
-          scope="slide"
-          video={video}
-          selected={selected}
-          select={select}
-          editorRef={authoring ? slideRef : undefined}
-        />
-      )}
-    </SlideAnnotationFrame>
+    media.video ? (
+      <VideoAnnotationFrame key={media.id} bindVideo={bindVideo}>
+        {slideRegions}
+      </VideoAnnotationFrame>
+    ) : slideRegions(null)
   )
   return {
-    targets: { slide, before, after },
+    targets,
     getVideo: () => source.current,
     selected,
     select,
     clear,
     frame,
+    comparisonFrame: visible && media.comparison && Boolean(media.annotations?.slide?.length) && slideRegions(null),
     renderSide: visible ? renderSide : undefined,
   }
 }
@@ -163,6 +195,32 @@ export function openVideoAnnotation(
     !isAnnotationVisibleAt(note, video.currentTime)
   )
     video.currentTime = note.time.start
+}
+
+/** A linked annotation opens once the recording has reached its saved time range. */
+export function prepareVideoAnnotation(video: HTMLVideoElement, note: SlideAnnotation, ready: () => void) {
+  function seek() {
+    if (!video.readyState) return
+    video.removeEventListener('loadedmetadata', seek)
+    openVideoAnnotation(video, note, false)
+    if (video.seeking) video.addEventListener('seeked', settle)
+    else settle()
+  }
+  function settle() {
+    cleanup()
+    ready()
+  }
+  function cleanup() {
+    video.removeEventListener('loadedmetadata', seek)
+    video.removeEventListener('seeked', settle)
+  }
+  video.addEventListener('loadedmetadata', seek)
+  if (!video.readyState && video.preload === 'none') {
+    video.preload = 'metadata'
+    if (video.networkState !== video.NETWORK_LOADING) video.load()
+  }
+  seek()
+  return cleanup
 }
 
 const empty = () => ''
@@ -296,6 +354,7 @@ export function AnnotationRegions({
           className={styles.editorTarget}
           ref={editorRef}
           data-annotation-editor-target=""
+          data-annotation-media={media.id}
         />
       )}
     </div>
@@ -322,32 +381,26 @@ export function containedPixels(
   }
 }
 
-/** YARL owns image sizing and asynchronously mounts/resizes the video element.
- * Anchor to its actual pixels throughout dock transitions and carousel resizes. */
-function SlideAnnotationFrame({
-  video,
+/** Anchor to the decoded video pixels throughout dock and carousel resizes. */
+function VideoAnnotationFrame({
   bindVideo,
   children,
 }: {
-  video: boolean
   bindVideo: (video: HTMLVideoElement | null) => void
   children: (video: HTMLVideoElement | null) => ReactNode
 }) {
   const frame = useRef<HTMLDivElement>(null)
-  const [target, setTarget] = useState<HTMLElement | null>(null)
+  const [target, setTarget] = useState<HTMLVideoElement | null>(null)
   useLayoutEffect(() => {
     const layer = frame.current
     const container = layer?.closest<HTMLElement>('.yarl__slide')
     if (!layer || !container) return
-    let visual: HTMLImageElement | HTMLVideoElement | null = null
+    let visual: HTMLVideoElement | null = null
     function measure() {
       if (!visual || !layer || !container) return
       const rect = visual.getBoundingClientRect()
       const parent = container.getBoundingClientRect()
-      const pixels =
-        visual instanceof HTMLVideoElement
-          ? containedPixels(rect, visual.videoWidth, visual.videoHeight)
-          : containedPixels(rect, visual.naturalWidth, visual.naturalHeight)
+      const pixels = containedPixels(rect, visual.videoWidth, visual.videoHeight)
       layer.style.left = `${rect.left - parent.left + pixels.x}px`
       layer.style.top = `${rect.top - parent.top + pixels.y}px`
       layer.style.width = `${pixels.width}px`
@@ -356,35 +409,32 @@ function SlideAnnotationFrame({
     const resize = new ResizeObserver(measure)
     resize.observe(container)
     function attach() {
-      const next = container!.querySelector<
-        HTMLImageElement | HTMLVideoElement
-      >(video ? '.yarl__video_container video' : 'img.yarl__slide_image')
+      const next = container!.querySelector<HTMLVideoElement>('.yarl__video_container video')
       if (next === visual) return
       if (visual) resize.unobserve(visual)
       visual = next
       if (visual) resize.observe(visual)
       setTarget(visual)
-      if (video) bindVideo(visual as HTMLVideoElement | null)
+      bindVideo(visual)
       measure()
     }
     attach()
-    const ready = video ? 'loadedmetadata' : 'load'
-    container.addEventListener(ready, measure, true)
+    container.addEventListener('loadedmetadata', measure, true)
     const changes = new MutationObserver(attach)
     changes.observe(container, { subtree: true, childList: true })
     return () => {
       changes.disconnect()
-      container.removeEventListener(ready, measure, true)
+      container.removeEventListener('loadedmetadata', measure, true)
       resize.disconnect()
-      if (video) bindVideo(null)
+      bindVideo(null)
     }
-  }, [video, bindVideo])
+  }, [bindVideo])
   return (
     <div
       className={styles.frame}
       ref={frame}
     >
-      {target && children(video ? (target as HTMLVideoElement) : null)}
+      {target && children(target)}
     </div>
   )
 }

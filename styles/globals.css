@@ -11,6 +11,9 @@
 }
 
 :root {
+  --one-pager-project-heading-size: clamp(1.5rem, 2.5vw, 2rem);
+  --one-pager-section-heading-size: clamp(1.5rem, 3.5vw, 2.5rem);
+  --one-pager-display-heading-size: clamp(2rem, 5vw, 3.5rem);
   --portfolio-project-glow: radial-gradient(ellipse closest-side, white, transparent);
 }
 
@@ -26,17 +29,16 @@
 }
 
 @theme inline {
-  --animate-portfolio-snake: portfolio-snake var(--portfolio-snake-duration)
-    steps(1, end) infinite;
+  --animate-portfolio-snake: portfolio-snake var(--portfolio-snake-duration, 1200ms)
+    steps(16, end) infinite;
 
-  /* Each perimeter pixel is on for six of the sixteen steps. */
+  /* Advance the six-cell stroke clockwise, one cell per step. */
   @keyframes portfolio-snake {
-    0% {
-      opacity: 1;
+    from {
+      stroke-dashoffset: 5;
     }
-    37.5%,
-    100% {
-      opacity: 0;
+    to {
+      stroke-dashoffset: -11;
     }
   }
 
@@ -97,10 +99,10 @@ body {
 :root[data-display-mode='light'] { color-scheme: light; }
 :root[data-display-mode='dark'] { color-scheme: dark; }
 
-/* Scale Font Awesome's 1.25em glyph canvas to 75% without shrinking its square slot. */
+/* By default, Font Awesome's 1.25em glyph canvas fills 75% of its square slot. */
 [data-portfolio-icon] > .portfolio-icon-glyph {
   width: 1.25em;
-  font-size: calc(var(--portfolio-icon-size) * 0.75 / 1.25);
+  font-size: var(--portfolio-icon-font-size, calc(var(--portfolio-icon-size) * 0.75 / 1.25));
   line-height: 1;
 }
 
@@ -132,6 +134,20 @@ button {
   cursor: pointer;
 }
 
+/* Disabled controls default to an unfilled face, even on hover. */
+button:is(:disabled, [aria-disabled='true']),
+[role='button'][aria-disabled='true'],
+input:is([type='button'], [type='submit'], [type='reset']):disabled {
+  background: var(--disabled-control-fill, transparent) !important;
+}
+
+.portfolio-video-scrubber-track {
+  background: light-dark(
+    color-mix(in srgb, var(--portfolio-neutral-950) 55%, transparent),
+    color-mix(in srgb, var(--portfolio-neutral-950) 30%, transparent)
+  );
+}
+
 .portfolio-video-scrubber-input::-webkit-slider-runnable-track {
   height: 100%;
   background: transparent;
@@ -159,6 +175,7 @@ button {
 }
 
 .portfolio-markdown {
+  --portfolio-paragraph-gap: 1lh;
   --tw-prose-body: var(--portfolio-text-body);
   --tw-prose-headings: var(--portfolio-text);
   --tw-prose-links: var(--portfolio-accent);
@@ -172,7 +189,7 @@ button {
   color: var(--portfolio-text-body);
 }
 
-.portfolio-markdown :where(b, em, i, abbr):not(:where(a *)) {
+.portfolio-markdown :where(b, em, i, abbr):not(:where(a *, [data-button-face] *)) {
   color: var(--portfolio-text);
 }
 
@@ -189,7 +206,7 @@ button {
 }
 
 .portfolio-markdown :where(p, ul, ol) {
-  margin-bottom: 1lh;
+  margin-bottom: var(--portfolio-paragraph-gap);
   margin-top: 0;
 }
 
@@ -299,6 +316,12 @@ button {
 
 abbr[title] {
   cursor: help;
-  text-decoration: underline dotted currentColor 0.08em;
+  text-decoration: underline dashed currentColor 0.08em;
   text-underline-offset: 0.16em;
+}
+
+mark[data-unknown-acronym] {
+  background-color: Mark;
+  color: MarkText;
+  cursor: help;
 }

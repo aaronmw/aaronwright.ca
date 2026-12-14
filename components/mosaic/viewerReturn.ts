@@ -1,5 +1,33 @@
 import type { MosaicRect } from './types'
 import type { gsap } from './motion'
+import { cloneComparisonPreview } from '../comparison/snapshot'
+
+/** Keep both screenshots and the divider together as the cover shrinks. */
+export function comparisonReturnPreview(slide: HTMLElement, tile: HTMLElement) {
+  const ready = '[data-image-comparison][data-comparison-state="ready"]'
+  const viewer = slide.querySelector<HTMLElement>(ready)
+  const card = tile.querySelector<HTMLElement>(ready)
+  if (!viewer || !card) return
+
+  const image = cloneComparisonPreview(card)
+  image.style.setProperty('--comparison-preview-before', viewer.style.getPropertyValue('--comparison-before'))
+  // The preview's clip paths follow its animated skew throughout the return.
+  for (const property of ['--comparison-skew', '--comparison-revealed']) {
+    image.style.setProperty(property, viewer.style.getPropertyValue(property))
+  }
+  const cardStyle = getComputedStyle(card)
+  const cardTint = cardStyle.getPropertyValue('--comparison-before-tint').trim() || 'gray'
+  image.style.setProperty('--comparison-before-tint', 'gray')
+  return {
+    image,
+    centered: {
+      '--comparison-preview-before': '50%',
+      '--comparison-skew': cardStyle.getPropertyValue('--comparison-resting-skew').trim() || '0deg',
+      '--comparison-revealed': '50%',
+      '--comparison-before-tint': cardTint,
+    },
+  }
+}
 
 /** Both faces travel between the same centers, using uniform scales. */
 export function containedReturnRect(

@@ -9,6 +9,17 @@ async function activate(locator, touch) {
   else await locator.click()
 }
 
+export async function inspectFullscreenImage(page, touch) {
+  const image = page.locator('dialog[data-fullscreen-image]')
+  const fit = image.getByRole('button', { name: 'Zoom in', exact: true })
+  await expect(fit).toBeVisible()
+  await expect(image.locator('img.yarl__slide_image')).toBeInViewport({ ratio: 0.99 })
+  await activate(fit, touch)
+  const zoomed = image.getByRole('button', { name: 'Return to project', exact: true })
+  await expect(zoomed).toHaveAttribute('data-zoomed', 'true')
+  return zoomed
+}
+
 export async function portfolioReady(page) {
   await page.waitForFunction(
     () => {
@@ -35,7 +46,7 @@ export async function viewerReady(page) {
       const root = document.querySelector(
         '.yarl__root[data-mosaic-transition-state="open"]',
       )
-      if (!root || root.querySelector('[data-animating]')) return false
+      if (!root || root.closest('[inert]') || root.querySelector('[data-animating]')) return false
       const comparison = root.querySelector(
         '.yarl__slide_current [data-image-comparison]',
       )
@@ -69,30 +80,37 @@ export async function viewerReady(page) {
   )
 }
 
-export async function notesReady(page, expanded) {
+export async function notesReady(page) {
   await page.waitForFunction(
-    ({ selector, expanded }) => {
+    selector => {
       const dock = document.querySelector(selector)
-      const toggle = dock?.querySelector('button[aria-controls][aria-expanded]')
-      if (!toggle || toggle.getAttribute('aria-expanded') !== String(expanded)) return false
-      const content = document.getElementById(toggle.getAttribute('aria-controls'))
       const stage = document.querySelector('[data-project-viewer-stage]')
-      if (!content || !stage || content.inert === expanded) return false
+      const content = dock?.querySelector('[aria-label="Project details"]')
+      if (!stage || !content || dock.closest('[inert]')) return false
       const dockBox = dock.getBoundingClientRect()
       const stageBox = stage.getBoundingClientRect()
       const portrait = matchMedia('(orientation: portrait)').matches
-      const edge = portrait ? dockBox.top - stageBox.bottom : stageBox.left - dockBox.right
+      const full = dock.dataset.sheet === 'full'
+      const preview = dock.dataset.sheet === 'preview'
+      if (portrait !== (full || preview) || preview !== content.inert || full !== stage.inert) return false
+      const edge = portrait ? dockBox.top - (full ? stageBox.top : stageBox.bottom) : stageBox.left - dockBox.right
       const thickness = portrait ? dockBox.height : dockBox.width
-      const logo = document.querySelector('[data-five-by-five="logo"]')
-      if (!logo || stage.parentElement.getAnimations().some(animation => animation.playState === 'running')) {
+      if ([...stage.parentElement.getAnimations(), ...dock.getAnimations()].some(animation => animation.playState === 'running')) {
         return false
       }
-      const rail = parseFloat(getComputedStyle(logo).width)
-      return Math.abs(edge) < 1 && (expanded ? thickness > rail : Math.abs(thickness - rail) < 1)
+      return Math.abs(edge) < 1 && thickness > 0
     },
-    { selector: notesSelector, expanded },
+    notesSelector,
     { timeout: 15_000, polling: 'raf' },
   )
+}
+
+/** Portrait readers switch between the project media and its interactive details. */
+export async function setDetailsReading(page, reading) {
+  if (!await page.evaluate(() => matchMedia('(orientation: portrait)').matches)) return
+  const name = reading ? 'Expand project details' : 'Collapse project details'
+  await page.getByRole('button', { name, exact: true }).click()
+  await notesReady(page)
 }
 
 // Observe stable interaction surfaces for 200 ms. Do not inspect video pixels,
@@ -156,7 +174,7 @@ async function videoState(page, paused) {
 export async function prepareTask(page, task) {
   const starts = {
     'open-project': '/',
-    'toggle-notes': projectPath,
+    'inspect-image': '/work/freshbooks',
     'video-controls': projectPath,
     'close-viewer': projectPath,
     'read-biography': '/',
@@ -170,16 +188,15 @@ export async function prepareTask(page, task) {
     else await viewerReady(page)
     await settled(page)
   }
-  // Expanded videos now stop at the end. The preceding Notes journey may
-  // outlast this short clip; restore this journey's playing start state before
-  // timing the same pause/seek/resume actions. Never recover a failed action.
+  // Restore playback before measuring if the short clip has already ended.
   if (
     task === 'video-controls' &&
     (await page
       .locator('.yarl__slide_current video')
       .evaluate(video => video.ended))
   ) {
-    await page.getByRole('button', { name: 'Play video', exact: true }).click()
+    await page.locator('.yarl__slide_current .yarl__video_container')
+      .getByRole('button', { name: 'Replay video', exact: true }).click()
     await videoState(page, false)
   }
 }
@@ -216,37 +233,11 @@ export async function runTasks({ page, profile, measure }) {
       verify: async () => {
         await expect(page).toHaveURL(projectPath)
         await expect(page.getByRole('dialog')).toBeVisible()
-        await expect(
-          page.getByRole('region', { name: 'Project details', exact: true }),
-        ).toBeVisible()
-      },
-    },
-  )
-
-  await measure(
-    'toggle-notes',
-    async () => {
-      await activate(
-        page.getByRole('button', {
-          name: 'Hide project details',
-          exact: true,
-        }),
-        profile.touch,
-      )
-      await notesReady(page, false)
-      await activate(
-        page.getByRole('button', { name: 'Show project details', exact: true }),
-        profile.touch,
-      )
-      await notesReady(page, true)
-      await settled(page)
-    },
-    {
-      verify: async () => {
-        await expect(
-          page.getByRole('region', { name: 'Project details', exact: true }),
-        ).toBeVisible()
-        await expect(page).toHaveURL(projectPath)
+        await notesReady(page)
+        const portrait = await page.evaluate(() => matchMedia('(orientation: portrait)').matches)
+        await expect(portrait
+          ? page.getByRole('button', { name: 'Expand project details' })
+          : page.getByRole('region', { name: 'Project details', exact: true })).toBeVisible()
       },
     },
   )
@@ -330,6 +321,25 @@ export async function runTasks({ page, profile, measure }) {
           page.locator('#about [data-portfolio-slide-narrative-content]'),
         ).toBeVisible()
         await expect(page).toHaveURL('/')
+      },
+    },
+  )
+
+  await measure(
+    'inspect-image',
+    async () => {
+      const before = page.getByRole('button', { name: 'Open before image fullscreen' })
+      await activate(before, profile.touch)
+      const surface = await inspectFullscreenImage(page, profile.touch)
+      await activate(surface, profile.touch)
+      await notesReady(page)
+      await settled(page)
+    },
+    {
+      verify: async () => {
+        await expect(page.locator('dialog[data-fullscreen-image]')).toHaveCount(0)
+        await expect(page.getByRole('button', { name: 'Open before image fullscreen' })).toBeFocused()
+        await expect(page).toHaveURL('/work/freshbooks')
       },
     },
   )

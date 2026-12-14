@@ -2,10 +2,10 @@
   background: var(--portfolio-shaded);
 }
 
-/* The darker fill has its own foreground in a project palette. */
-.filled:hover:not(:disabled):not([aria-disabled='true']),
+/* Keep each hover fill paired with its palette's foreground. */
+.filled:is(:hover, :focus-visible):not(:disabled):not([aria-disabled='true']),
 .pressed[aria-pressed='true']:hover:not(:disabled):not([aria-disabled='true']) {
-  background: var(--portfolio-accent-hover);
-  --portfolio-on-accent: var(--portfolio-on-accent-hover);
+  background: var(--viewer-action-hover, var(--portfolio-shaded));
+  color: var(--viewer-action-hover-ink, var(--portfolio-text));
   text-decoration: none;
 }

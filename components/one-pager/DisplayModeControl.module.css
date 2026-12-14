@@ -1,32 +1,44 @@
 .control {
-  --mode-right: var(--mosaic-viewer-right);
+  --mode-right: var(--one-pager-mode-inset, var(--mosaic-viewer-right));
+  --mode-top: var(--one-pager-mode-inset, var(--mosaic-viewer-top));
   position: fixed;
-  top: var(--mosaic-viewer-top);
+  top: var(--mode-top);
   right: var(--mode-right);
   z-index: 4;
 }
 .control[data-viewer] {
   --mode-right: calc(var(--mosaic-viewer-right) + var(--input-height));
+  position: static;
 }
-:global([data-project-viewer-stage]) .control {
-  position: absolute;
+.control[data-viewer] > [data-button-face] {
+  anchor-name: --viewer-mode-trigger;
+}
+@supports (right: anchor(right)) {
+  .control[data-viewer] .segments {
+    position-anchor: --viewer-mode-trigger;
+    right: anchor(right);
+    top: anchor(top);
+  }
 }
 .segments {
   position: fixed;
-  inset: var(--mosaic-viewer-top) var(--mode-right) auto auto;
+  inset: var(--mode-top) var(--mode-right) auto auto;
   margin: 0;
   padding: 0;
   border: 0;
-  background: var(--portfolio-surface);
-  color: var(--portfolio-text);
+  background: var(--viewer-action-fill, var(--portfolio-surface));
+  color: var(--viewer-action-ink, var(--portfolio-text));
   box-shadow: 0 0 0 1px var(--portfolio-border);
 }
 .segments:popover-open {
   display: flex;
 }
-.segments button[aria-pressed='true'] {
-  box-shadow: inset 0 -3px currentColor;
-}
 .segments button:focus-visible {
   outline-offset: -3px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :global([data-one-pager-hero]) :is(.control, .segments) {
+    transition: top 220ms ease-out, right 220ms ease-out;
+  }
 }

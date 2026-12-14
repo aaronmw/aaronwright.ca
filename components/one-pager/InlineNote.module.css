@@ -3,8 +3,7 @@
   min-height: 1lh;
   cursor: text;
 }
-.preview:focus-visible,
-.field:focus-visible {
+.preview:focus-visible {
   outline: 2px solid currentColor;
   outline-offset: -2px;
 }
@@ -14,35 +13,7 @@
 .preview > :last-child {
   margin-bottom: 0;
 }
-.field {
-  display: block;
-  box-sizing: border-box;
-  width: 100%;
-  min-height: 3lh;
-  field-sizing: content;
-  padding: 0.25em;
-  border: 0;
-  color: inherit;
-  background: transparent;
-  font: inherit;
-  text-align: start;
-  resize: vertical;
-}
-
-.field.compactField {
-  min-height: 1lh;
-  padding: 0;
-  text-align: inherit;
-}
-
-.titleField {
-  flex: 1;
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  outline: 1px solid currentColor;
-  color: inherit;
-  background: transparent;
-  font: inherit;
-  text-align: inherit;
+.editor[aria-multiline='true'] {
+  --dp-copy-paragraph-gap: var(--portfolio-paragraph-gap);
+  white-space-collapse: preserve;
 }

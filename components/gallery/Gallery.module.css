@@ -49,12 +49,32 @@
 }
 
 .slot[data-flat] > .plane {
-  transform: none;
-  transition-duration: 160ms;
+  transform: var(--gallery-held-transform, none);
+  transition: none;
 }
 
 .slot:has([data-mosaic-source-hidden]) > .plane {
   visibility: hidden;
+}
+
+[data-one-pager-project]:focus-visible .plane:has(> .face)::after,
+.plane:has(> .face:focus-visible)::after {
+  content: '';
+  position: absolute;
+  inset: 0 var(--frame-inline-inset, 0px);
+  outline: var(--logo-stroke-width) solid var(--portfolio-accent-decoration);
+  pointer-events: none;
+}
+.plane[data-media-clip='phone'] {
+  /* The recording has 4px of transparent space on each side of its 434px bezel. */
+  --frame-inline-inset: calc(100% * 4 / 442);
+}
+.plane[data-media-clip='phone']::after {
+  border-radius: calc(100% * 78 / 434) / calc(100% * 78 / 906);
+  border-top-right-radius: 0;
+}
+.plane > .face:focus-visible {
+  outline: none;
 }
 
 .face {
@@ -108,26 +128,27 @@
   @supports (left: calc(1% * sin(1deg))) {
     [data-redesign-hover] .face [data-comparison-state='ready'] {
       --sweep-phase: calc(
-        var(--redesign-ramp-end) * var(--redesign-ramp-progress, 0) +
+        var(--redesign-ramp-offset) * var(--redesign-ramp-progress, 0) +
           var(--redesign-hover-phase, 0deg)
       );
       --comparison-preview-before: calc(
         50% + var(--redesign-hover-strength, 0) * var(--redesign-hover-travel) *
           sin(var(--sweep-phase))
       );
-      /* The top leads in the direction of travel and straightens at each turn. */
+      /* Blend from rest into the sweep as it ramps up, and back on exit. */
+      --sweep-blend: calc(var(--redesign-hover-strength, 0) * var(--redesign-ramp-progress, 0));
       --comparison-skew: calc(
-        var(--redesign-hover-strength, 0) * var(--redesign-ramp-progress, 0) *
-          var(--redesign-hover-tilt) * cos(var(--sweep-phase))
+        (1 - var(--sweep-blend)) * var(--comparison-resting-skew, 0deg) +
+          var(--sweep-blend) * var(--redesign-hover-tilt) * cos(var(--sweep-phase))
       );
       animation:
         redesign-ramp var(--redesign-hover-ramp) var(--redesign-ramp-easing) both paused,
-        redesign-sweep var(--redesign-hover-cycle) linear var(--redesign-hover-ramp) infinite paused;
+        redesign-sweep var(--redesign-hover-cycle) linear infinite paused;
       transition: --redesign-hover-strength var(--redesign-hover-ramp-down)
         cubic-bezier(0.2, 0.8, 0.2, 1);
     }
     [data-redesign-hover]
-      .face:is(:hover, :focus-visible):not([data-sweep-settling])
+      :is(.face:hover, .face:focus-visible, [data-one-pager-project]:focus-visible .face):not([data-sweep-settling])
       [data-comparison-state='ready'] {
       --redesign-hover-strength: 1;
       transition-duration: 0s;
@@ -213,7 +234,7 @@
 
 .badge {
   position: absolute;
-  inset: 0;
+  inset: 0 var(--frame-inline-inset, 0px);
   transform: translateZ(1px);
   pointer-events: none;
 }

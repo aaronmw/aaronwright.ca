@@ -1,13 +1,19 @@
 import { renderToStaticMarkup } from 'react-dom/server'
+import { Children, isValidElement, type ReactNode } from 'react'
 import { expect, it, vi } from 'vitest'
 import {
   AnnotationRegions,
   containedPixels,
   openVideoAnnotation,
+  prepareVideoAnnotation,
   regionOnVisibleSide,
 } from '@/components/mosaic/ViewerAnnotations'
 import { ProjectDetailsDock } from '@/components/one-pager/ProjectDetailsDock'
 import { galleryProject } from '@/components/gallery/projects'
+import { ProjectAnnotationList } from '@/components/one-pager/ProjectAnnotationList'
+import { annotationTuningTargets, portfolioTuningOptions } from '@/components/one-pager/elementTuning'
+import { annotationTarget } from '@/components/one-pager/tuningTargets'
+import { slideTitleKey } from '@/components/one-pager/noteDrafts'
 import { mosaicProjects } from '@/lib/mosaic'
 import type { SlideAnnotation } from '@/components/mosaic/annotations'
 
@@ -26,6 +32,49 @@ const media = {
   annotations: { before: [before], after: [after] },
 }
 const noop = () => {}
+
+it('links each saved annotation to its own slide, side and contextual editor', () => {
+  const movie = { ...project.media[1], video: true, title: 'Recording', annotations: {
+    slide: [{ ...before, time: { start: 5, end: 9 } }],
+  } }
+  const annotated = { ...project, media: [media, movie] }
+  const open = vi.fn()
+  const list = ProjectAnnotationList({ project: annotated, open })
+  const markup = renderToStaticMarkup(list)
+  expect(markup).toContain('Before detail · Missing field: Title · Before')
+  expect(markup).toContain('After detail · Missing field: Title · After')
+  expect(markup).toContain('Before detail · Recording · 5–9s')
+  expect(markup).not.toMatch(/Add annotation|<select/)
+  for (const row of Children.toArray(list.props.children)) {
+    if (!isValidElement<{ children: ReactNode }>(row) ||
+        !isValidElement<{ onClick: () => void }>(row.props.children)) throw new Error('Expected an annotation link')
+    row.props.children.props.onClick()
+  }
+  const mount = vi.fn()
+  const { targets } = portfolioTuningOptions([annotated], annotationTuningTargets([annotated]), undefined, undefined, mount)
+  const locations = [
+    { mediaId: media.id, scope: 'before', noteId: before.id },
+    { mediaId: media.id, scope: 'after', noteId: after.id },
+    { mediaId: movie.id, scope: 'slide', noteId: before.id },
+  ] as const
+  expect(open.mock.calls).toEqual(locations.map(location => [annotated, location]))
+  const node = {} as HTMLElement
+  const { signal } = new AbortController()
+  for (const location of locations) {
+    const fieldFor = (id: string) => {
+      const target = targets.find(target => target.id === id)
+      const group = target && 'popupFields' in target && target.popupFields?.[0]
+      const field = group && group.kind === 'group' && group.fields[0]
+      if (!field || field.kind !== 'custom') throw new Error(`Missing annotation panel for ${id}`)
+      return field
+    }
+    fieldFor(annotationTarget(project.id, location.mediaId, location.scope, location.noteId) + '/title').mount(node, signal)
+    expect(mount).toHaveBeenLastCalledWith(project.id, 'annotation', node, signal, location)
+    fieldFor(slideTitleKey(project.id, location.mediaId, location.scope === 'slide' ? undefined : location.scope)).mount(node, signal)
+    expect(mount).toHaveBeenLastCalledWith(project.id, 'annotation', node, signal, { mediaId: location.mediaId, scope: location.scope })
+  }
+  expect(renderToStaticMarkup(<ProjectAnnotationList project={project} open={open} />)).toContain('No annotations yet.')
+})
 
 it('clips hit targets and removes fully covered regions from the tab order', () => {
   // The divider slopes right. This region is split at its upper edge.
@@ -52,7 +101,9 @@ it('keeps the selected note under its own side, even with the same annotation ID
   const html = renderToStaticMarkup(
     <ProjectDetailsDock
       viewer={{
-        project: { ...project, media: [media] },
+        project: { ...project, media: [{ ...media, annotations: {
+          ...media.annotations, slide: [{ ...before, title: 'Whole comparison' }],
+        } }] },
         index: 0,
         open: true,
         origin: null,
@@ -64,7 +115,6 @@ it('keeps the selected note under its own side, even with the same annotation ID
       selectSlide={noop}
       selectPhase={noop}
       disabled={false}
-      toggle={noop}
       expanded
       annotation={{
         mediaId: media.id,
@@ -76,8 +126,14 @@ it('keeps the selected note under its own side, even with the same annotation ID
       clearAnnotation={noop}
     />,
   )
-  expect(html).toMatch(/<button[^>]+aria-expanded="true"[^>]*>After detail</)
-  expect(html).toMatch(/<button[^>]+aria-expanded="false"[^>]*>Before detail</)
+  const buttons = html.match(/<button\b[^>]*>[\s\S]*?<\/button>/g) ?? []
+  const afterButton = buttons.find(button => button.includes('>After detail</span>'))
+  const beforeButton = buttons.find(button => button.includes('>Before detail</span>'))
+  expect(afterButton).toContain('aria-expanded="true"')
+  expect(afterButton).toContain('fa-square-minus')
+  expect(beforeButton).toContain('aria-expanded="false"')
+  expect(beforeButton).toContain('fa-square-plus')
+  expect(buttons.find(button => button.includes('>Whole comparison</span>'))).toContain('aria-expanded="false"')
   expect(html).toContain('Before <strong>note</strong>')
   expect(html).toContain('After note.')
 })
@@ -111,4 +167,36 @@ it('anchors boxes to source pixels inside portrait and landscape letterboxing', 
     width: 120,
     height: 240,
   })
+  expect(containedPixels({ width: 2400, height: 1272 }, 1280, 848)).toEqual({
+    x: 240,
+    y: 0,
+    width: 1920,
+    height: 1272,
+  })
+})
+
+it('waits for video metadata and the requested seek, and cancels a superseded link', () => {
+  const ready = vi.fn()
+  const stale = vi.fn()
+  const video = Object.assign(new EventTarget(), {
+    readyState: 0, preload: 'none', networkState: 1, NETWORK_LOADING: 2, load: vi.fn(),
+    currentTime: 1, seeking: true, pause: vi.fn(),
+  })
+  const note = { ...before, time: { start: 8, end: 12 } }
+  const prepare = (open: () => void) => prepareVideoAnnotation(video as unknown as HTMLVideoElement, note, open)
+  prepare(stale)()
+  prepare(ready)
+  expect(video.preload).toBe('metadata')
+  expect(video.load).toHaveBeenCalledOnce()
+  expect(video.currentTime).toBe(1)
+  video.readyState = 1
+  video.dispatchEvent(new Event('loadedmetadata'))
+  expect(video.currentTime).toBe(8)
+  expect(video.pause).toHaveBeenCalledOnce()
+  expect(ready).not.toHaveBeenCalled()
+  video.seeking = false
+  video.dispatchEvent(new Event('seeked'))
+  video.dispatchEvent(new Event('seeked'))
+  expect(ready).toHaveBeenCalledOnce()
+  expect(stale).not.toHaveBeenCalled()
 })

@@ -33,6 +33,16 @@ export function MosaicVideoControls({
   )
   const timeline = JSON.parse(snapshot)
   const videoContainer = getVideo()?.parentElement
+  const action = timeline.ended ? 'replay' : timeline.paused ? 'play' : 'pause'
+  const showFlash = playbackFlash?.paused === timeline.paused
+
+  function togglePlayback() {
+    const video = getVideo()
+    if (!video) return
+    setPlaybackFlash(null)
+    if (video.paused || video.ended) void video.play().catch(() => undefined)
+    else video.pause()
+  }
 
   useEffect(() => {
     if (!slide || disabled) return
@@ -43,7 +53,7 @@ export function MosaicVideoControls({
       const video = event.target
       revision += 1
       const id = revision
-      if (video.paused) {
+      if (video.paused || video.ended) {
         setPlaybackFlash(null)
         void video
           .play()
@@ -75,53 +85,50 @@ export function MosaicVideoControls({
     <div
       ref={setRoot}
       className={styles.videoControls}
+      data-viewer-chrome
       onPointerDown={event => event.stopPropagation()}
       onKeyDown={event => {
         if (event.key !== 'Escape') event.stopPropagation()
       }}
     >
       {!disabled &&
-        playbackFlash &&
-        playbackFlash.paused === timeline.paused &&
         videoContainer &&
+        (timeline.ended || showFlash) &&
         createPortal(
-          <span
-            key={playbackFlash.id}
-            className={styles.videoPlaybackFlash}
-            aria-hidden="true"
-          >
-            <PortfolioIcon
-              name={playbackFlash.paused ? 'circlePause' : 'circlePlay'}
-              inline
-              className={styles.videoPlaybackIcon}
+          timeline.ended ? (
+            <MosaicViewerButton
+              className={styles.videoReplay}
+              action="replay"
+              onClick={togglePlayback}
             />
-          </span>,
+          ) : (
+            <span
+              key={playbackFlash?.id}
+              className={styles.videoPlaybackFlash}
+              aria-hidden="true"
+            >
+              <PortfolioIcon
+                name={playbackFlash?.paused ? 'circlePause' : 'circlePlay'}
+                inline
+                className={styles.videoPlaybackIcon}
+              />
+            </span>
+          ),
           videoContainer,
         )}
       <MosaicViewerButton
         className={styles.videoPlayPause}
-        label={timeline.paused ? 'Play video' : 'Pause video'}
+        action={action}
         disabled={disabled}
-        onClick={() => {
-          const video = getVideo()
-          if (!video) return
-          setPlaybackFlash(null)
-          if (video.paused) void video.play().catch(() => undefined)
-          else video.pause()
-        }}
-      >
-        <PortfolioIcon name={timeline.paused ? 'play' : 'pause'} />
-      </MosaicViewerButton>
+        onClick={togglePlayback}
+      />
       <VideoScrubber
         className={styles.videoScrubber}
         label={`Seek through ${label}`}
         currentTime={timeline.currentTime}
         duration={disabled ? 0 : timeline.duration}
         buffered={timeline.buffered}
-        onScrub={time => {
-          const video = getVideo()
-          if (video) video.currentTime = time
-        }}
+        onScrub={store.seek}
       />
     </div>
   )

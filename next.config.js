@@ -14,17 +14,17 @@ function localDevPanel(phase) {
   const checkout = path.resolve(
     __dirname, process.env.DEV_PANEL_PATH || path.join(homedir(), 'Projects', 'dev-panel'),
   )
-  const entries = ['src/index.ts', 'src/editable-copy.ts', 'src/panel.css']
+  const entries = ['dist/index.js', 'dist/editable-copy.js', 'dist/element-tuning.js', 'dist/panel.css']
   if (!entries.every(file => existsSync(path.join(checkout, file)))) return {}
 
   const root = realpathSync(checkout)
   let source = path.relative(__dirname, root).split(path.sep).join('/')
   const external = source === '..' || source.startsWith('../') || path.isAbsolute(source)
   if (external) {
+    const id = createHash('sha256').update(root).digest('hex').slice(0, 16)
     // An additional Turbopack root is reachable only through a symlink.
     // Keep the link in the worktree's cache and the installed release intact.
-    const id = createHash('sha256').update(root).digest('hex').slice(0, 16)
-    source = `node_modules/.cache/dev-panel-${id}`
+    source = `.local-packages/dev-panel-${id}`
     const link = path.join(__dirname, source)
     mkdirSync(path.dirname(link), { recursive: true })
     try {
@@ -33,21 +33,14 @@ function localDevPanel(phase) {
       if (error.code !== 'EEXIST' || realpathSync(link) !== root) throw error
     }
   }
-  const sourceModule = './scripts/dev-panel-source.cjs?panelModule='
   return {
     turbopack: {
       root: __dirname,
-      rules: {
-        'dev-panel-source.cjs': {
-          condition: { query: /[?&]panelModule=/ },
-          loaders: [{ loader: require.resolve('./scripts/dev-panel-source.cjs'), options: { source } }],
-          as: '*.ts',
-        },
-      },
       resolveAlias: {
-        '@aaronmw/dev-panel': sourceModule + 'index.ts',
-        '@aaronmw/dev-panel/editable-copy': sourceModule + 'editable-copy.ts',
-        '@aaronmw/dev-panel/style.css': `./${source}/src/panel.css`,
+        '@aaronmw/dev-panel': './' + source + '/dist/index.js',
+        '@aaronmw/dev-panel/element-tuning': './' + source + '/dist/element-tuning.js',
+        '@aaronmw/dev-panel/editable-copy': './' + source + '/dist/editable-copy.js',
+        '@aaronmw/dev-panel/style.css': './' + source + '/dist/panel.css',
       },
     },
     ...(external && { experimental: { turbopackAdditionalRoots: { devPanel: { path: root } } } }),

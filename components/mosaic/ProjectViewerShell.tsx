@@ -3,12 +3,14 @@ import styles from './ProjectViewerShell.module.css'
 
 export type ProjectViewerLayout = {
   expanded: boolean
+  sheetFull?: boolean
   details: ReactNode
   controls?: ReactNode
 }
 
 export function ProjectViewerShell({
   expanded,
+  sheetFull,
   details,
   controls,
   children,
@@ -21,6 +23,7 @@ export function ProjectViewerShell({
       <div
         className={styles.stage}
         data-project-viewer-stage
+        inert={sheetFull}
       >
         {children}
         {controls}

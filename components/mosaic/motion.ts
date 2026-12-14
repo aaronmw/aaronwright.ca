@@ -6,6 +6,15 @@ gsap.registerPlugin(CustomEase)
 
 export { gsap }
 export const seconds = (milliseconds: number) => milliseconds / 1000
+
+/** Match the incoming slope, allow a leftward sweep to turn, and land at rest at 100%. */
+export function sweepRevealEase(value: number, velocity: number, duration: number) {
+  const distance = 100 - value
+  const room = velocity < 0 ? value : distance
+  const lead = Math.min(duration / 3, 0.12, velocity ? room / Math.abs(velocity) : Infinity)
+  return CustomEase.create('', `M0,0 C${lead / duration},${velocity * lead / distance} 0.55,1 1,1`)
+}
+
 export const mosaicEase = {
   travel: CustomEase.create('mosaic-travel', MOSAIC_ENTRANCE_EASING.travel),
   corners: CustomEase.create('mosaic-corners', MOSAIC_ENTRANCE_EASING.corners),

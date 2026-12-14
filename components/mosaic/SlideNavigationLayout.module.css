@@ -1,7 +1,14 @@
 .withNavigation {
   --slide-thumbnail-height: clamp(24px, 5dvh, 56px);
+  --thumbnail-button-height: max(var(--input-height), var(--slide-thumbnail-height));
+  /* The scrollable rail must contain the marker outline and keyboard focus ring. */
+  --thumbnail-ring-space: max(4px, calc(var(--logo-stroke-width) + 1px));
+  --slide-strip-bottom: max(
+    env(safe-area-inset-bottom, 0px),
+    calc(var(--mosaic-viewer-bottom) - 2 * var(--thumbnail-ring-space))
+  );
   --slide-strip-space: calc(
-    max(var(--input-height), var(--slide-thumbnail-height)) +
-      var(--logo-stroke-width) * 4 + var(--mosaic-viewer-bottom)
+    var(--thumbnail-button-height) +
+      2 * var(--thumbnail-ring-space) + var(--viewer-spacing) + var(--slide-strip-bottom)
   );
 }

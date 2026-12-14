@@ -1,27 +1,8 @@
-import type { ButtonHTMLAttributes, ReactNode } from 'react'
-import { CircularIconButton } from '../portfolio/presentation/PortfolioControls'
+import type { ComponentProps } from 'react'
+import { PortfolioButton } from '../portfolio/presentation/PortfolioControls'
 import styles from './MosaicViewer.module.css'
 
-/** One treatment for every icon control in the expanded viewer. */
-export function MosaicViewerButton({
-  label,
-  children,
-  className = '',
-  buttonRef,
-  ...props
-}: Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'> & {
-  label: string
-  children: ReactNode
-  buttonRef?: (node: HTMLButtonElement | null) => void
-}) {
-  return (
-    <CircularIconButton
-      {...props}
-      buttonRef={buttonRef}
-      aria-label={label}
-      title={label}
-      className={`${styles.button} ${className}`}
-      visual={children}
-    />
-  )
+/** The viewer supplies its palette and sizing to the shared action surface. */
+export function MosaicViewerButton({ className = '', ...props }: ComponentProps<typeof PortfolioButton>) {
+  return <PortfolioButton {...props} className={`${styles.button} ${className}`} />
 }

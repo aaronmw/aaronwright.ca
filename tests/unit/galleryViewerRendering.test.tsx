@@ -1,14 +1,20 @@
-import { isValidElement } from 'react'
+import { isValidElement, useContext } from 'react'
+import { ProjectViewerLayoutContext } from '@/components/mosaic/projectViewerLayoutPlugin'
 import type { ImageComparisonProps } from '@/components/comparison/ImageComparison'
-import { gsap } from '@/components/mosaic/motion'
+import { gsap, sweepRevealEase } from '@/components/mosaic/motion'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { LightboxExternalProps } from 'yet-another-react-lightbox'
+import Zoom from 'yet-another-react-lightbox/plugins/zoom'
+import Video from 'yet-another-react-lightbox/plugins/video'
+import { MosaicZoomImage } from '@/components/mosaic/MosaicZoomImage'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { mosaicProjects } from '@/lib/mosaic'
 import { galleryProject } from '@/components/gallery/projects'
 import { onePagerProjects } from '@/components/one-pager/projects'
 import { readMosaicLocation } from '@/components/mosaic/routing'
 import { MosaicViewerLoader } from '@/components/mosaic/MosaicViewerLoader'
+import navigationLayout from '@/components/mosaic/SlideNavigationLayout.module.css'
+import viewerStyles from '@/components/mosaic/MosaicViewer.module.css'
 import type { NotesPresentation } from '@/components/mosaic/notesPresentation'
 
 const observed = vi.hoisted(() => ({
@@ -35,9 +41,9 @@ vi.mock('@/components/mosaic/useMosaicViewerTransition', () => ({
 }))
 vi.mock('yet-another-react-lightbox', async importOriginal => ({
   ...(await importOriginal<typeof import('yet-another-react-lightbox')>()),
-  default: (props: LightboxExternalProps) => {
+  default: function MockLightbox(props: LightboxExternalProps) {
     observed.props = props
-    return null
+    return useContext(ProjectViewerLayoutContext)?.controls ?? null
   },
 }))
 import { MosaicViewer } from '@/components/mosaic/MosaicViewer'
@@ -45,6 +51,15 @@ import { MosaicViewer } from '@/components/mosaic/MosaicViewer'
 const loopio = galleryProject(
   mosaicProjects.find(project => project.id === 'loopio')!,
 )
+it.each([-50, 50])('continues the incoming divider velocity of %i percentage points per second', velocity => {
+  const start = 40
+  const ease = sweepRevealEase(start, velocity, 1)
+  const position = (t: number) => start + (100 - start) * ease(t)
+  expect(position(0)).toBe(start)
+  const initialVelocity = (position(0.001) - start) / 0.001
+  expect(Math.abs(initialVelocity - velocity)).toBeLessThan(10)
+  expect(position(1)).toBeCloseTo(100)
+})
 beforeEach(() => {
   observed.props = null
   observed.reduced = false
@@ -107,7 +122,7 @@ it.each([
         expect(controls).toContain(
           `aria-label="Seek through ${project.media[0].alt}"`,
         )
-        expect(controls).toContain('bg-portfolio-accent-decoration')
+        expect(controls).toContain('--viewer-action-fill')
       }
     }
     expect(viewer(0).portal?.container?.style).toBeUndefined()
@@ -129,12 +144,42 @@ it.each([0, 1])(
       rect: { width: 1000, height: 700 },
     })
     expect(renderToStaticMarkup(pair)).toContain('data-image-comparison')
-    expect(image).toBeUndefined() // YARL owns the ordinary image renderer.
+    expect(props.slides![0].type).toBe('comparison')
+    expect(props.plugins).toEqual([Zoom, Video])
+    if (!isValidElement<React.ComponentProps<typeof MosaicZoomImage>>(image)) throw new Error('Expected a zoomable image')
+    expect(image.type).toBe(MosaicZoomImage)
+    expect(image.props.disabled).toBe(index !== 1)
     expect(props.carousel?.preload).toBe(1)
     expect(props.controller?.disableSwipeNavigation).toBe(false)
     expect(observed.prepareClose).toBeUndefined() // Snapshot the visible split, with no midpoint pre-animation.
   },
 )
+
+it('keeps the cover split and hover preload scoped to their own FreshBooks slides', () => {
+  const project = galleryProject(mosaicProjects.find(item => item.id === 'freshbooks')!)
+  renderToStaticMarkup(
+    <MosaicViewer project={project} index={1} open origin={null} dockedDetails projectSlides
+      initialComparisonValue={24} onIndexChange={() => {}} onRequestClose={() => {}} onExited={() => {}} />
+  )
+  const props = observed.props!
+  const render = (index: number) => {
+    const slide = props.render!.slide!({
+      slide: props.slides![index], offset: index - 1, rect: { width: 800, height: 600 },
+    })
+    if (!isValidElement<ImageComparisonProps>(slide)) throw new Error('Expected a comparison')
+    return slide
+  }
+  const list = render(0)
+  const invoice = render(1)
+  expect(list.props).toMatchObject({ value: 24, disabled: true })
+  expect(invoice.props).toMatchObject({ value: 50, disabled: false })
+  const url = project.media[1].comparison!.after.hover!.src
+  expect(renderToStaticMarkup(list)).not.toContain(url)
+  const loading = renderToStaticMarkup(invoice)
+  expect(loading).toContain(url)
+  expect(loading).toContain('data-comparison-state="loading"')
+  expect(loading).not.toContain('data-demo-cursor')
+})
 
 it.each([
   { seconds: 2.5, reduce: false, animated: true },
@@ -147,19 +192,20 @@ it.each([
   try {
     renderToStaticMarkup(
       <MosaicViewer project={loopio} index={0} open origin={null} dockedDetails
-        openingRevealSeconds={seconds} onIndexChange={() => {}} onRequestClose={() => {}} onExited={() => {}} />
+        dividerFade={80} openingRevealSeconds={seconds} onIndexChange={() => {}} onRequestClose={() => {}} onExited={() => {}} />
     )
     const props = observed.props!
     const slide = props.render!.slide!({ slide: props.slides![0], offset: 0, rect: { width: 800, height: 600 } })
     if (!isValidElement<ImageComparisonProps>(slide)) throw new Error('Expected a comparison')
     expect(slide.props.disabled).toBe(false)
+    expect(renderToStaticMarkup(slide)).toContain('--comparison-divider-fade:80px')
     expect(slide.props.onInteractiveReady).toBeTypeOf('function')
     slide.props.onInteractiveReady!()
     slide.props.onInteractiveReady!()
     if (animated) {
       expect(tween).toHaveBeenCalledTimes(1)
-      expect(tween).toHaveBeenCalledWith({ value: 50 }, expect.objectContaining({
-        value: 100, duration: seconds, ease: 'power2.inOut',
+      expect(tween).toHaveBeenCalledWith({ value: 50, logoOffset: 0 }, expect.objectContaining({
+        value: 100, logoOffset: 1, duration: seconds, ease: 'power2.inOut',
       }))
       slide.props.onGrab!()
       expect(kill).toHaveBeenCalledOnce()
@@ -170,6 +216,60 @@ it.each([
     tween.mockRestore()
     vi.unstubAllGlobals()
   }
+})
+
+it('centres only releases in the middle quarter and preserves logo clearance at both edges', () => {
+  vi.stubGlobal('matchMedia', () => ({ matches: false }))
+  const tween = vi.spyOn(gsap, 'to').mockReturnValue({ kill() {} } as gsap.core.Tween)
+  try {
+    const props = viewer(0)
+    const slide = props.render!.slide!({ slide: props.slides![0], offset: 0, rect: { width: 800, height: 600 } })
+    if (!isValidElement<ImageComparisonProps>(slide)) throw new Error('Expected a comparison')
+    const release = slide.props.onRelease!
+    release(50)
+    expect(tween).not.toHaveBeenCalled()
+    for (const [start, value, logoOffset] of [
+      [-10, 0, -1], [0, 0, -1], [37.49, 0, -1],
+      [37.5, 50, 0], [45, 50, 0], [62.5, 50, 0],
+      [62.51, 100, 1], [100, 100, 1], [110, 100, 1],
+    ]) {
+      release(start)
+      expect(tween).toHaveBeenLastCalledWith({ value: start, logoOffset: 0 }, expect.objectContaining({ value, logoOffset }))
+    }
+  } finally {
+    tween.mockRestore()
+    vi.unstubAllGlobals()
+  }
+})
+
+it('keeps playback and seeking together for the docked NextPhrase video', () => {
+  const { project } = readMosaicLocation('/work/nextphrase', onePagerProjects(mosaicProjects))!
+  const videoProps = {
+    project, index: 0, projectSlides: true, open: true, dockedDetails: true, origin: null,
+    onIndexChange() {}, onRequestClose() {}, onExited() {},
+  }
+  expect(renderToStaticMarkup(<MosaicViewerLoader {...videoProps} />)).not.toContain(navigationLayout.withNavigation)
+  renderToStaticMarkup(<MosaicViewer {...videoProps} />)
+  const props = observed.props!
+  expect(props.className).not.toContain(viewerStyles.withBottomControls)
+  const footer = props.render!.slideFooter!({ slide: props.slides![0] })
+  const markup = renderToStaticMarkup(footer)
+  expect(markup.match(/aria-label="(?:Notes|Play video|Seek through [^"]+)"/g)).toEqual([
+    'aria-label="Play video"', `aria-label="Seek through ${project.media[0].alt}"`,
+  ])
+})
+
+it.each([0, 1])('shows the filmstrip without a Notes toggle on Toolbox slide %i', index => {
+  const { project } = readMosaicLocation('/work/aarons-toolbox', onePagerProjects(mosaicProjects))!
+  const chrome = renderToStaticMarkup(
+    <MosaicViewer project={project} index={index} projectSlides open dockedDetails origin={null}
+      onIndexChange={() => {}} onRequestClose={() => {}} onExited={() => {}} />,
+  )
+  const props = observed.props!
+  expect(props.portal?.container).toHaveProperty('data-overlay-icons', 'light')
+  expect(chrome).toContain('aria-label="Project slides"')
+  expect(chrome).not.toContain('aria-label="Notes"')
+  expect(renderToStaticMarkup(props.render!.slideFooter!({ slide: props.slides![index] }))).not.toContain('aria-label="Notes"')
 })
 
 it('preserves the old single-slide defaults unless explicitly enabled', () => {

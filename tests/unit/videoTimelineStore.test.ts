@@ -58,4 +58,46 @@ describe('video controls external store', () => {
     expect(store.getSnapshot()).toBe(store.getServerSnapshot())
     unsubscribe()
   })
+
+  it('shows every scrub position while seeking only the newest outstanding time', () => {
+    const { slide, store } = fixture()
+    const video = slide.video!
+    let seeking = false
+    let currentTime = 0
+    const writes: number[] = []
+    Object.defineProperties(video, {
+      seeking: { get: () => seeking },
+      currentTime: {
+        get: () => currentTime,
+        set(time: number) {
+          writes.push(time)
+          currentTime = time
+          seeking = true
+        },
+      },
+    })
+    const unsubscribe = store.subscribe(() => {})
+    store.seek(5)
+    store.seek(7)
+    store.seek(2.34)
+    slide.dispatchEvent(new Event('timeupdate'))
+    expect(JSON.parse(store.getSnapshot()).currentTime).toBe(2.34)
+    expect(writes).toEqual([5])
+
+    seeking = false
+    slide.dispatchEvent(new Event('seeked'))
+    expect(writes).toEqual([5, 2.34])
+    seeking = false
+    currentTime = 2.5
+    slide.dispatchEvent(new Event('timeupdate'))
+    expect(JSON.parse(store.getSnapshot()).currentTime).toBe(2.5)
+
+    store.seek(8)
+    store.seek(1)
+    slide.dispatchEvent(new Event('emptied'))
+    seeking = false
+    slide.dispatchEvent(new Event('loadedmetadata'))
+    expect(writes).toEqual([5, 2.34, 8])
+    unsubscribe()
+  })
 })

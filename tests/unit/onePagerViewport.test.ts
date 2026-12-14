@@ -5,6 +5,15 @@ import {
   observeOnePagerViewport,
 } from '@/components/one-pager/viewport'
 import { galleryMediaActive } from '@/components/gallery/settings'
+import { visibleSectionIndex } from '@/components/one-pager/sectionNavigation'
+
+it('starts at the section under the viewport centre, including short headings and gaps', () => {
+  expect(visibleSectionIndex([
+    { top: -300, bottom: 475 }, { top: 478, bottom: 525 }, { top: 530, bottom: 1450 },
+  ], 1000)).toBe(1)
+  expect(visibleSectionIndex([{ top: -400, bottom: 200 }, { top: 600, bottom: 1200 }], 1000)).toBe(1)
+  expect(visibleSectionIndex([], 1000)).toBe(-1)
+})
 
 afterEach(() => vi.unstubAllGlobals())
 it('selects the nearest visible card, then gives focus priority over hover', () => {
@@ -73,7 +82,14 @@ it('batches scroll reads, reports only changed selection/visibility, and release
     dataset: { gallerySlot: String(index) },
     getBoundingClientRect: vi.fn(() => rects[index]),
   }))
-  const root = { querySelectorAll: () => cards } as unknown as HTMLElement
+  let navTop = 240
+  const nav = {
+    getBoundingClientRect: () => ({ top: navTop }),
+    toggleAttribute: vi.fn(),
+    removeAttribute: vi.fn(),
+  }
+  vi.stubGlobal('getComputedStyle', () => ({ top: '57px' }))
+  const root = { querySelectorAll: () => cards, querySelector: () => nav, closest: () => null } as unknown as HTMLElement
   const change = vi.fn()
   const cleanup = observeOnePagerViewport(root, change)
   intersection(
@@ -89,14 +105,19 @@ it('batches scroll reads, reports only changed selection/visibility, and release
   expect(cards[0].getBoundingClientRect).not.toHaveBeenCalled()
   flush()
   expect(change).toHaveBeenLastCalledWith({ center: 0, visible: [0, 1] })
+  expect(nav.toggleAttribute).toHaveBeenLastCalledWith('data-stuck', false)
+  navTop = 57
   events.dispatchEvent(new Event('scroll'))
   flush()
+  expect(nav.toggleAttribute).toHaveBeenLastCalledWith('data-stuck', true)
   expect(change).toHaveBeenCalledTimes(1)
   rects[0] = { top: -200, bottom: 0 }
   rects[1] = { top: 300, bottom: 700 }
+  navTop = 90
   events.dispatchEvent(new Event('scroll'))
   flush()
   expect(change).toHaveBeenLastCalledWith({ center: 1, visible: [1] })
+  expect(nav.toggleAttribute).toHaveBeenLastCalledWith('data-stuck', false)
   events.dispatchEvent(new Event('scroll'))
   cleanup()
   expect(frames.size).toBe(0)

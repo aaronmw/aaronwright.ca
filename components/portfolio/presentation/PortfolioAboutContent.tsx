@@ -1,3 +1,6 @@
+import { pageCopy, pageCopyKey } from '../../one-pager/pageCopyFields'
+import { PageText, PageAction } from '../../one-pager/PageCopy'
+import { useTuningTarget } from '../../one-pager/tuningTargets'
 import { PortfolioActionLink } from './PortfolioActionLink'
 import { ProjectNarrative } from './PortfolioText'
 
@@ -6,26 +9,35 @@ import styles from './PortfolioAboutContent.module.css'
 
 export function PortfolioAboutName({
   as: Tag = 'span',
+  editable = true,
   className = '',
 }: {
   as?: 'span' | 'h1'
+  editable?: boolean
   className?: string
 }) {
   return (
-    <Tag className={`${styles.name} ${className}`}>
-      {portfolioIdentity.name}
+    <Tag {...useTuningTarget(pageCopyKey('name'))} className={`${styles.name} ${className}`}>
+      <PageText field="name" editable={editable} />
     </Tag>
   )
 }
 
 export function PortfolioProfessionalTitle({
+  editable = true,
   className = '',
 }: {
   className?: string
+  editable?: boolean
 }) {
   return (
-    <span className={`${styles.role} ${className}`}>
-      {portfolioIdentity.role[0]} &amp; <span>{portfolioIdentity.role[1]}</span>
+    <span {...useTuningTarget(pageCopyKey('role'))} className={`${styles.role} ${className}`}>
+      <PageText field="role" editable={editable}>{value => {
+        const divider = value.indexOf(' & ')
+        return divider < 0 ? value : (
+          <>{value.slice(0, divider + 3)}<span className={styles.roleContinuation} data-copy-continuation="">{value.slice(divider + 3)}</span></>
+        )
+      }}</PageText>
     </span>
   )
 }
@@ -50,16 +62,17 @@ export function PortfolioAboutHeadline({
 
 export function PortfolioBiography({
   markdown,
+  editor,
   children,
 }: {
   markdown: string
+  editor?: (preview: React.ReactNode) => React.ReactNode
   children?: React.ReactNode
 }) {
+  const preview = <ProjectNarrative narrative={{ sourceId: 'about:overview', bodyMarkdown: markdown }} />
   return (
     <div className={styles.biography}>
-      <ProjectNarrative
-        narrative={{ sourceId: 'about:overview', bodyMarkdown: markdown }}
-      />
+      {editor ? editor(preview) : preview}
       {children}
     </div>
   )
@@ -71,35 +84,22 @@ export function PortfolioAboutLinks({
   compact?: boolean
 }) {
   return (
-    <>
-      <PortfolioActionLink
-        compact={compact}
-        href="https://www.linkedin.com/in/aaron-m-wright"
-        variant="unfilled"
-        tone="linkedin"
-        leadingIcon="linkedin"
-        external
-      >
-        LinkedIn
-      </PortfolioActionLink>
-      <PortfolioActionLink
-        compact={compact}
-        href="https://www.figma.com/@aaronmw"
-        variant="unfilled"
-        tone="figma"
-        leadingIcon="figma"
-        external
-      >
-        Figma Community
-      </PortfolioActionLink>
-      <PortfolioActionLink
-        compact={compact}
-        href="mailto:aaron@aaronwright.ca"
-        variant="unfilled"
-        leadingIcon="email"
-      >
-        Email me
-      </PortfolioActionLink>
-    </>
+    <div className={styles.links}>
+      {contactLinks.map(({ field, ...link }) => (
+        <PageAction key={field} id={pageCopyKey(field)} source={pageCopy[field]}>
+          {(label, events, face, labelEditor) => (
+            <PortfolioActionLink face={face} labelEditor={labelEditor} {...link} {...events} compact={compact} variant="unfilled">
+              {label}
+            </PortfolioActionLink>
+          )}
+        </PageAction>
+      ))}
+    </div>
   )
 }
+
+const contactLinks = [
+  { field: 'linkedIn', href: 'https://www.linkedin.com/in/aaron-m-wright', tone: 'linkedin', leadingIcon: 'linkedin', external: true },
+  { field: 'figma', href: 'https://www.figma.com/@aaronmw', tone: 'figma', leadingIcon: 'figma', external: true },
+  { field: 'email', href: 'mailto:aaron@aaronwright.ca', leadingIcon: 'email' },
+] as const

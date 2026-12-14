@@ -1,7 +1,10 @@
 .frame {
   --split-top: calc(var(--comparison-before) - var(--comparison-edge-offset, 0%));
   --split-bottom: calc(var(--comparison-before) + var(--comparison-edge-offset, 0%));
-  --comparison-control-size: var(--input-height, 45px);
+  --comparison-control-size: var(--portfolio-logo-size, var(--input-height, 45px));
+  --comparison-before: calc(
+    var(--comparison-preview-before, 50%) + var(--comparison-preview-logo-offset, 0) * var(--comparison-control-size)
+  );
   --comparison-handle-half: calc(var(--comparison-control-size) / 2);
   position: relative;
   width: 100%;
@@ -10,13 +13,31 @@
   background: white;
   color: #171717;
 }
+.openImage {
+  position: absolute;
+  inset: 0 0 auto;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: zoom-in;
+}
+.openImage:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+}
 .surface {
   position: absolute;
   inset: 0;
   overflow: hidden;
+  isolation: isolate;
+}
+.frame:has(.range:enabled) > .surface {
+  cursor: ew-resize;
 }
 @supports (left: calc(1% * tan(1deg))) {
   .frame {
+    --comparison-skew: var(--comparison-resting-skew, 0deg);
     --comparison-edge-offset: calc(50% / var(--comparison-ratio) * tan(var(--comparison-skew, 0deg)));
   }
 }
@@ -27,10 +48,10 @@
 }
 .imageLayer[data-comparison-side='before'],
 .overlayMask[data-overlay-side='before'],
-.frame[data-comparison-state='ready']::after {
+.frame[data-comparison-state='ready'] > .surface::after {
   clip-path: polygon(0 0, var(--split-top) 0, var(--split-bottom) 100%, 0 100%);
 }
-.frame[data-comparison-state='ready']::after {
+.frame[data-comparison-state='ready'] > .surface::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -39,9 +60,7 @@
   pointer-events: none;
   background-color: var(--comparison-before-tint, gray);
   mix-blend-mode: color;
-}
-.frame[data-interactive][data-comparison-state='ready']::after {
-  opacity: clamp(0%, calc(200% - 2 * var(--comparison-revealed)), 100%);
+  opacity: clamp(0%, calc(200% - 2 * var(--comparison-revealed, 50%)), 100%);
 }
 .imageLayer[data-comparison-side='after'],
 .overlayMask[data-overlay-side='after'] {
@@ -83,19 +102,19 @@
     display: none;
   }
 }
+.divider,
+.handle {
+  background: var(--portfolio-accent-decoration, #f20);
+}
 .divider {
+  --fade: var(--comparison-divider-fade, 0px);
   z-index: 2;
   position: absolute;
-  inset-block: 0;
+  inset-block: calc(0px - var(--fade));
   left: var(--comparison-before);
   width: var(--logo-stroke-width, 9px);
   transform: translateX(-50%) skewX(var(--comparison-skew, 0deg));
-  background: var(--portfolio-accent-decoration, #f20);
   pointer-events: none;
-}
-.frame:not([data-interactive]) .divider {
-  --fade: var(--comparison-divider-fade, 0px);
-  inset-block: calc(0px - var(--fade));
   mask-image: linear-gradient(
     to bottom,
     transparent,
@@ -120,8 +139,7 @@
   height: var(--comparison-control-size);
   border: 0;
   border-radius: 0;
-  color: var(--portfolio-on-accent, var(--portfolio-neutral-50, #fff));
-  background: var(--portfolio-accent-decoration, #f20);
+  color: var(--portfolio-on-accent, #fff);
   pointer-events: none;
 }
 .controls {
@@ -136,8 +154,9 @@
 }
 .handle > svg {
   display: block;
-  width: 24px;
-  height: 24px;
+  /* Match the odd-sized handle so both axes have equal whole-pixel insets. */
+  width: 25px;
+  height: 25px;
 }
 .range {
   transform: skewX(var(--comparison-skew, 0deg));
@@ -147,7 +166,7 @@
   inset-block: 0;
   left: 0;
   width: 100%;
-  /* Clipping also limits hit testing; the rest of the image belongs to its carousel. */
+  /* Touch dragging starts in this band so the rest of the image can still swipe. */
   --handle-x: clamp(
     var(--comparison-handle-half),
     var(--comparison-before),
@@ -220,6 +239,9 @@
 .frame:has(.range:disabled) .handle {
   opacity: 0.4;
 }
+.frame:has(.range:disabled) .handle[data-viewer-chrome] {
+  opacity: calc(0.4 * var(--mosaic-chrome-opacity, 1));
+}
 .range:disabled {
   cursor: default;
 }
@@ -236,10 +258,12 @@
 }
 .status button {
   width: auto;
-  padding: 8px 16px;
+  --face-label-inset: 16px;
+  min-height: var(--input-height);
+  padding: 0;
   border: 0;
-  color: var(--portfolio-on-accent, var(--portfolio-neutral-50, #fff));
-  background: var(--portfolio-accent-decoration, #f20);
+  color: var(--viewer-action-ink, var(--project-control-ink));
+  background: var(--viewer-action-fill, var(--project-control-fill));
   cursor: pointer;
 }
 .loading {

@@ -19,14 +19,31 @@ the caller controls maximum viewer size through `className`.
 the viewport, with its handle kept inside the screen at either end. Extra room
 beside the image permits travel below 0 or above 100. The range announces the
 visible Before and After percentages.
+In the viewer, releasing the divider within the middle quarter of the image
+(37.5% through 62.5%) centres it. Elsewhere it settles one logo width beyond
+the nearer image edge, just as when selecting a side.
 Control bounds update on resize, cancelling any drag that used the old geometry.
 Static previews and the default standalone comparison retain image-sized controls.
 
 `disabled` blocks divider input. `effectEnabled={false}` settles pixel effects
 without changing the controlled split; use it for inactive media. `onReady`
 reports a ready or failed loading surface. Reduced motion always uses sharp
-pixels. Pointer events outside the divider belong to the containing surface;
-Escape is allowed to propagate.
+pixels. A primary mouse press anywhere on the comparison image eases the divider
+to the cursor, then tracks it directly until release. Touch and pen drags start
+on the divider. When the viewer supplies `onOpenImage`, clicking a fully revealed
+image opens it fullscreen. Dragging it with the mouse picks up the divider
+instead. The divider keeps its own grab band. Annotation controls keep their
+own gestures and Escape propagates.
+
+An optional `after.hover` adds a second image with the same dimensions. Its
+`region` uses source pixels and its cursor target uses percentages. The viewer
+preloads it independently and mounts the effect inside the existing fullscreen
+button only once the whole After side is visible. The fullscreen viewer uses
+the same overlay inside its zoom button and pauses the underlying demo.
+`delaySeconds` runs once from reveal, while the hover image loads. The cursor
+waits for both the delay and image decoding to finish before moving.
+On touch, `replaySeconds` measures start to start, with enough time to finish
+the current pass. Static thumbnails always use the idle image.
 
 `captureComparisonSurface(surface.current)` returns the displayed image content
 and divider, including the current canvas effect. Capture before disabling the
@@ -47,8 +64,8 @@ The grab band and image masks follow the line while the dissolve tiles stay upri
 The Before image starts neutral
 grayscale and regains colour as the divider moves right past the midpoint.
 The range announces both Before/After percentages without visible badges.
-The viewer extends the decorative line behind its chrome. On static cards,
-`--comparison-divider-fade` sets how far the line fades past each image edge.
+The card and viewer share the Divider fade setting. It controls how far the
+line fades past the top and bottom image edges via `--comparison-divider-fade`.
 Pixel fills fade only within the area the divider has crossed.
 
 Revealing After uses the enhanced average-colour pixel fade. Revealing Before

@@ -1,8 +1,11 @@
 'use client'
 
-import { useEffectEvent, useLayoutEffect, useRef } from 'react'
-import { bindCopyInput, bindEditableCopy } from '@aaronmw/dev-panel/editable-copy'
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
+import { captureCopyParagraphGaps, mountCopyEditor, type MountCopyEditorOptions } from '@aaronmw/dev-panel/editable-copy'
+import { copyCaretAtClick, copyNoWrapRanges } from './copyCaret'
 import { PortfolioInlineMarkdown, PortfolioMarkdown } from '../portfolio/presentation/PortfolioText'
+import { useTuningTarget } from './tuningTargets'
+import { copyEditShortcut, isCopyEditShortcut } from './copyShortcut'
 import styles from './InlineNote.module.css'
 
 export function InlineNote({
@@ -10,74 +13,110 @@ export function InlineNote({
   source,
   preview,
   change,
+  children,
   compact = false,
   inline = false,
+  targetId,
 }: {
+  children?: ReactNode
   compact?: boolean
   inline?: boolean
+  targetId?: string
   label: string
   source: string
   preview: string
   change: (value: string) => void
 }) {
+  const { ref: bind, ...target } = useTuningTarget(targetId)
+  const [editing, setEditing] = useState<Pick<MountCopyEditorOptions, 'caret' | 'noWrapRanges' | 'paragraphGaps'> | null>(null)
   const element = useRef<HTMLElement | null>(null)
-  const current = useEffectEvent(() => ({ label, source, change }))
+  const previewRef = useCallback((node: HTMLElement | null) => {
+    element.current = node
+    return bind?.(node)
+  }, [bind])
+  const restoreFocus = useRef(false)
   useLayoutEffect(() => {
-    const binding = bindEditableCopy(element.current!, {
-      get label() { return current().label },
-      getSource: () => current().source,
-      change: text => current().change(text),
-      multiline: !inline,
-      live: true,
-      rows: inline ? 1 : compact ? 3 : 6,
-      editorClassName: compact ? `${styles.field} ${styles.compactField}` : styles.field,
-    })
-    return () => binding.dispose()
-  }, [compact, inline])
-
+    if (!editing && restoreFocus.current) {
+      element.current?.focus({ preventScroll: true })
+      restoreFocus.current = false
+    }
+  }, [editing])
+  function edit(click?: MouseEvent<HTMLElement>) {
+    const caret = click && copyCaretAtClick(click, source)
+    const display = element.current?.textContent ?? ''
+    const continuation = element.current?.querySelector('[data-copy-continuation]')?.textContent
+    const noWrapRanges = continuation && source.endsWith(continuation)
+      ? [{ start: source.length - continuation.length, end: source.length }]
+      : copyNoWrapRanges(display, source)
+    const paragraphGaps = !inline && element.current ? captureCopyParagraphGaps(element.current) : undefined
+    setEditing({ caret, noWrapRanges, paragraphGaps })
+  }
   const Wrapper = inline ? 'span' : 'div'
   const Markdown = inline ? PortfolioInlineMarkdown : PortfolioMarkdown
+  const previewProps = editing ? undefined : {
+    role: 'group',
+    // Restore focus after editing without adding static copy to the page's Tab order.
+    tabIndex: -1,
+    'aria-label': label,
+    'aria-keyshortcuts': copyEditShortcut,
+  }
   return (
     <Wrapper
-      ref={node => { element.current = node }}
+      {...target}
+      {...previewProps}
+      ref={previewRef}
       className={styles.preview}
-      role="group"
-      tabIndex={0}
-      aria-label={label}
-      aria-keyshortcuts="F2"
+      onKeyDown={event => {
+        if (event.target !== event.currentTarget || !isCopyEditShortcut(event.nativeEvent)) return
+        event.preventDefault()
+        event.stopPropagation()
+        edit()
+      }}
+      onDoubleClick={event => {
+        if (event.defaultPrevented || event.button !== 0 || !(event.target instanceof Element)) return
+        // Links and other controls inside Markdown keep their own gestures.
+        if (event.target.closest('a, button, input, textarea, select, label, summary, [contenteditable]:not([contenteditable=false]), [role=button], [role=link]')) return
+        edit(event)
+      }}
     >
-      {preview.trim() ? <Markdown>{preview}</Markdown> : compact ? label : 'Edit Notes'}
+      {editing ? (
+        <InlineCopyEditor
+          {...editing}
+          as={inline ? 'span' : 'p'}
+          label={label}
+          source={source}
+          multiline={!inline}
+          paragraphs={!inline}
+          change={change}
+          finish={focus => {
+            restoreFocus.current = focus
+            setEditing(null)
+          }}
+        />
+      ) : (preview.trim() ? (children ?? <Markdown>{preview}</Markdown>) : compact ? label : 'Edit Notes')}
     </Wrapper>
   )
 }
 
-export function InlineTitleEditor({
-  label,
-  value,
-  change,
-  finish,
-}: {
-  label: string
-  value: string
-  change: (value: string) => void
-  finish: (restoreFocus: boolean) => void
-}) {
-  const input = useRef<HTMLInputElement>(null)
-  const current = useEffectEvent(() => ({ value, change, finish }))
-  useLayoutEffect(() => bindCopyInput(input.current!, {
-    source: current().value,
-    change: text => current().change(text),
-    finish: restoreFocus => current().finish(restoreFocus),
-    multiline: false,
-    selectOnFocus: true,
-  }), [])
-  return (
-    <input
-      ref={input}
-      data-inline-copy-editor=""
-      aria-label={label}
-      className={styles.titleField}
-      defaultValue={value}
-    />
-  )
+/** React owns the empty slot. The shared editor owns its contents for the edit session. */
+export function InlineCopyEditor({
+  as: Slot = 'span',
+  ...options
+}: Omit<MountCopyEditorOptions, 'anchor' | 'live'> & { as?: 'p' | 'span' }) {
+  const slot = useRef<HTMLElement | null>(null)
+  const bindSlot = useCallback((node: HTMLElement | null) => { slot.current = node }, [])
+  const current = useEffectEvent(() => options)
+  // The enclosing action's ref must be bound before the editor announces its session.
+  useEffect(() => {
+    const initial = current()
+    return mountCopyEditor(slot.current!, {
+      ...initial,
+      multiline: initial.multiline ?? false,
+      selectOnFocus: initial.selectOnFocus && initial.caret === undefined,
+      live: true,
+      change: text => current().change(text),
+      finish: focus => current().finish(focus),
+    })
+  }, [])
+  return <Slot ref={bindSlot} className={styles.editor} aria-label={options.label} data-inline-copy-editor="" />
 }

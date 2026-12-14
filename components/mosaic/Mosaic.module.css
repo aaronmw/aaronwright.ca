@@ -78,8 +78,8 @@
   align-items: center;
   height: var(--mosaic-logo-size);
   padding: 0;
-  background: var(--portfolio-accent-decoration);
-  color: var(--portfolio-on-accent, var(--portfolio-neutral-50));
+  background: var(--project-control-fill);
+  color: var(--project-control-ink);
   font-size: 14px;
   line-height: 1;
   white-space: nowrap;
@@ -98,6 +98,10 @@
 .visitedIcon svg {
   width: 1em;
   height: 1em;
+}
+
+.visitedLabel :is([aria-keyshortcuts], [data-inline-copy-editor]) {
+  pointer-events: auto;
 }
 
 .visitedLabel {

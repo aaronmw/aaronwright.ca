@@ -1,6 +1,22 @@
 export const defaultDividerAngle = 0
 export const defaultDividerHitboxWidth = 100
 
+export type CursorDemo = {
+  /** Fingertip position in percentages of the displayed image. */
+  x: number
+  y: number
+  delaySeconds: number
+  holdSeconds: number
+  replaySeconds: number
+}
+
+export type ComparisonHover = {
+  src: string
+  /** Hover bounds in the idle image's source pixels. */
+  region: { x: number; y: number; width: number; height: number }
+  cursor: CursorDemo
+}
+
 export type ComparisonImage = {
   src: string
   alt: string
@@ -10,7 +26,7 @@ export type ComparisonImage = {
 
 export type ComparisonPair = {
   before: ComparisonImage & { tint?: string }
-  after: ComparisonImage
+  after: ComparisonImage & { hover?: ComparisonHover }
 }
 
 /** Clip one side of a divider over a full snapshot or a single row of dissolve tiles. */

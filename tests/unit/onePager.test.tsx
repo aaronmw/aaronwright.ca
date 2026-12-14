@@ -8,6 +8,10 @@ import {
   positionOnePagerProject,
 } from '@/components/one-pager/projects'
 import { readMosaicLocation, mosaicUrl } from '@/components/mosaic/routing'
+import { PageCopyContext } from '@/components/one-pager/PageCopy'
+import { captionKey, createNoteDraftStore } from '@/components/one-pager/noteDrafts'
+import { pageCopy } from '@/components/one-pager/pageCopyFields'
+import { ProjectCaption } from '@/components/one-pager/ProjectCaption'
 import { OnePager } from '@/components/one-pager/OnePager'
 import { onePagerTheme } from '@/components/one-pager/themes'
 import {
@@ -26,6 +30,8 @@ import {
   NOTES_DRAFT_KEY,
 } from '@/components/gallery/notesDrafts'
 
+const route = vi.hoisted(() => ({ pathname: '/' }))
+vi.mock('next/navigation', () => ({ usePathname: () => route.pathname }))
 vi.mock('@/lib/mosaicFonts', () => ({ mosaicFont: { className: 'test-font' } }))
 const projects = onePagerProjects(mosaicProjects)
 const props = {
@@ -37,11 +43,28 @@ const props = {
 afterEach(() => vi.unstubAllGlobals())
 
 describe('One-pager structure and shared presentation', () => {
+  it.each([
+    ['/', false, false], ['/', true, true],
+    ['/work/freshbooks', false, true], ['/work/freshbooks', true, true],
+  ] as const)('renders the first paint for %s (development=%s)', (path, development, gated) => {
+    route.pathname = path
+    try {
+      const markup = renderToStaticMarkup(development
+        ? <OnePagerDevelopment {...props} descriptions={{}} />
+        : <OnePager {...props} />)
+      expect(markup.includes('data-portfolio-loading')).toBe(gated)
+      expect(/<main[^>]* inert=""/.test(markup)).toBe(gated)
+      if (gated) expect(markup).toContain('data-five-by-five="snake"')
+    } finally {
+      route.pathname = '/'
+    }
+  })
+
   it('preserves authored types and order without mutating Gallery or Work media', () => {
     expect(onePagerGroups.map(group => group.title)).toEqual([
       'Product redesigns',
       'Websites',
-      'Apps & tools',
+      'Apps & Tools',
     ])
     expect(projects.map(project => project.id)).toEqual([
       'loopio',
@@ -62,21 +85,47 @@ describe('One-pager structure and shared presentation', () => {
       ),
     ).toBe(true)
   })
+  it('uses an edited category title for its nav link and cards while keeping the original anchor', () => {
+    const store = createNoteDraftStore(projects, {})
+    store.change(captionKey('apps-tools', 'category'), 'Apps & **Toolz**')
+    const markup = renderToStaticMarkup(
+      <PageCopyContext.Provider value={{
+        projectGroups: store.projectGroups(store.getSnapshot()),
+        text: (field, render) => render(pageCopy[field]),
+        action: (_id, source, _label, render) => render(source),
+      }}>
+        <OnePager {...props} />
+      </PageCopyContext.Provider>,
+    )
+    expect(markup).toMatch(/<a href="#apps-tools"[^>]*>(?:(?!<\/a>).)*Apps &amp; Toolz/)
+    expect(markup).toMatch(/<span id="apps-tools"[^>]*>Apps &amp; Toolz<\/span>/)
+    expect(markup.match(/>Apps &amp; Toolz<\/p>/g)).toHaveLength(4)
+  })
   it('renders a text-first semantic outline with one accessible external summary per card', () => {
     const markup = renderToStaticMarkup(<OnePager {...props} />)
     expect(markup.match(/data-one-pager-hero="true"/g)).toHaveLength(1)
     expect(markup.match(/data-one-pager-hero-content="true"/g)).toHaveLength(1)
-    expect(markup.match(/<h1\b/g)).toHaveLength(1)
+    // Each presentation has a heading. The compact bar is hidden until the large heading becomes inert.
+    const [expanded, compact] = markup.split('data-one-pager-compact-bar="true"')
+    expect(expanded.match(/<h1\b/g)).toHaveLength(1)
+    expect(compact.match(/<h1\b/g)).toHaveLength(1)
     expect(markup.match(/<h2\b/g)).toHaveLength(1)
     expect(markup).toContain('>Recent Projects</h2>')
     expect(markup).not.toContain('aria-label="Edit ')
+    const typeNav = markup.match(/<nav[^>]*aria-label="Project types"[^>]*>(.*?)<\/nav>/)?.[1] ?? ''
     for (const group of onePagerGroups) {
+      const link = typeNav.match(new RegExp(`<a[^>]*href="#${group.id}"[^>]*>(.*?)</a>`))?.[1]
+      expect(link).toContain(group.title.replace('&', '&amp;'))
+      expect(link).toContain(`>${group.projects.length}</span>`)
+      expect(markup).toMatch(new RegExp(`<span id="${group.id}"[^>]*>[^<]*</span><section[^>]*data-one-pager-project="${group.projects[0]}"`))
       expect(
         markup.split(`>${group.title.replace('&', '&amp;')}</p>`),
       ).toHaveLength(group.projects.length + 1)
     }
     expect(markup.match(/<h3\b/g)).toHaveLength(9)
     expect(markup.match(/data-sizing="square"/g)).toHaveLength(9)
+    expect(markup.match(/tabindex="0" data-one-pager-section=""/gi)).toHaveLength(4 + projects.length)
+    expect(markup.match(/data-mosaic-project="[^"]+" tabindex="-1"/gi)).toHaveLength(projects.length)
     expect(markup).not.toContain('data-mosaic-logo')
     expect(markup).not.toContain('data-mosaic-project="about')
     expect(markup.match(/data-caption-side="right"/g)).toHaveLength(5)
@@ -120,6 +169,35 @@ describe('One-pager structure and shared presentation', () => {
       )
     }
   })
+  it('binds the hero and section headings to their source IDs across the homepage and viewer', () => {
+    const markup = renderToStaticMarkup(
+      <PageCopyContext.Provider value={{
+        tuning: { bind: () => () => {}, hasTarget: () => true },
+        text: (field, render, editable) => (
+          editable ? <span data-edit-field={field}>{render(pageCopy[field])}</span> : render(pageCopy[field])
+        ),
+        action: (_id, source, _label, render) => render(source),
+      }}>
+        <OnePager {...props} />
+        <ProjectCaption project={projects[0]} heading="h2" />
+      </PageCopyContext.Provider>,
+    )
+    for (const presentation of markup.split('data-one-pager-compact-bar="true"')) {
+      expect(presentation.match(/data-edit-field="name"/g)).toHaveLength(1)
+      expect(presentation.match(/data-edit-field="role"/g)).toHaveLength(1)
+    }
+    expect(markup).toContain('data-portfolio-tuning="intro.hero"')
+    expect(markup).toContain('data-portfolio-tuning="intro.headline"')
+    expect(markup).toMatch(/<h2[^>]*data-portfolio-tuning="projects.heading"/)
+    for (const { id } of projects) {
+      const section = markup.match(new RegExp(`<section[^>]+data-one-pager-project="${id}"[^>]*>`))?.[0]
+      expect(section).toContain(`data-portfolio-tuning="projects.${id}.section"`)
+      expect(markup).toContain(`<h3 data-portfolio-tuning="projects.${id}.heading"`)
+    }
+    expect(markup).toContain(`<h2 data-portfolio-tuning="projects.${projects[0].id}.heading"`)
+    expect(renderToStaticMarkup(<OnePager {...props} />)).not.toContain('data-portfolio-tuning')
+  })
+
   it('keeps shared About copy and prominent link sizing as the default', () => {
     const markup = renderToStaticMarkup(
       <>
@@ -163,8 +241,8 @@ describe('One-pager structure and shared presentation', () => {
     )
     expect(markup).toContain('aria-label="Project development tools"')
     const published = renderToStaticMarkup(<OnePager {...props} />)
-    // Compare the complete title, category and description for every card.
-    const captions = /<header[^>]*><h3 id="one-pager-[^"]+-title"[\s\S]*?<\/header><div id="one-pager-[^"]+-summary"[\s\S]*?<\/div>/g
+    // Compare the complete category, title and description for every card.
+    const captions = /<header[^>]*><p\b[^>]*>[\s\S]*?<\/p><h3 id="one-pager-[^"]+-title"[\s\S]*?<\/header><div id="one-pager-[^"]+-summary"[\s\S]*?<\/div>/g
     const publicCaptions = published.match(captions)
     expect(publicCaptions).toHaveLength(projects.length)
     expect(markup.match(captions)).toEqual(publicCaptions)

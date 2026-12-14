@@ -5,14 +5,14 @@ Aaron’s portfolio, built with Next.js and deployed on Netlify.
 ## Development
 
 Before running `pnpm install --frozen-lockfile`, place the private build of
-`@aaronmw/dev-panel` at `.local-packages/aaronmw-dev-panel-0.2.0.tgz`.
+`@aaronmw/dev-panel` at `.local-packages/fecfbbf934bb/aaronmw-dev-panel-0.10.0.tgz`.
 The lockfile pins the archive's contents. Supply the same archive to CI.
 To pack it locally from the matching dev-panel checkout with its dependencies installed,
 run these commands from the portfolio root:
 
 ```sh
-mkdir -p .local-packages
-destination="$PWD/.local-packages"
+destination="$PWD/.local-packages/fecfbbf934bb"
+mkdir -p "$destination"
 (cd "${DEV_PANEL_PATH:-$HOME/Projects/dev-panel}" && npm pack --pack-destination "$destination")
 ```
 
@@ -21,26 +21,58 @@ Run `pnpm dev`, then open
 router proxies to `127.0.0.1:3031`. `pnpm dev:lan` exposes that same port on a
 trusted local network. Ordinary test commands do not start either server.
 
-Local development loads the dev panel's TypeScript and CSS directly from
-`~/Projects/dev-panel`. Set `DEV_PANEL_PATH` to use a different checkout.
-CI, production builds, and machines without the checkout use the installed package.
+Local development loads the dev panel’s built JavaScript and CSS from
+`~/Projects/dev-panel/dist`. Run `npm run build` in the dev-panel checkout
+after editing the package. The running portfolio preview picks up the rebuilt
+files. Set `DEV_PANEL_PATH` to use a different checkout. CI, production
+builds, and machines without a built checkout use the installed package.
 
-In development, double-click editable copy or focus it and press F2. Blurring
+In development, double-click editable copy or focus it and press ⌘E. Blurring
 the field previews the edit with the portfolio's Markdown styles. Escape
-restores its value from the start of the edit. **Copy settings** includes text
-that differs from its authored source.
+restores its value from the start of the edit. **Copy changes** includes text
+that differs from its authored source. To edit a button, open its Tune popup
+or select it under **Page elements** in Developer tools. **Button face → Label**
+edits the same text as **Edit label**, including when **Show label** is off.
+
+Drag the hero’s height handle, or use its **Tune** popup to adjust the height in
+1vh steps from 0 to 100vh. In the same popup, **Portrait mask** controls the fade on the
+photo. Choose a linear direction or a radial origin, then adjust the stops.
+The Recent Projects heading and project titles use the existing
+project, section, and display font sizes. Each project title shares its draft
+between the homepage and the expanded viewer. Choose **All project headings**
+to change the shared size. The main panel’s **Copy changes** exports edits from
+every **Tune** popup alongside your text, card, and media edits, even after you
+close the popup.
+
+Open **Tune** and choose **Apply to** once for both alignment and line wrapping.
+It starts with the selected piece. Slide notes, comparison notes, and annotation
+text also offer **All sidebar section copy** and **All body copy**. Other pieces
+offer their named text style. Each property keeps its individual edits until you
+use **Apply to all** for that property. Formatting a Markdown field affects the
+whole piece and leaves the raw Markdown in the copy editor intact.
 
 ### Editing slide media
 
-Open a project in development and use the viewer gear. **Annotations** lets you
-draw rectangles and write notes on the current slide or comparison side. Video
-notes can have a start and end time. **Card video** appears on a video cover and
+Hover over a project title and choose **Tune** to edit project colours, media
+overlay icons, annotations, and card video settings for video covers. On the
+homepage, the project section’s **Tune** button opens the same project settings.
+
+For projects with multiple slides, choose **Page elements → Element → FreshBooks slides**
+(or the corresponding project) in the gear panel, or open **Slide order** in the
+project’s **Tune** popup. Dropping a slide or using a move button applies the order
+immediately. The first slide becomes the homepage cover and opens first on the next visit.
+
+The project’s **Annotations** group lists its saved notes. Choose a note to open
+its slide, reveal its comparison side or video time, and open its Tune panel.
+To add a note, open **Tune** on the slide or comparison-side heading in the viewer
+and choose **Add annotation**. Video notes can have a start and end time.
+**Card video** appears on a video cover and
 edits the sequence used by its project card. The expanded slide plays the full
 recording.
 
-Saved edits are local to the browser. Use **Copy settings** to export them.
-For publication, merge the exported `segments` and `annotations` fields into
-the matching project and slide in `components/one-pager/publishedMedia.ts`.
+Saved edits are local to the browser. Use **Copy changes** to export them.
+For publication, merge `slideOrder` into the matching project and `segments` and
+`annotations` into the matching slides in `components/one-pager/publishedMedia.ts`.
 An empty list clears the corresponding published segments or annotation side.
 
 ## Portfolio video compression

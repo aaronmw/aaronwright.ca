@@ -32,6 +32,8 @@ export function observeOnePagerViewport(
   const cards = Array.from(
     root.querySelectorAll<HTMLElement>('[data-gallery-slot]'),
   )
+  const nav = root.querySelector<HTMLElement>(':scope > nav')!
+  const stickyInset = getComputedStyle(nav)
   const intersecting = new Set<HTMLElement>()
   let frame = 0
   let previous = ''
@@ -45,6 +47,8 @@ export function observeOnePagerViewport(
       .filter(card => card.bottom > 0 && card.top < innerHeight)
     const center = nearestViewportCard(rects, innerHeight)
     const visible = rects.map(card => card.index).sort((a, b) => a - b)
+    const distanceFromInset = nav.getBoundingClientRect().top - parseFloat(stickyInset.top)
+    nav.toggleAttribute('data-stuck', Math.abs(distanceFromInset) < 0.5)
     const key = `${center}:${visible.join(',')}`
     if (key === previous) return
     previous = key
@@ -63,11 +67,14 @@ export function observeOnePagerViewport(
   cards.forEach(card => observer.observe(card))
   const resize = new ResizeObserver(schedule)
   resize.observe(root)
+  const header = root.closest('main')?.querySelector('[data-one-pager-compact-bar]')
+  if (header) resize.observe(header)
   window.addEventListener('scroll', schedule, { passive: true })
   window.addEventListener('resize', schedule)
   return () => {
     observer.disconnect()
     resize.disconnect()
+    nav.removeAttribute('data-stuck')
     cancelAnimationFrame(frame)
     window.removeEventListener('scroll', schedule)
     window.removeEventListener('resize', schedule)

@@ -207,7 +207,7 @@ for (const video of [false, true]) {
       await page.keyboard.press('Escape')
     } else {
       await expect(
-        viewer.getByRole('slider', { name: 'Before and after comparison' }),
+        viewer.locator('.yarl__slide_current').getByRole('slider', { name: 'Before and after comparison' }),
       ).toBeVisible()
       // Moving to the close button removes the source's pointer hover.
       await page

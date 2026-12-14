@@ -89,6 +89,7 @@ export const portfolioTokenStyle = {
   '--input-height': `${portfolioGeometry.inputHeightPx}px`,
   '--logo-stroke-width': 'calc(var(--input-height) / 5)',
   '--portfolio-logo-size': 'var(--input-height)',
+  '--portfolio-logo-half': 'calc(var(--portfolio-logo-size) / 2)',
   '--portfolio-control-size': 'var(--input-height)',
   '--portfolio-navigation-content-size': `${portfolioGeometry.navigationSlotPx}px`,
   ...Object.fromEntries(

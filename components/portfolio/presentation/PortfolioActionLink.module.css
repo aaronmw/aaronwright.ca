@@ -24,6 +24,25 @@
   --action-height: var(--input-height);
 }
 
+.action > :has(> .countBadge) {
+  display: flex;
+  align-items: center;
+  gap: 0.375em;
+}
+
+.countBadge {
+  display: grid;
+  place-items: center;
+  min-inline-size: 1.5em;
+  padding-inline: 0.25em;
+  border-radius: 1em;
+  color: var(--action-count-color, inherit);
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  font-size: 0.8em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+}
+
 .action[data-tone='linkedin'] {
   --action-fill: #0a66c2;
   --action-hover: color-mix(in srgb, var(--action-fill) 80%, black);
@@ -40,11 +59,13 @@
 }
 
 .filled[data-tone='accent'] {
-  color: var(--portfolio-on-accent, #fff);
+  --action-fill: var(--viewer-action-fill, var(--project-control-fill));
+  --action-hover: var(--viewer-action-hover, var(--project-control-hover));
+  color: var(--viewer-action-ink, var(--project-control-ink));
 }
 
 .filled[data-tone='accent']:hover {
-  color: var(--portfolio-on-accent-hover, #fff);
+  color: var(--viewer-action-hover-ink, var(--project-control-hover-ink));
 }
 
 .filled:hover {
@@ -65,31 +86,6 @@
 .action:focus-visible {
   outline: 2px solid currentColor;
   outline-offset: -3px;
-}
-
-.label {
-  display: block;
-  flex: 1;
-  min-width: 0;
-  padding-inline: calc(var(--action-height) / 3);
-  text-box-trim: trim-both;
-  text-box-edge: cap alphabetic;
-}
-
-.action[data-leading-icon] .label {
-  padding-inline-start: 0;
-}
-
-.action[data-trailing-icon] .label {
-  padding-inline-end: 0;
-}
-
-.iconSlot {
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-  width: var(--action-slot-size);
-  height: var(--action-slot-size);
 }
 
 @media (forced-colors: active) {

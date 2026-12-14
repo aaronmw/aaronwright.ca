@@ -1,48 +1,148 @@
 'use client'
 
-import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
+import { copyEditShortcut, isCopyEditShortcut } from './copyShortcut'
 import { stopNavigationEventsPropagation } from 'yet-another-react-lightbox'
 import { MosaicProjectLink } from '../mosaic/MosaicProjectLink'
 import { MosaicViewerButton } from '../mosaic/MosaicViewerButton'
-import type { AnnotationScope } from '../mosaic/annotations'
+import { ProjectDetailsFrame } from './ProjectDetailsFrame'
+import type { ProjectDetailsSheet } from './ProjectDetailsSheet'
+import { useButtonFaceTarget } from './useButtonFaceTarget'
+import { projectSlidesTarget, useTuningTarget } from './tuningTargets'
+import { drawerFace } from '../portfolio/presentation/actionFaces'
+import { faceAttributes, PortfolioButtonFace } from '../portfolio/presentation/PortfolioButtonFace'
+import type { AnnotationLocation, AnnotationScope, SlideAnnotation } from '../mosaic/annotations'
 import type { SelectAnnotation, SelectedAnnotation } from '../mosaic/ViewerAnnotations'
 import { comparisonSides } from '../mosaic/comparison'
-import { projectSlideNotes, projectSlideTitle } from '../mosaic/projectSlides'
+import { phaseLabels, projectSlideNotes, projectSlideTitle } from '../mosaic/projectSlides'
 import type { ComparisonState, MosaicMedia } from '../mosaic/types'
-import type { MosaicViewerProps } from '../mosaic/useMosaicViewerTransition'
-import { PortfolioIcon } from '../portfolio/presentation/PortfolioIcon'
+import type { MosaicViewerProps, RenderDetailTitleEditor } from '../mosaic/useMosaicViewerTransition'
 import { PortfolioMarkdown } from '../portfolio/presentation/PortfolioText'
-import { ProjectCaption } from './ProjectCaption'
-import { onePagerGroups } from './projects'
+import { ProjectCaptionSummary } from './ProjectCaption'
+import { detailReadingOrder, nextReadingStop } from './detailReadingOrder'
 import styles from './ProjectDetailsDock.module.css'
+
+const slideNumbers = ['One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten']
+
+type ReadingDestination = ReturnType<typeof nextReadingStop>
+
+// Keep the original 50px fade shallow enough for the portrait dock.
+function dockFadeDepth(height: number) {
+  return Math.min(50, height * 0.15)
+}
+
+function observeDockOverflow(dock: HTMLElement) {
+  function updateEdges() {
+    const height = dock.clientHeight
+    const limit = dock.scrollHeight - height
+    const overflowing = height > 0 && limit > 0
+    dock.toggleAttribute('data-overflow-top', overflowing && dock.scrollTop > 0)
+    // Rounded scrollHeight and clientHeight can leave a full CSS pixel at the bottom.
+    dock.toggleAttribute('data-overflow-bottom', overflowing && limit - dock.scrollTop > 1)
+  }
+  function resize() {
+    dock.style.setProperty('--dock-fade-depth', `${dockFadeDepth(dock.clientHeight)}px`)
+    updateEdges()
+  }
+  const observer = new ResizeObserver(resize)
+  observer.observe(dock)
+  // The summary can rewrap and the slide tree can grow inside the same viewport.
+  for (const section of Array.from(dock.children)) observer.observe(section)
+  dock.addEventListener('scroll', updateEdges, { passive: true })
+  resize()
+  return () => {
+    observer.disconnect()
+    dock.removeEventListener('scroll', updateEdges)
+  }
+}
+
+function revealDockHeading(trigger: HTMLElement, afterReveal?: () => void) {
+  const dock = trigger.closest<HTMLElement>(`.${styles.scroll}`)
+  const drawer = trigger.closest<HTMLElement>(`.${styles.drawer}, .${styles.singleSlide}`)
+  if (!dock || !drawer) return
+  trigger.focus({ preventScroll: true })
+  const scroll = () => {
+    const view = dock.getBoundingClientRect()
+    const note = drawer.getBoundingClientRect()
+    const inset = dockFadeDepth(dock.clientHeight)
+    if (note.top < view.top + inset || note.bottom > view.bottom - inset) {
+      dock.scrollTop += note.top - view.top - inset
+    }
+  }
+  scroll()
+  // The outgoing drawer can still be collapsing above the new heading.
+  let active = true
+  const frame = requestAnimationFrame(() => {
+    const transitions = dock.getAnimations({ subtree: true }).filter(animation => animation instanceof CSSTransition)
+    for (let el = dock.parentElement; el; el = el.parentElement) {
+      transitions.push(...el.getAnimations().filter(animation => animation instanceof CSSTransition))
+    }
+    void Promise.allSettled(transitions.map(animation => animation.finished)).then(() => {
+      if (!active) return
+      if (document.activeElement === trigger) scroll()
+      afterReveal?.()
+    })
+  })
+  return () => { active = false; cancelAnimationFrame(frame) }
+}
 
 function DetailDrawer({
   title,
+  caption,
+  singleSlide = false,
   editor,
-  nested,
+  targetId,
+  nested = false,
   heading,
+  readingIndex,
   revealRequest,
+  openPanel,
   open,
   current,
   onToggle,
   children,
 }: {
   title: string
-  editor?: (finish: (restoreFocus: boolean) => void) => ReactNode
+  caption?: string
+  singleSlide?: boolean
+  editor?: RenderDetailTitleEditor
+  targetId?: string
   nested?: boolean
   heading?: 'h4' | 'h5'
+  readingIndex?: number
   revealRequest?: SelectedAnnotation
+  openPanel?: (heading: HTMLElement) => void
   open: boolean
   current: boolean
   onToggle: () => void
   children: ReactNode
 }) {
   const id = useId()
+  const { ref: bindFace, attributes, face: draftFace } = useButtonFaceTarget(targetId, () => edit())
+  const configuredFace = draftFace ?? drawerFace()
+  const face = open && configuredFace.left?.name === 'square-plus'
+    ? { ...configuredFace, left: { ...configuredFace.left, name: 'square-minus' } }
+    : configuredFace
+  const showCaption = Boolean(caption && face.showLabel)
   const button = useRef<HTMLButtonElement>(null)
   const panel = useRef<HTMLDivElement>(null)
   const Heading = heading ?? (nested ? 'h4' : 'h3')
-  const [editing, setEditing] = useState(false)
+  const [editing, setEditing] = useState<ReactNode>(null)
   const restoreFocus = useRef(false)
+  const openLinkedPanel = useEffectEvent((heading: HTMLElement) => openPanel?.(heading))
+  const panelRequested = Boolean(openPanel)
+  function edit(click?: MouseEvent<HTMLButtonElement>) {
+    setEditing(editor?.(focus => {
+      restoreFocus.current = focus
+      setEditing(null)
+    }, click))
+  }
+  function editOnShortcut(event: KeyboardEvent<HTMLButtonElement>) {
+    if (!editor || !isCopyEditShortcut(event.nativeEvent)) return
+    event.preventDefault()
+    event.stopPropagation()
+    edit()
+  }
   useLayoutEffect(() => {
     if (!editing && restoreFocus.current) {
       restoreFocus.current = false
@@ -52,75 +152,74 @@ function DetailDrawer({
   useLayoutEffect(() => {
     const trigger = button.current
     if (!revealRequest?.fromRegion || !trigger) return
-    trigger.focus({ preventScroll: true })
-    const scroll = () => {
-      const dock = trigger.closest<HTMLElement>(`.${styles.scroll}`)
-      const drawer = trigger.closest<HTMLElement>(`.${styles.drawer}`)
-      if (!dock || !drawer) return
-      const view = dock.getBoundingClientRect()
-      const note = drawer.getBoundingClientRect()
-      // Keep the title and body together. Long notes start at the dock's top.
-      if (note.top < view.top || note.bottom > view.bottom)
-        dock.scrollTop += note.top - view.top
-    }
-    scroll()
-    // The dock and its ancestor drawers can expand in the same interaction.
-    // Measure once more when their CSS transitions settle.
-    let current = true
-    const frame = requestAnimationFrame(() => {
-      const transitions: Promise<unknown>[] = (panel.current?.getAnimations() ?? []).map(animation => animation.finished)
-      for (let el: HTMLElement | null = trigger; el; el = el.parentElement) {
-        for (const animation of el.getAnimations()) {
-          if (animation instanceof CSSTransition) transitions.push(animation.finished)
-        }
-      }
-      void Promise.allSettled(transitions).then(() => {
-        if (current && document.activeElement === trigger) scroll()
-      })
+    if (revealRequest.request && !panelRequested) return
+    return revealDockHeading(trigger, () => {
+      if (panelRequested && trigger.parentElement) openLinkedPanel(trigger.parentElement)
     })
-    return () => { current = false; cancelAnimationFrame(frame) }
-  }, [revealRequest])
-  const chevron = <PortfolioIcon name="right" size="label" className={styles.chevron} />
+  }, [revealRequest, panelRequested])
   useLayoutEffect(() => {
     if (!open && panel.current?.contains(document.activeElement)) {
       button.current?.focus({ preventScroll: true })
     }
   }, [open])
+  if (singleSlide) {
+    return (
+      <section className={styles.singleSlide}>
+        <h3 ref={bindFace} {...attributes} className={styles.singleHeading} data-reading-heading={readingIndex} tabIndex={-1}>
+          {editing ?? (editor ? (
+            <button
+              type="button"
+              ref={button}
+              data-copy-label=""
+              aria-label={`Edit ${title} title`}
+              aria-keyshortcuts={copyEditShortcut}
+              onKeyDown={editOnShortcut}
+              onClick={event => edit(event.detail ? event : undefined)}
+            >
+              {title}
+            </button>
+          ) : <span>{title}</span>)}
+        </h3>
+        {children}
+      </section>
+    )
+  }
+  const appearance = faceAttributes(face, title, styles.trigger)
+  const content = (
+    <>
+      <PortfolioButtonFace face={face} label={title} rightName="right" iconSize="label"
+        labelEditor={editing} chevronClass={styles.chevron} labelClass={styles.drawerText} />
+      {showCaption && (
+        <small className={styles.rowCaption} id={`${id}-caption`}>{caption}</small>
+      )}
+    </>
+  )
   return (
     <div className={styles.drawer} data-nested={nested || undefined}>
       <div className={styles.header}>
-        <Heading className={styles.heading}>
-          {editing && editor ? (
-            <span className={styles.editingRow} data-expanded={open}>
-              {editor(focus => {
-                restoreFocus.current = focus
-                setEditing(false)
-              })}
-              {chevron}
-            </span>
+        <Heading ref={bindFace} {...attributes} className={styles.heading}>
+          {editing ? (
+            <span {...appearance} data-expanded={open}>{content}</span>
           ) : (
             <button
               type="button"
               ref={button}
-              className={styles.trigger}
+              {...appearance}
+              data-reading-heading={readingIndex}
+              aria-label={showCaption || !face.showLabel ? title : undefined}
+              aria-describedby={showCaption && caption !== title ? `${id}-caption` : undefined}
               aria-expanded={open}
               aria-current={current || undefined}
               aria-controls={id}
-              aria-keyshortcuts={editor ? 'F2' : undefined}
-              onKeyDown={event => {
-                if (editor && event.key === 'F2') {
-                  event.preventDefault()
-                  setEditing(true)
-                }
-              }}
+              aria-keyshortcuts={editor ? copyEditShortcut : undefined}
+              onKeyDown={editOnShortcut}
               onClick={event => {
                 // The first click selects the drawer. The second belongs to rename.
                 if (!editor || event.detail < 2) onToggle()
               }}
-              onDoubleClick={editor ? () => setEditing(true) : undefined}
+              onDoubleClick={editor ? edit : undefined}
             >
-              {editor ? <span className={styles.editableTitle}>{title}</span> : title}
-              {chevron}
+              {content}
             </button>
           )}
         </Heading>
@@ -132,49 +231,83 @@ function DetailDrawer({
   )
 }
 
-function SlideNote({ viewer, media, phase }: {
+function DetailNote({ children, action }: { children: ReactNode; action: ReactNode }) {
+  return (
+    <div className={styles.note}>
+      <div className="portfolio-markdown">
+        {children}
+        {action && <p className={styles.readingLine}>{action}</p>}
+      </div>
+    </div>
+  )
+}
+
+function SlideNote({ viewer, media, phase, action }: {
   viewer: MosaicViewerProps
   media: MosaicMedia
   phase: ComparisonState
+  action: ReactNode
 }) {
   const note = viewer.renderNote?.(viewer.project, media, phase)
   return (
-    <div className={`portfolio-markdown ${styles.note}`}>
+    <DetailNote action={action}>
       {note?.editor ?? (
         <PortfolioMarkdown>
           {note?.markdown ?? projectSlideNotes(viewer.project, media, phase)}
         </PortfolioMarkdown>
       )}
-    </div>
+    </DetailNote>
   )
 }
 
 export function ProjectDetailsDock({
   viewer,
+  sheet,
   expanded,
-  toggle,
   disabled,
   phase,
   selectSlide,
   selectPhase,
   annotation,
+  readyAnnotationRequest,
   selectAnnotation,
   clearAnnotation,
 }: {
   viewer: MosaicViewerProps
+  sheet?: ProjectDetailsSheet
   expanded: boolean
-  toggle: () => void
   disabled: boolean
   phase: ComparisonState
   selectSlide: (index: number) => void
   selectPhase: (phase: ComparisonState) => void
   annotation?: SelectedAnnotation | null
+  readyAnnotationRequest?: AnnotationLocation
   selectAnnotation?: SelectAnnotation
   clearAnnotation?: () => void
 }) {
   const { project, index } = viewer
-  const contentId = useId()
-  const selection = `${index}:${phase}`
+  const scrollId = useId()
+  const singleSlide = project.media.length === 1
+  const slideList = useTuningTarget(singleSlide ? undefined : projectSlidesTarget(project.id))
+  const firstTitle = useRef<HTMLElement | null>(null)
+  function keepTitleGesture(event: MouseEvent<HTMLDivElement>) {
+    if (!(event.target instanceof Element)) return
+    if (event.detail === 1) {
+      firstTitle.current = event.target.closest('button[aria-expanded][aria-keyshortcuts]')?.parentElement ?? null
+      return
+    }
+    // Selecting a slide can move its heading between the clicks. The second
+    // click still belongs to that title, even when its notes are now under it.
+    const heading = firstTitle.current
+    if (event.detail !== 2 || !heading?.isConnected || heading.contains(event.target)) return
+    event.preventDefault()
+    event.stopPropagation()
+    if (event.type === 'dblclick') {
+      firstTitle.current = null
+      heading.dispatchEvent(new Event('portfolio-edit-label'))
+    }
+  }
+  const selection = `${project.media[index].id}:${phase}`
   // A visitor can fold the selected drawer without deselecting the image.
   // Any new viewer selection opens its corresponding notes immediately.
   const [folded, setFolded] = useState<{
@@ -182,95 +315,172 @@ export function ProjectDetailsDock({
     level: 'slide' | 'phase'
   } | null>(null)
   if (folded && (folded.selection !== selection || annotation)) setFolded(null)
-  const category = onePagerGroups.find(group => group.projects.some(id => id === project.id))
+  const pane = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    if (pane.current) return observeDockOverflow(pane.current)
+  }, [])
+  const stops = useMemo(() => detailReadingOrder(project.media), [project.media])
+  const pending = useRef<ReadingDestination | null>(null)
+  const [arrival, setArrival] = useState<ReadingDestination | null>(null)
+
+  function readingIndex(media: MosaicMedia, scope: AnnotationScope, note?: SlideAnnotation) {
+    return stops.findIndex(stop => project.media[stop.slideIndex] === media && stop.scope === scope && stop.note === note)
+  }
+  function openReadingStop(destination: ReadingDestination) {
+    const { scope, note } = destination.stop
+    setFolded(null)
+    if (note) selectAnnotation?.(scope, note, false)
+    else {
+      clearAnnotation?.()
+      if (scope !== 'slide') selectPhase(scope)
+    }
+    setArrival(destination)
+  }
+  // Phase and annotation selection belong to the active slide. Wait for the
+  // carousel to confirm the index before applying either to another slide.
+  const finishSlideChange = useEffectEvent(() => {
+    const destination = pending.current
+    pending.current = null
+    if (destination?.stop.slideIndex === index && !disabled) openReadingStop(destination)
+  })
+  useLayoutEffect(() => { finishSlideChange() }, [index])
+  useLayoutEffect(() => {
+    const dock = pane.current
+    if (!dock || !arrival) return
+    if (arrival.restart) {
+      dock.focus({ preventScroll: true })
+      dock.scrollTop = 0
+      return
+    }
+    const heading = dock.querySelector<HTMLElement>(`[data-reading-heading="${arrival.position}"]`)
+    if (heading) return revealDockHeading(heading)
+  }, [arrival])
+
+  function readingAction(position: number) {
+    const destination = nextReadingStop(stops, position)
+    if (singleSlide && destination.restart) return null
+
+    function advance() {
+      if (disabled || !expanded) return
+      if (destination.stop.slideIndex === index) openReadingStop(destination)
+      else if (!pending.current) {
+        pending.current = destination
+        selectSlide(destination.stop.slideIndex)
+      }
+    }
+    return (
+      <MosaicViewerButton
+        action={destination.restart ? 'back-to-start' : 'next-detail'}
+        onClick={advance}
+      />
+    )
+  }
+  const intro = viewer.renderDetailIntro?.(project)
   function titleFor(media: MosaicMedia, state?: ComparisonState) {
-    const title = projectSlideTitle(project, media, state)
+    const title = projectSlideTitle(media, state)
     return viewer.renderDetailTitle?.(project, media, state, title) ?? { title }
   }
-  function slideNotes(media: MosaicMedia, scope: AnnotationScope) {
+  function annotationNotes(media: MosaicMedia, scope: AnnotationScope) {
     const notes = media.annotations?.[scope]
+    if (!notes?.length) return null
+    return (
+      <div className={styles.phases}>
+        {notes.map(note => {
+          const position = readingIndex(media, scope, note)
+          const copy = viewer.renderAnnotation?.(project, media, scope, note)
+          const active = annotation?.mediaId === media.id && annotation.scope === scope && annotation.id === note.id
+          return (
+            <DetailDrawer
+              key={note.id}
+              title={note.title}
+              editor={copy?.editor}
+              targetId={copy?.targetId}
+              nested
+              heading={scope === 'slide' ? 'h4' : 'h5'}
+              readingIndex={position}
+              current={active}
+              open={active}
+              revealRequest={active ? annotation : undefined}
+              openPanel={active && readyAnnotationRequest && annotation.request === readyAnnotationRequest
+                && copy?.openPanel ? heading => {
+                  copy.openPanel?.(heading)
+                  viewer.finishAnnotationRequest?.(readyAnnotationRequest)
+                } : undefined}
+              onToggle={() => {
+                if (active) clearAnnotation?.()
+                else selectAnnotation?.(scope, note, false)
+              }}
+            >
+              <DetailNote action={readingAction(position)}>
+                {copy?.body ?? <PortfolioMarkdown>{note.markdown}</PortfolioMarkdown>}
+              </DetailNote>
+            </DetailDrawer>
+          )
+        })}
+      </div>
+    )
+  }
+  function slideNotes(media: MosaicMedia, scope: AnnotationScope, position: number) {
     return (
       <>
-        <SlideNote viewer={viewer} media={media} phase={scope === 'slide' ? 'midpoint' : scope} />
-        {Boolean(notes?.length) && (
-          <div className={styles.phases}>
-            {notes?.map(note => {
-              const active = annotation?.mediaId === media.id && annotation.scope === scope && annotation.id === note.id
-              return (
-                <DetailDrawer
-                  key={note.id}
-                  title={note.title}
-                  nested
-                  heading={scope === 'slide' ? 'h4' : 'h5'}
-                  current={active}
-                  open={active}
-                  revealRequest={active ? annotation : undefined}
-                  onToggle={() => {
-                    if (active) clearAnnotation?.()
-                    else selectAnnotation?.(scope, note, false)
-                  }}
-                >
-                  <div className={`portfolio-markdown ${styles.note}`}>
-                    <PortfolioMarkdown>{note.markdown}</PortfolioMarkdown>
-                  </div>
-                </DetailDrawer>
-              )
-            })}
-          </div>
-        )}
+        <SlideNote viewer={viewer} media={media} phase={scope === 'slide' ? 'midpoint' : scope}
+          action={readingAction(position)} />
+        {annotationNotes(media, scope)}
       </>
     )
   }
   return (
-    <aside
-      className={styles.dock}
+    <ProjectDetailsFrame
+      project={project}
+      sheet={sheet}
+      scrollId={scrollId}
+      intro={intro}
+      elasticSlideGap={viewer.elasticSlideGap}
       data-project-details-dock=""
       data-expanded={expanded}
       aria-label={`${project.title} details`}
-      inert={disabled}
+      inert={disabled || !expanded}
       {...stopNavigationEventsPropagation()}
       onKeyDown={event => {
         if (event.key !== 'Escape') event.stopPropagation()
       }}
       onClick={event => event.stopPropagation()}
     >
-      <div className={styles.rail}>
-        <MosaicViewerButton
-          className={styles.toggle}
-          label={expanded ? 'Hide project details' : 'Show project details'}
-          aria-controls={contentId}
-          aria-expanded={expanded}
-          disabled={disabled}
-          onClick={toggle}
-        >
-          <PortfolioIcon name="notes" size="label" />
-        </MosaicViewerButton>
-      </div>
       <div
+        ref={pane}
+        id={scrollId}
         className={styles.scroll}
+        onClickCapture={viewer.renderDetailTitle ? keepTitleGesture : undefined}
+        onDoubleClickCapture={viewer.renderDetailTitle ? keepTitleGesture : undefined}
         role="region"
         aria-label="Project details"
         tabIndex={0}
-        id={contentId}
-        inert={!expanded}
+        inert={!expanded || (sheet && !sheet.full)}
       >
         <div className={styles.copy}>
-          <ProjectCaption
-            heading="h2"
-            project={project}
-            category={category?.title}
-            content={viewer.renderDetailIntro?.(project)}
-          />
-          {project.url && <MosaicProjectLink href={project.url} title={project.title} />}
+          <ProjectCaptionSummary project={project} content={intro} />
+          {project.url && <MosaicProjectLink projectId={project.id} href={project.url} title={project.title} />}
         </div>
-        <div className={styles.slides}>
+        <div {...slideList} className={styles.slides} style={{
+          '--slide-count': project.media.length,
+          ...(viewer.sidebarBranches && {
+            '--branch-weight': `${viewer.sidebarBranches.weight}px`,
+            '--branch-opacity': `${viewer.sidebarBranches.opacity}%`,
+            '--branch-length-scale': viewer.sidebarBranches.length / 100,
+            '--icon-gap-scale': viewer.sidebarBranches.iconGap / 100,
+          }),
+        } as CSSProperties}>
           {project.media.map((media, slideIndex) => {
             const current = slideIndex === index
-            const open = current && folded?.level !== 'slide'
+            const position = media.comparison ? undefined : readingIndex(media, 'slide')
+            const open = singleSlide || (current && folded?.level !== 'slide')
             return (
               <DetailDrawer
                 key={media.id}
                 {...titleFor(media)}
+                caption={`Slide ${slideNumbers[slideIndex] ?? slideIndex + 1}`}
+                singleSlide={singleSlide}
+                readingIndex={position}
                 current={current}
                 open={open}
                 onToggle={() => {
@@ -279,16 +489,20 @@ export function ProjectDetailsDock({
                   if (!current) selectSlide(slideIndex)
                 }}
               >
-                {media.comparison ? (
+                {position === undefined ? (
                   <div className={styles.phases}>
+                    {annotationNotes(media, 'slide')}
                     {comparisonSides.map(state => {
+                      const position = readingIndex(media, state)
                       const selected = current && phase === state
                       const visible = open && selected && folded?.level !== 'phase'
                       return (
                         <DetailDrawer
                           key={state}
                           {...titleFor(media, state)}
+                          caption={phaseLabels[state]}
                           nested
+                          readingIndex={position}
                           current={selected}
                           open={visible}
                           onToggle={() => {
@@ -297,17 +511,17 @@ export function ProjectDetailsDock({
                             if (!visible) selectPhase(state)
                           }}
                         >
-                          {slideNotes(media, state)}
+                          {slideNotes(media, state, position)}
                         </DetailDrawer>
                       )
                     })}
                   </div>
-                ) : slideNotes(media, 'slide')}
+                ) : slideNotes(media, 'slide', position)}
               </DetailDrawer>
             )
           })}
         </div>
       </div>
-    </aside>
+    </ProjectDetailsFrame>
   )
 }

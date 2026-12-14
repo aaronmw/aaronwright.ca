@@ -1,7 +1,7 @@
 import type { MosaicProject } from '../mosaic/types'
 import { galleryProject } from '../gallery/projects'
 import { applyMediaChanges, publishedMedia } from './publishedMedia'
-import { onePagerThemes, surfaceColors } from './themes'
+import { applyProjectPalette } from './projectPalette'
 
 export const onePagerGroups = [
   {
@@ -16,7 +16,7 @@ export const onePagerGroups = [
   },
   {
     id: 'apps-tools',
-    title: 'Apps & tools',
+    title: 'Apps & Tools',
     projects: [
       'aarons-toolbox',
       'nextphrase-dot-app',
@@ -26,21 +26,15 @@ export const onePagerGroups = [
   },
 ] as const
 
+export type OnePagerGroup = Omit<(typeof onePagerGroups)[number], 'title'> & { title: string }
+
 /** Authored order is independent of the Gallery shelf; media stays shared. */
 export function onePagerProjects(projects: MosaicProject[], media = publishedMedia) {
   const ordered = onePagerGroups.flatMap(group =>
     group.projects.map(id => {
       const project = projects.find(project => project.id === id)
       if (!project) throw new Error(`Missing one-pager project: ${id}`)
-      const theme = onePagerThemes[id]
-      return {
-        ...galleryProject(project),
-        accentStyle: theme.accentStyle,
-        viewerAccentStyle: {
-          ...('viewerAccentStyle' in theme ? theme.viewerAccentStyle : theme.accentStyle),
-          ...surfaceColors(theme),
-        },
-      }
+      return applyProjectPalette(galleryProject(project))
     }),
   )
   return applyMediaChanges(ordered, media)
@@ -49,6 +43,7 @@ export function onePagerProjects(projects: MosaicProject[], media = publishedMed
 export function positionOnePagerProject(
   project: MosaicProject,
   root: HTMLElement,
+  behavior: ScrollBehavior = 'instant',
 ) {
   const card = Array.from(
     root.querySelectorAll<HTMLElement>('[data-mosaic-project]'),
@@ -57,6 +52,6 @@ export function positionOnePagerProject(
   card?.closest<HTMLElement>('[data-gallery-slot]')?.scrollIntoView({
     block: 'center',
     inline: 'nearest',
-    behavior: 'instant',
+    behavior,
   })
 }

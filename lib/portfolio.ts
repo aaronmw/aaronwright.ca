@@ -1,3 +1,5 @@
+import { transformPortfolioMarkdown } from './portfolioMarkdown'
+export { transformPortfolioMarkdown } from './portfolioMarkdown'
 import type { SeoCopy } from './siteMetadata'
 
 export type PortfolioMediaClip =
@@ -33,90 +35,6 @@ export type PortfolioProject = {
   dates?: string
   cover_image?: PortfolioScreenshot
   screenshots: PortfolioScreenshot[]
-}
-
-const MARKDOWN_ACRONYMS = {
-  AI: 'Artificial Intelligence',
-  CMS: 'Content Management System',
-  GIF: 'Graphics Interchange Format',
-  GIFs: 'Graphics Interchange Format images',
-  HTML: 'Hypertext Markup Language',
-  ID: 'Identifier',
-  PWA: 'Progressive Web App',
-  RFP: 'Request for Proposal',
-  UI: 'User Interface',
-  UX: 'User Experience',
-  WYSIWYG: 'What You See Is What You Get',
-} as const
-
-const MARKDOWN_ACRONYM_PATTERN = new RegExp(
-  `(^|[^A-Za-z0-9])(${Object.keys(MARKDOWN_ACRONYMS).join('|')})(?=$|[^A-Za-z0-9])`,
-  'g',
-)
-const MARKDOWN_SKIP_PATTERN =
-  /(```[\s\S]*?```|`[^`\n]+`|!?\[[^\]]*]\([^)]*\)|<[^>]+>)/g
-const MARKDOWN_FENCE_PATTERN = /(```[\s\S]*?```|~~~[\s\S]*?~~~)/g
-const MARKDOWN_BLOCK_SEPARATOR_PATTERN = /(\n\s*\n)/g
-const MARKDOWN_STANDALONE_LINE_PATTERN = /^\s*(?:(?:[-+*]|\d+[.)])\s+|>\s*)/
-
-function escapeHtmlAttribute(value: string) {
-  return value.replace(/&/g, '&amp;').replace(/"/g, '&quot;')
-}
-
-function transformMarkdownAcronyms(markdown: string) {
-  return markdown
-    .split(MARKDOWN_SKIP_PATTERN)
-    .map((segment, index) => {
-      if (index % 2 === 1) {
-        return segment
-      }
-
-      return segment.replace(
-        MARKDOWN_ACRONYM_PATTERN,
-        (match, prefix: string, acronym: keyof typeof MARKDOWN_ACRONYMS) =>
-          `${prefix}<abbr title="${escapeHtmlAttribute(
-            MARKDOWN_ACRONYMS[acronym],
-          )}">${acronym}</abbr>`,
-      )
-    })
-    .join('')
-}
-
-function bindLastTwoTokens(value: string) {
-  return value.replace(/(\S)[\t\r\n ]+(\S+)(\s*)$/, '$1&nbsp;$2$3')
-}
-
-function preventMarkdownOrphans(markdown: string) {
-  return markdown
-    .split(MARKDOWN_FENCE_PATTERN)
-    .map((segment, fenceIndex) => {
-      if (fenceIndex % 2 === 1) {
-        return segment
-      }
-
-      return segment
-        .split(MARKDOWN_BLOCK_SEPARATOR_PATTERN)
-        .map(block => {
-          if (!block.trim()) {
-            return block
-          }
-
-          const lines = block.split('\n')
-          const isStandaloneLineBlock = lines
-            .filter(line => line.trim())
-            .every(line => MARKDOWN_STANDALONE_LINE_PATTERN.test(line))
-
-          return isStandaloneLineBlock
-            ? lines.map(bindLastTwoTokens).join('\n')
-            : bindLastTwoTokens(block)
-        })
-        .join('')
-    })
-    .join('')
-}
-
-export function transformPortfolioMarkdown(markdown: string) {
-  return transformMarkdownAcronyms(preventMarkdownOrphans(markdown))
 }
 
 function transformPortfolioProjectMarkdown(

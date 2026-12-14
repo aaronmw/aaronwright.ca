@@ -1,11 +1,11 @@
 'use client'
 
 import Image from 'next/image'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type CSSProperties } from 'react'
 import { stopNavigationEventsPropagation } from 'yet-another-react-lightbox'
 import { ImageComparison } from '../comparison/ImageComparison'
+import { ActiveThumbnailMarker } from './ActiveThumbnailMarker'
 import { MosaicViewerButton } from './MosaicViewerButton'
-import { PortfolioIcon } from '../portfolio/presentation/PortfolioIcon'
 import type { MosaicMedia } from './types'
 import styles from './MosaicViewer.module.css'
 
@@ -36,7 +36,7 @@ function SlideThumbnail({
         ? 'instant'
         : 'smooth',
     })
-  }, [active])
+  }, [active, index])
   return (
     <button
       ref={button}
@@ -49,7 +49,7 @@ function SlideThumbnail({
     >
       <span
         className={styles.thumbnailMedia}
-        style={{ aspectRatio: `${media.width} / ${media.height}` }}
+        style={{ '--thumbnail-ratio': media.width / media.height } as CSSProperties}
       >
         {media.comparison ? (
           <ImageComparison comparison={media.comparison} />
@@ -81,10 +81,17 @@ export function MosaicSlideNavigation({
 }) {
   const rail = useRef<HTMLElement>(null)
   if (media.length < 2) return null
+  function selectFromArrow(next: number) {
+    // When the invoking arrow becomes disabled, keep focus on the selected slide.
+    if (next === 0 || next === media.length - 1) {
+      rail.current?.querySelectorAll('button')[next]?.focus({ preventScroll: true })
+    }
+    select(next)
+  }
   return (
     <div
       className={styles.slideNavigation}
-      data-visible={!disabled || undefined}
+      data-viewer-chrome
       {...stopNavigationEventsPropagation()}
       onKeyDown={event => {
         if (event.key === 'Escape') return
@@ -110,38 +117,35 @@ export function MosaicSlideNavigation({
         }
       }}
     >
-      <MosaicViewerButton
-        className={styles.previousSlide}
-        label="Previous slide"
-        disabled={disabled || index === 0}
-        onClick={() => select(index - 1)}
-      >
-        <PortfolioIcon name="left" />
-      </MosaicViewerButton>
-      <MosaicViewerButton
-        className={styles.nextSlide}
-        label="Next slide"
-        disabled={disabled || index === media.length - 1}
-        onClick={() => select(index + 1)}
-      >
-        <PortfolioIcon name="right" />
-      </MosaicViewerButton>
-      <nav
-        ref={rail}
-        className={styles.thumbnails}
-        aria-label="Project slides"
-      >
-        {media.map((slide, i) => (
-          <SlideThumbnail
-            key={slide.id}
-            media={slide}
-            index={i}
-            active={i === index}
-            disabled={disabled}
-            select={() => select(i)}
+      <div className={styles.bottomBar}>
+        <div className={styles.previousSlide}>
+          <MosaicViewerButton
+            action="previous"
+            disabled={disabled || index === 0}
+            onClick={() => selectFromArrow(index - 1)}
           />
-        ))}
-      </nav>
+        </div>
+        <nav ref={rail} className={styles.thumbnails} aria-label="Project slides">
+          <ActiveThumbnailMarker index={index} media={media} />
+          {media.map((slide, i) => (
+            <SlideThumbnail
+              key={slide.id}
+              media={slide}
+              index={i}
+              active={i === index}
+              disabled={disabled}
+              select={() => select(i)}
+            />
+          ))}
+        </nav>
+        <div className={styles.nextSlide}>
+          <MosaicViewerButton
+            action="next"
+            disabled={disabled || index === media.length - 1}
+            onClick={() => selectFromArrow(index + 1)}
+          />
+        </div>
+      </div>
     </div>
   )
 }

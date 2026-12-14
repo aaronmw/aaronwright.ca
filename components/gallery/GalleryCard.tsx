@@ -29,10 +29,12 @@ export function GalleryCard({
   onFocus,
   onOpen,
   captionId,
+  tabIndex,
   scrollAxis = 'horizontal',
   sizing = 'height',
 }: {
   captionId?: string
+  tabIndex?: number
   scrollAxis?: 'horizontal' | 'vertical'
   sizing?: 'height' | 'square'
   project: MosaicProject
@@ -51,11 +53,11 @@ export function GalleryCard({
 }) {
   const summaryId = useId()
   const visitedId = useId()
-  const [ready, setReady] = useState(false)
+  const [readyId, setReadyId] = useState<string>()
   const slotRef = useRef<HTMLDivElement>(null)
   const media = project.media[0]
   const boundsRef = useRef<DOMRect | null>(null)
-  const readyCallback = () => setReady(true)
+  const readyCallback = () => setReadyId(media.id)
 
   function settleSweep(
     button: HTMLButtonElement,
@@ -125,7 +127,7 @@ export function GalleryCard({
       className={styles.slot}
       data-gallery-slot={index}
       data-sizing={sizing}
-      data-ready={ready || undefined}
+      data-ready={readyId === media.id || undefined}
       data-emphasized={emphasized || undefined}
       data-dimmed={dimmed || undefined}
       data-flat={flat || undefined}
@@ -148,7 +150,7 @@ export function GalleryCard({
           <span className={`${styles.edge} ${styles.edgeBottom}`} />
         </div>
       )}
-      <div className={styles.plane}>
+      <div className={styles.plane} data-media-clip={media.clip?.kind}>
         <GalleryCardFace
           project={project}
           playback={{
@@ -158,6 +160,7 @@ export function GalleryCard({
             onPosterReady: readyCallback,
           }}
           data-mosaic-project={project.slug}
+          tabIndex={tabIndex}
           data-scroll-axis={scrollAxis}
           data-emphasized={emphasized || undefined}
           data-flat={flat || undefined}

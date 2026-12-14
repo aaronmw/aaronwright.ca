@@ -4,6 +4,9 @@ import { useEffect, useState } from 'react'
 import { FiveByFive } from '@/components/portfolio/presentation/FiveByFive'
 import type { MosaicViewerProps } from './useMosaicViewerTransition'
 import { ProjectViewerShell } from './ProjectViewerShell'
+import { hasSlideFilmstrip } from './projectSlides'
+import { ProjectDetailsFrame } from '../one-pager/ProjectDetailsFrame'
+import theme from './MosaicTheme.module.css'
 import styles from './ExperimentGallery.module.css'
 import navigation from './SlideNavigationLayout.module.css'
 
@@ -54,8 +57,7 @@ export function MosaicViewerLoader(props: MosaicViewerProps) {
   // Preserve the route error boundary for a failed requested load.
   if (failure) throw failure.error
   if (Viewer) return <Viewer {...props} />
-  const withNavigation =
-    props.dockedDetails && props.projectSlides && props.project.media.length > 1
+  if (props.directPortal) return null // The initial page loader already covers the viewer.
   const indicator = (
     <FiveByFive
       variant="snake"
@@ -65,8 +67,8 @@ export function MosaicViewerLoader(props: MosaicViewerProps) {
   return (
     <div
       className={
-        withNavigation
-          ? `${styles.loading} ${navigation.withNavigation}`
+        props.dockedDetails
+          ? [styles.loading, theme.scope, hasSlideFilmstrip(props) && navigation.withNavigation].filter(Boolean).join(' ')
           : styles.loading
       }
       style={props.project.viewerAccentStyle ?? props.project.accentStyle}
@@ -76,12 +78,9 @@ export function MosaicViewerLoader(props: MosaicViewerProps) {
       {props.dockedDetails ? (
         <ProjectViewerShell
           expanded
-          details={
-            <div
-              aria-hidden="true"
-              className={styles.loadingDock}
-            />
-          }
+          details={props.origin ? null : (
+            <ProjectDetailsFrame project={props.project} elasticSlideGap={props.elasticSlideGap} aria-hidden="true" inert />
+          )}
         >
           <div className={styles.loadingStage}>{indicator}</div>
         </ProjectViewerShell>

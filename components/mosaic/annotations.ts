@@ -1,3 +1,5 @@
+import type { MosaicProject } from './types'
+
 export const annotationScopes = ['slide', 'before', 'after'] as const
 export type AnnotationScope = (typeof annotationScopes)[number]
 
@@ -14,6 +16,17 @@ export type SlideAnnotation = {
 }
 
 export type SlideAnnotations = Partial<Record<AnnotationScope, SlideAnnotation[]>>
+
+export type AnnotationLocation = { mediaId: string; scope: AnnotationScope; noteId: string }
+export type AnnotationEditorLocation = Omit<AnnotationLocation, 'noteId'> & { noteId?: string }
+
+export function projectAnnotations(project: MosaicProject) {
+  return project.media.flatMap(media => annotationScopes.flatMap(scope =>
+    (media.annotations?.[scope] ?? []).map((note, index) => ({
+      media, note, index, location: { mediaId: media.id, scope, noteId: note.id },
+    })),
+  ))
+}
 
 /** Clip either drag direction to the source bounds. A missed drag has zero area. */
 export function normalizeAnnotationRect(rect: AnnotationRect): AnnotationRect {
