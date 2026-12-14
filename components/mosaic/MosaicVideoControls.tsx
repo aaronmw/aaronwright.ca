@@ -1,5 +1,6 @@
 'use client'
 
+import { cn } from '@/lib/cn'
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { PortfolioIcon } from '../portfolio/presentation/PortfolioIcon'
@@ -84,7 +85,7 @@ export function MosaicVideoControls({
   return (
     <div
       ref={setRoot}
-      className={styles.videoControls}
+      className={cn(styles.videoControls, 'pointer-events-none absolute z-1 flex h-control')}
       data-viewer-chrome
       onPointerDown={event => event.stopPropagation()}
       onKeyDown={event => {
@@ -104,26 +105,26 @@ export function MosaicVideoControls({
           ) : (
             <span
               key={playbackFlash?.id}
-              className={styles.videoPlaybackFlash}
+              className={cn(styles.videoPlaybackFlash, 'pointer-events-none absolute inset-0 grid place-items-center')}
               aria-hidden="true"
             >
               <PortfolioIcon
                 name={playbackFlash?.paused ? 'circlePause' : 'circlePlay'}
                 inline
-                className={styles.videoPlaybackIcon}
+                className={cn(styles.videoPlaybackIcon, 'leading-none')}
               />
             </span>
           ),
           videoContainer,
         )}
       <MosaicViewerButton
-        className={styles.videoPlayPause}
+        className="pointer-events-auto"
         action={action}
         disabled={disabled}
         onClick={togglePlayback}
       />
       <VideoScrubber
-        className={styles.videoScrubber}
+        className="pointer-events-auto relative min-w-0 flex-1"
         label={`Seek through ${label}`}
         currentTime={timeline.currentTime}
         duration={disabled ? 0 : timeline.duration}

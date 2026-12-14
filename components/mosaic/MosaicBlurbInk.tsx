@@ -2,7 +2,6 @@ import {
   MosaicRectangleInk,
   type MosaicRectangleRefs,
 } from './MosaicRectangleInk'
-import styles from './MosaicViewer.module.css'
 
 export function MosaicBlurbInk({
   bindings,
@@ -12,7 +11,7 @@ export function MosaicBlurbInk({
   return (
     <MosaicRectangleInk
       {...bindings}
-      className={styles.blurbInk}
+      className="pointer-events-none absolute inset-0 size-full overflow-hidden"
     />
   )
 }

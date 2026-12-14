@@ -6,31 +6,15 @@
     var(--comparison-preview-before, 50%) + var(--comparison-preview-logo-offset, 0) * var(--comparison-control-size)
   );
   --comparison-handle-half: calc(var(--comparison-control-size) / 2);
-  position: relative;
-  width: 100%;
-  flex: none;
-  isolation: isolate;
   background: white;
   color: #171717;
 }
 .openImage {
-  position: absolute;
   inset: 0 0 auto;
-  width: 100%;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  cursor: zoom-in;
 }
 .openImage:focus-visible {
   outline: 2px solid currentColor;
   outline-offset: -3px;
-}
-.surface {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  isolation: isolate;
 }
 .frame:has(.range:enabled) > .surface {
   cursor: ew-resize;
@@ -40,11 +24,6 @@
     --comparison-skew: var(--comparison-resting-skew, 0deg);
     --comparison-edge-offset: calc(50% / var(--comparison-ratio) * tan(var(--comparison-skew, 0deg)));
   }
-}
-.imageLayer {
-  position: absolute;
-  inset: 0;
-  background: white;
 }
 .imageLayer[data-comparison-side='before'],
 .overlayMask[data-overlay-side='before'],
@@ -73,19 +52,10 @@
   max-height: none;
   max-width: none;
 }
-.dissolve {
-  z-index: 1;
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-}
 .dissolve[hidden] {
   display: none;
 }
 .dissolvePixel {
-  position: absolute;
   width: var(
     --comparison-pixel-size,
     var(--mosaic-logo-size, var(--comparison-control-size))
@@ -94,8 +64,6 @@
     --comparison-pixel-size,
     var(--mosaic-logo-size, var(--comparison-control-size))
   );
-  visibility: hidden;
-  pointer-events: none;
 }
 @media (prefers-reduced-motion: reduce) {
   .dissolve {
@@ -108,13 +76,10 @@
 }
 .divider {
   --fade: var(--comparison-divider-fade, 0px);
-  z-index: 2;
-  position: absolute;
   inset-block: calc(0px - var(--fade));
   left: var(--comparison-before);
   width: var(--logo-stroke-width, 9px);
   transform: translateX(-50%) skewX(var(--comparison-skew, 0deg));
-  pointer-events: none;
   mask-image: linear-gradient(
     to bottom,
     transparent,
@@ -124,28 +89,15 @@
   );
 }
 .handle {
-  z-index: 3;
-  position: absolute;
-  top: 50%;
   left: clamp(
     var(--comparison-handle-half),
     var(--comparison-before),
     calc(100% - var(--comparison-handle-half))
   );
   transform: translate(-50%, -50%);
-  display: grid;
-  place-items: center;
   width: var(--comparison-control-size);
   height: var(--comparison-control-size);
-  border: 0;
-  border-radius: 0;
   color: var(--portfolio-on-accent, #fff);
-  pointer-events: none;
-}
-.controls {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
 }
 .controls[data-viewport] {
   left: calc(50% - var(--viewer-stage-width, 100vw) / 2);
@@ -160,12 +112,7 @@
 }
 .range {
   transform: skewX(var(--comparison-skew, 0deg));
-  z-index: 4;
-  appearance: none;
-  position: absolute;
   inset-block: 0;
-  left: 0;
-  width: 100%;
   /* Touch dragging starts in this band so the rest of the image can still swipe. */
   --handle-x: clamp(
     var(--comparison-handle-half),
@@ -175,14 +122,6 @@
   --hit-width: min(100%, var(--comparison-hitbox-width));
   --hit-left: clamp(0px, calc(var(--handle-x) - var(--hit-width) / 2), calc(100% - var(--hit-width)));
   clip-path: inset(0 calc(100% - var(--hit-left) - var(--hit-width)) 0 var(--hit-left));
-  height: 100%;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  cursor: ew-resize;
-  pointer-events: auto;
-  touch-action: none;
 }
 .controls[data-angled] .range {
   /* Clip the grab band along the actual line, even when its centre is offscreen. */
@@ -245,17 +184,6 @@
 .range:disabled {
   cursor: default;
 }
-.status {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  background: #fff;
-  font-size: 14px;
-}
 .status button {
   width: auto;
   --face-label-inset: 16px;
@@ -285,13 +213,6 @@
 }
 
 /* Regions win over the invisible grab band; the visible handle stays draggable. */
-.overlayMask {
-  position: absolute;
-  inset: 0;
-  z-index: 5;
-  pointer-events: none;
-}
-.overlaySource { position: relative; width: 100%; }
 .frame:has(.overlayMask) .handle {
   z-index: 6;
   pointer-events: auto;

@@ -1,19 +1,11 @@
 .loading {
   composes: viewerControls from './MosaicTheme.module.css';
-  position: fixed;
-  inset: 0;
   z-index: var(--portfolio-layer-viewer);
-  display: grid;
-  place-items: center;
   /* Keep the held source visible while the viewer chunk loads. */
-  color: var(--portfolio-accent-decoration);
 }
 
 .loadingStage {
-  display: grid;
-  position: absolute;
   inset: 0 0 var(--slide-strip-space, 0px);
-  place-items: center;
 }
 
 .loadingIndicator {
@@ -27,16 +19,10 @@
 }
 
 .directPortal {
-  position: relative;
   z-index: var(--portfolio-layer-viewer, 9999);
 }
 
 .initialLoader {
-  position: fixed;
-  inset: 0;
   z-index: calc(var(--portfolio-layer-viewer, 9999) + 1);
-  display: grid;
-  place-items: center;
-  background-color: light-dark(var(--one-pager-light-surface, #fff), var(--one-pager-dark-surface, #0c0a09));
-  color: var(--portfolio-accent-decoration);
+  background-color: light-dark(var(--one-pager-light-surface, var(--portfolio-surface-light)), var(--one-pager-dark-surface, var(--portfolio-intro-dark)));
 }

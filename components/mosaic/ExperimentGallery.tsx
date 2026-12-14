@@ -1,5 +1,6 @@
 'use client'
 
+import { cn } from '@/lib/cn'
 import {
   createContext,
   useContext,
@@ -311,7 +312,7 @@ export function ExperimentGallery({
     >
       {loading && (
         <div
-          className={styles.initialLoader}
+          className={cn(styles.initialLoader, 'fixed inset-0 grid place-items-center text-portfolio-accent-decoration')}
           style={session?.project.viewerAccentStyle}
           data-portfolio-loading=""
           role="status"
@@ -337,7 +338,7 @@ export function ExperimentGallery({
           {children}
           {!session ? toolbar : null}
         </main>
-        {session?.direct && <div className={styles.directPortal} ref={setDirectPortal} inert={loading} />}
+        {session?.direct && <div className={cn(styles.directPortal, 'relative')} ref={setDirectPortal} inert={loading} />}
         {session && activeProject && (!session.direct || (directPortal && !panelLoading)) ? (
           <ActionScope.Provider value={session.project.id}>
             <MosaicViewerLoader

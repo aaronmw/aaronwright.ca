@@ -32,7 +32,7 @@ export function VideoScrubber({
       data-portfolio-carousel-drag-lock
       className={
         className ??
-        'pointer-events-auto absolute left-[var(--portfolio-media-frame-width)] right-[var(--portfolio-media-frame-width)] z-[var(--portfolio-layer-media-controls)] h-[calc(var(--portfolio-logo-size)+var(--portfolio-media-frame-width)/2)] opacity-0 transition-opacity duration-[var(--portfolio-motion-feedback)] ease-out [top:calc(100%_-_var(--portfolio-media-frame-width))] focus-within:opacity-100 hover:opacity-100 [@media(hover:hover)]:group-hover/video:opacity-100 motion-reduce:transition-none'
+        'pointer-events-auto absolute inset-x-(--portfolio-media-frame-width) [top:calc(100%_-_var(--portfolio-media-frame-width))] z-(--portfolio-layer-media-controls) h-[calc(var(--portfolio-logo-size)+var(--portfolio-media-frame-width)/2)] opacity-0 transition-opacity duration-(--portfolio-motion-feedback) ease-out focus-within:opacity-100 hover:opacity-100 motion-reduce:transition-none [@media(hover:hover)]:group-hover/video:opacity-100'
       }
       style={
         {
@@ -40,7 +40,7 @@ export function VideoScrubber({
         } as VideoScrubberStyle
       }
     >
-      <div className="absolute inset-x-0 bottom-0 h-[var(--portfolio-logo-size)] bg-[var(--viewer-action-fill,var(--project-control-fill))] text-[color:var(--viewer-action-ink,var(--project-control-ink))]">
+      <div className="absolute inset-x-0 bottom-0 h-logo bg-[var(--viewer-action-fill,var(--project-control-fill))] text-[color:var(--viewer-action-ink,var(--project-control-ink))]">
         <input
           type="range"
           min={0}
@@ -49,15 +49,15 @@ export function VideoScrubber({
           value={duration > 0 ? Math.min(currentTime, duration) : 0}
           disabled={duration <= 0}
           aria-label={label}
-          className="portfolio-video-scrubber-input peer absolute inset-y-0 left-0 right-0 z-[var(--portfolio-layer-overlay)] m-0 w-auto cursor-ew-resize appearance-none bg-transparent p-0 opacity-0 disabled:cursor-default"
+          className="portfolio-video-scrubber-input peer absolute inset-y-0 right-0 left-0 z-(--portfolio-layer-overlay) m-0 w-auto cursor-ew-resize appearance-none bg-transparent p-0 opacity-0 disabled:cursor-default"
           onChange={event => onScrub(Number(event.currentTarget.value))}
         />
         <span
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-current"
         >
-          <span className="portfolio-video-scrubber-track absolute left-[calc(var(--logo-stroke-width)*2)] right-[calc(var(--logo-stroke-width)*2)] top-[calc(var(--logo-stroke-width)*2)] h-[var(--logo-stroke-width)]">
-            <span className="absolute inset-y-0 left-[calc(var(--portfolio-logo-size)/2_-_var(--logo-stroke-width)*2)] right-[calc(var(--portfolio-logo-size)/2_-_var(--logo-stroke-width)*2)]">
+          <span className="portfolio-video-scrubber-track absolute inset-x-stroke-double top-stroke-double h-stroke">
+            <span className="absolute inset-x-stroke-half inset-y-0">
               {buffered.map(range => (
                 <span
                   key={`${range.start}-${range.end}`}
@@ -69,10 +69,10 @@ export function VideoScrubber({
                   }}
                 />
               ))}
-              <span className="absolute inset-y-0 left-[calc(var(--logo-stroke-width)*2_-_var(--portfolio-logo-size)/2)] [right:calc(100%_-_var(--portfolio-video-progress))] bg-current" />
+              <span className="absolute inset-y-0 [right:calc(100%_-_var(--portfolio-video-progress))] -left-stroke-half bg-current" />
               <FiveByFive
                 variant="center"
-                className="absolute top-[calc(var(--logo-stroke-width)*-2)] left-[var(--portfolio-video-progress)] -translate-x-1/2"
+                className="absolute -top-stroke-double left-(--portfolio-video-progress) -translate-x-1/2"
               />
             </span>
           </span>

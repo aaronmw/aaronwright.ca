@@ -3,6 +3,9 @@
 @plugin "@tailwindcss/forms";
 @plugin "@tailwindcss/typography";
 
+@custom-variant rich (&:where(.portfolio-markdown *));
+@custom-variant prose-heading (&:where(.portfolio-markdown.prose *));
+
 @layer base {
   p {
     text-wrap: balance;
@@ -11,13 +14,14 @@
 }
 
 :root {
-  --one-pager-project-heading-size: clamp(1.5rem, 2.5vw, 2rem);
-  --one-pager-section-heading-size: clamp(1.5rem, 3.5vw, 2.5rem);
-  --one-pager-display-heading-size: clamp(2rem, 5vw, 3.5rem);
+  --one-pager-project-heading-size: clamp(var(--portfolio-project-min), var(--portfolio-project-fluid), var(--portfolio-project-max));
+  --one-pager-section-heading-size: clamp(var(--portfolio-section-min), var(--portfolio-section-fluid), var(--portfolio-section-max));
+  --one-pager-display-heading-size: clamp(var(--portfolio-display-min), var(--portfolio-display-fluid), var(--portfolio-display-max));
   --portfolio-project-glow: radial-gradient(ellipse closest-side, white, transparent);
 }
 
 @theme {
+  --font-portfolio: 'Ubuntu Sans', Arial, sans-serif;
   --color-resume-paper: var(--portfolio-neutral-50);
   --color-resume-ink: var(--portfolio-neutral-950);
   --color-resume-line: color-mix(
@@ -29,7 +33,31 @@
 }
 
 @theme inline {
-  --animate-portfolio-snake: portfolio-snake var(--portfolio-snake-duration, 1200ms)
+  --spacing-logo: var(--portfolio-logo-size);
+  --spacing-logo-half: var(--portfolio-logo-half);
+  --spacing-stroke: var(--logo-stroke-width);
+  --spacing-control: var(--input-height);
+  --spacing-section: var(--one-pager-section-padding);
+  --spacing-viewer: var(--viewer-spacing);
+  --spacing-project-gap: var(--portfolio-project-gap);
+  --spacing-face: var(--face-slot);
+  --spacing-page: var(--one-pager-page-padding);
+  --spacing-stroke-double: calc(2 * var(--logo-stroke-width));
+  --spacing-stroke-half: calc(var(--logo-stroke-width) / 2);
+  --spacing-paragraph: var(--portfolio-paragraph-gap);
+  --container-content: var(--portfolio-content-width);
+  --text-project-heading: var(--one-pager-project-heading-size);
+  --text-section-heading: var(--one-pager-section-heading-size);
+  --text-display-heading: var(--one-pager-display-heading-size);
+  --text-copy: var(--portfolio-copy-size);
+  --text-category: 0.875rem;
+  --leading-copy: var(--portfolio-copy-leading);
+  --font-weight-heading: var(--portfolio-heading-weight);
+  --font-weight-copy: var(--portfolio-copy-weight);
+  --color-portfolio-body: var(--portfolio-text-body);
+  --color-portfolio-border: var(--portfolio-border);
+
+  --animate-portfolio-snake: portfolio-snake var(--portfolio-snake-duration, var(--portfolio-motion-snake))
     steps(16, end) infinite;
 
   /* Advance the six-cell stroke clockwise, one cell per step. */
@@ -77,9 +105,15 @@ body {
   --portfolio-accent: var(--portfolio-red-600);
   --portfolio-accent-hover: var(--portfolio-red-800);
   --portfolio-surface: light-dark(var(--portfolio-surface-light), var(--portfolio-surface-dark));
-  --portfolio-text: light-dark(var(--portfolio-neutral-950), var(--portfolio-neutral-50));
-  --portfolio-text-body: light-dark(var(--portfolio-neutral-700), var(--portfolio-neutral-200));
-  --portfolio-text-dimmed: light-dark(var(--portfolio-neutral-500), var(--portfolio-neutral-400));
+  --portfolio-text-light: var(--portfolio-neutral-950);
+  --portfolio-text-dark: var(--portfolio-neutral-50);
+  --portfolio-text: light-dark(var(--portfolio-text-light), var(--portfolio-text-dark));
+  --portfolio-text-body-light: var(--portfolio-neutral-700);
+  --portfolio-text-body-dark: var(--portfolio-neutral-200);
+  --portfolio-text-body: light-dark(var(--portfolio-text-body-light), var(--portfolio-text-body-dark));
+  --portfolio-text-dimmed-light: var(--portfolio-neutral-500);
+  --portfolio-text-dimmed-dark: var(--portfolio-neutral-400);
+  --portfolio-text-dimmed: light-dark(var(--portfolio-text-dimmed-light), var(--portfolio-text-dimmed-dark));
   --portfolio-shaded: light-dark(var(--portfolio-neutral-200), var(--portfolio-neutral-800));
   --portfolio-shaded-hover: light-dark(var(--portfolio-neutral-300), var(--portfolio-neutral-700));
   --portfolio-border: light-dark(var(--portfolio-neutral-300), var(--portfolio-neutral-700));
@@ -130,15 +164,10 @@ button:enabled:hover
   }
 }
 
-button {
-  cursor: pointer;
-}
-
-/* Disabled controls default to an unfilled face, even on hover. */
-button:is(:disabled, [aria-disabled='true']),
-[role='button'][aria-disabled='true'],
-input:is([type='button'], [type='submit'], [type='reset']):disabled {
-  background: var(--disabled-control-fill, transparent) !important;
+@layer base {
+  button {
+    cursor: pointer;
+  }
 }
 
 .portfolio-video-scrubber-track {
@@ -199,28 +228,12 @@ input:is([type='button'], [type='submit'], [type='reset']):disabled {
   line-height: inherit;
 }
 
-.portfolio-markdown.prose :where(h1, h2, h3, h4, h5, h6) {
-  margin-bottom: 1lh;
-  margin-top: 2lh;
-  font-weight: 700;
-}
-
-.portfolio-markdown :where(p, ul, ol) {
-  margin-bottom: var(--portfolio-paragraph-gap);
-  margin-top: 0;
-}
-
 .portfolio-markdown > :first-child {
   margin-top: 0;
 }
 
 .portfolio-markdown > :last-child {
   margin-bottom: 0;
-}
-
-.portfolio-markdown :where(ul, ol) {
-  margin-bottom: 1.2em;
-  margin-top: 0;
 }
 
 .portfolio-markdown :where(li) {
@@ -230,13 +243,6 @@ input:is([type='button'], [type='submit'], [type='reset']):disabled {
 .portfolio-markdown :where(li p) {
   margin-bottom: 0;
   margin-top: 0;
-}
-
-.portfolio-list {
-  display: grid;
-  row-gap: 0.25lh;
-  list-style: none;
-  padding-inline-start: 0;
 }
 
 .portfolio-list > li {
@@ -266,11 +272,6 @@ input:is([type='button'], [type='submit'], [type='reset']):disabled {
 }
 
 /* Separated statement rows share the list primitive, without bullet spacing. */
-.portfolio-list[data-variant='divided'] {
-  row-gap: 0;
-  color: var(--portfolio-text-dimmed);
-}
-
 .portfolio-list[data-variant='divided'] > li {
   display: block;
   margin-inline: -12px;
@@ -283,35 +284,8 @@ input:is([type='button'], [type='submit'], [type='reset']):disabled {
   display: none;
 }
 
-.portfolio-markdown :where(code)::before,
-.portfolio-markdown :where(code)::after {
-  content: none;
-}
-
-.portfolio-markdown a {
-  color: var(--portfolio-accent);
-  font-weight: 700;
-  transition: color var(--portfolio-motion-link) ease-out;
-  text-decoration: underline;
-  text-decoration-color: currentColor;
-  text-decoration-skip-ink: auto;
-  text-decoration-thickness: 0.12em;
-  text-underline-offset: 0.3em;
-}
-
-.portfolio-markdown a:hover,
-.portfolio-markdown a:focus-visible {
-  color: var(--portfolio-text);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .portfolio-markdown a {
-    transition: none;
-  }
-}
-
 .portfolio-markdown strong {
-  font-weight: 700;
+  font-weight: var(--portfolio-heading-weight);
 }
 
 abbr[title] {

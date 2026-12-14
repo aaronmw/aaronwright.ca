@@ -5,13 +5,13 @@ Aaron’s portfolio, built with Next.js and deployed on Netlify.
 ## Development
 
 Before running `pnpm install --frozen-lockfile`, place the private build of
-`@aaronmw/dev-panel` at `.local-packages/fecfbbf934bb/aaronmw-dev-panel-0.10.0.tgz`.
+`@aaronmw/dev-panel` at `.local-packages/53d3ec34a9cc/aaronmw-dev-panel-0.10.0.tgz`.
 The lockfile pins the archive's contents. Supply the same archive to CI.
 To pack it locally from the matching dev-panel checkout with its dependencies installed,
 run these commands from the portfolio root:
 
 ```sh
-destination="$PWD/.local-packages/fecfbbf934bb"
+destination="$PWD/.local-packages/53d3ec34a9cc"
 mkdir -p "$destination"
 (cd "${DEV_PANEL_PATH:-$HOME/Projects/dev-panel}" && npm pack --pack-destination "$destination")
 ```
@@ -21,11 +21,47 @@ Run `pnpm dev`, then open
 router proxies to `127.0.0.1:3031`. `pnpm dev:lan` exposes that same port on a
 trusted local network. Ordinary test commands do not start either server.
 
-Local development loads the dev panel’s built JavaScript and CSS from
-`~/Projects/dev-panel/dist`. Run `npm run build` in the dev-panel checkout
-after editing the package. The running portfolio preview picks up the rebuilt
-files. Set `DEV_PANEL_PATH` to use a different checkout. CI, production
-builds, and machines without a built checkout use the installed package.
+Local development uses `~/Projects/dev-panel/dist` when available. Set
+`DEV_PANEL_PATH` to use a different checkout. Run `npm run build` there after
+editing the package. Turbopack and PostCSS use the same checkout. CI and
+machines without a built checkout resolve the installed package.
+
+In development, `scripts/dev-tailwind.cjs` inserts the panel stylesheet after
+`@import 'tailwindcss'` in `styles/globals.css`. The package registers its own
+sources and utilities, so the site's Tailwind v4 build compiles both together.
+Keep that import out of React components and the production stylesheet.
+
+The main panel, detached controls and Tune popups use the package's theme.
+`DevPanel.module.css` sets the optional `--dp-accent` on the document root and
+positions the launcher and panel. Scope site styles and interactions to the
+site's components because the tools share the page's DOM.
+
+### Styling and design controls
+
+The site owns its production defaults. `lib/portfolioTokens.ts` exposes sizing and
+motion values on the document root, alongside the palette, so the viewer and
+portals inherit the same values. Keep derived values linked. For example, a logo
+is five strokes wide and `gap-y-logo-half` follows half its size.
+
+Use complete Tailwind classes in shared React components. Register named scales
+in `styles/globals.css` with `@theme inline` and extend the corresponding merge
+groups in `lib/cn.ts`. Use `cn()` for conditional or overridable classes. Prettier
+sorts the utilities. Keep coordinated selectors, media geometry and animation
+choreography in their existing CSS Modules. Reuse the components in
+`PortfolioText` and `PortfolioList` for authored and Markdown content.
+
+In development, open **Design** to adjust shared sizes, spacing, typography,
+colours and motion. Each project retains its own palette. Existing **Tune** and
+media settings keep their own scopes. Reset restores the original value.
+**Copy changes** includes only edited inputs under `design`, keyed by CSS
+property with units preserved. Drafts stay in the current browser.
+
+Register editable inputs in `components/one-pager/designControls.ts`. The panel
+owns previews, storage and reset. Use `motionMs` when an animation starts and
+`useMotionMs` for React values that follow live edits. Keep scroll distances and
+video positions separate from effect durations.
+
+### Editing copy and page elements
 
 In development, double-click editable copy or focus it and press ⌘E. Blurring
 the field previews the edit with the portfolio's Markdown styles. Escape

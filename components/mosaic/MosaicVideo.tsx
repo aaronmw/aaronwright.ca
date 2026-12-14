@@ -1,5 +1,6 @@
 'use client'
 
+import { cn } from '@/lib/cn'
 import type { MosaicMedia, MosaicVideoPreview } from './types'
 import { useMosaicVideoPlayback } from './useMosaicVideoPlayback'
 import styles from './MosaicVideo.module.css'
@@ -24,7 +25,7 @@ export function MosaicVideo(props: MosaicVideoProps) {
     props.active !== false && (state === 'playing' || state === 'paused')
   return (
     <span
-      className={styles.root}
+      className={cn(styles.root, 'pointer-events-none absolute inset-0 block size-full')}
       data-mosaic-video-state={props.active === false ? 'poster' : state}
       data-deferred={props.active === undefined ? undefined : true}
       data-showing-frame={showingFrame || undefined}
@@ -34,7 +35,7 @@ export function MosaicVideo(props: MosaicVideoProps) {
       <video
         ref={videoRef}
         data-mosaic-video={props.media.id}
-        className={styles.video}
+        className="pointer-events-none absolute inset-0 block size-full object-fill"
         muted
         playsInline
         tabIndex={-1}
@@ -43,13 +44,13 @@ export function MosaicVideo(props: MosaicVideoProps) {
       />
       <canvas
         ref={frameRef}
-        className={styles.frame}
+        className={cn(styles.frame, 'pointer-events-none absolute inset-0 block size-full object-fill')}
         data-mosaic-video-frame
         hidden
       />
       <img
         ref={posterRef}
-        className={styles.poster}
+        className={cn(styles.poster, 'pointer-events-none absolute inset-0 block size-full object-fill')}
         src={props.media.poster ?? '/portfolio/missing-media.svg'}
         alt=""
         draggable={false}

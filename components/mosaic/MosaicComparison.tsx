@@ -1,5 +1,6 @@
 'use client'
 
+import { cn } from '@/lib/cn'
 import {
   ImageComparison,
   type ImageComparisonProps,
@@ -12,7 +13,7 @@ export function MosaicComparison(props: ImageComparisonProps) {
     <ImageComparison
       viewportControls={props.interactive}
       {...props}
-      className={`${props.interactive ? styles.comparison : ''} ${props.className ?? ''}`}
+      className={cn(props.interactive && styles.comparison, props.className)}
     />
   )
 }

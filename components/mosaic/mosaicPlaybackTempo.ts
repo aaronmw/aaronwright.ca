@@ -1,6 +1,7 @@
+import { motionMs } from '@/lib/portfolioTokens'
+
 export const DEFAULT_IDLE_PLAYBACK_SPEED = 1
 export const MIN_IDLE_PLAYBACK_SPEED = 0.1
-const TRANSITION_MS = 1000
 
 function validIdleSpeed(value: number) {
   return (
@@ -21,13 +22,14 @@ export function createMosaicPlaybackTempo(
   let from = idleSpeed
   let target = idleSpeed
   let transitionStart = 0
+  let duration = 0
   let frame: number | undefined
 
   function getTimeScale() {
-    if (from === target) return target
+    if (from === target || !duration) return target
     const progress = Math.min(
       1,
-      (performance.now() - transitionStart) / TRANSITION_MS,
+      (performance.now() - transitionStart) / duration,
     )
     if (progress === 1) return target
     // Smooth acceleration, with no sudden rate change at either end.
@@ -45,6 +47,8 @@ export function createMosaicPlaybackTempo(
     if (target === next) return
     from = getTimeScale()
     target = next
+    duration = motionMs('playbackTempo')
+    if (!duration) from = target
     transitionStart = performance.now()
     if (frame !== undefined) cancelAnimationFrame(frame)
     frame = undefined

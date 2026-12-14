@@ -1,17 +1,6 @@
 .layer {
   --demo-opacity: 0;
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  pointer-events: none;
   container-type: inline-size;
-}
-.editing {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 0;
 }
 .editing[data-comparison-hover] {
   opacity: var(--demo-opacity);
@@ -28,14 +17,8 @@
   }
 }
 .track {
-  position: absolute;
-  left: 0;
-  width: 100%;
-  visibility: hidden;
-  text-align: left;
   color: #171717;
   font-size: clamp(30px, 7cqw, 72px);
-  line-height: 1;
 }
 .track svg {
   display: block;

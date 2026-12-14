@@ -1,5 +1,6 @@
 'use client'
 
+import { cn } from '@/lib/cn'
 import {
   useId,
   useRef,
@@ -124,7 +125,7 @@ export function GalleryCard({
   return (
     <div
       ref={slotRef}
-      className={styles.slot}
+      className={cn(styles.slot, 'relative flex-none snap-center')}
       data-gallery-slot={index}
       data-sizing={sizing}
       data-ready={readyId === media.id || undefined}
@@ -141,7 +142,7 @@ export function GalleryCard({
     >
       {!media.clip && (
         <div
-          className={`${styles.plane} ${styles.extrusion}`}
+          className={cn(styles.plane, styles.extrusion, 'pointer-events-none absolute inset-0 z-0 size-full')}
           aria-hidden="true"
         >
           <span className={`${styles.edge} ${styles.edgeLeft}`} />
@@ -150,7 +151,7 @@ export function GalleryCard({
           <span className={`${styles.edge} ${styles.edgeBottom}`} />
         </div>
       )}
-      <div className={styles.plane} data-media-clip={media.clip?.kind}>
+      <div className={cn(styles.plane, 'relative z-1 size-full')} data-media-clip={media.clip?.kind}>
         <GalleryCardFace
           project={project}
           playback={{
@@ -199,7 +200,7 @@ export function GalleryCard({
           ) : null}
         </GalleryCardFace>
         {visited ? (
-          <span className={styles.badge}>
+          <span className={cn(styles.badge, 'pointer-events-none absolute')}>
             <MosaicVisitedBadge id={visitedId} />
           </span>
         ) : null}

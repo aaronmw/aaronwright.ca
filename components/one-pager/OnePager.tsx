@@ -1,6 +1,8 @@
 'use client'
 
+import { cn } from '@/lib/cn'
 import Image from 'next/image'
+import { controlStyle } from '@/lib/accentColors'
 import { aboutPortrait, heroPortraitMask } from '@/lib/aboutPortrait'
 import {
   useEffect,
@@ -23,6 +25,7 @@ import {
   galleryMediaActive,
   defaultCardSettings,
   defaultPhaseTransitionSeconds,
+  defaultOpeningRevealSeconds,
   redesignHoverRamp,
   type GalleryMediaMode,
   type GallerySettings,
@@ -45,7 +48,7 @@ import { ProjectCaption, type ProjectCaptionContent } from './ProjectCaption'
 import { defaultElasticSlideGap, sectionPaddingField } from './cardPreferences'
 import { introHeadline } from './introCopy'
 import { onePagerTheme, type OnePagerTheme } from './themes'
-import { observeStickyIdentity } from './stickyIdentity'
+import { headerEntranceTiming, heroTextFadeTiming, observeStickyIdentity } from './stickyIdentity'
 import { observeOnePagerTheme } from './scrollTheme'
 import { observeSectionNavigation, sectionNavigationProps } from './sectionNavigation'
 import {
@@ -68,10 +71,10 @@ type RenderCaption = (
 
 function HeaderIdentity({ compact = false }: { compact?: boolean }) {
   return (
-    <div className={styles.identity} data-one-pager-hero-content={compact ? undefined : true}>
-      <PortfolioLogoMark className={styles.logo} />
-      <PortfolioAboutName as="h1" className={styles.name} />
-      <PortfolioProfessionalTitle className={styles.role} />
+    <div className={cn(styles.identity, 'grid justify-items-center text-center', !compact && 'box-border py-section')} data-one-pager-hero-content={compact ? undefined : true}>
+      <PortfolioLogoMark className={cn(styles.logo, 'text-portfolio-accent-decoration')} />
+      <PortfolioAboutName as="h1" className={cn(styles.name, 'max-w-full min-w-0 text-display-heading leading-[1.15] font-heading text-balance text-portfolio-text uppercase')} />
+      <PortfolioProfessionalTitle className={cn(styles.role, 'mt-stroke-double w-full text-[clamp(1rem,2vw,1.25rem)] leading-normal font-normal text-balance text-portfolio-text')} />
     </div>
   )
 }
@@ -95,18 +98,22 @@ export function OnePagerIntro({
   return (
     <header
       id="about"
-      className={styles.intro}
+      className={cn(styles.intro, 'col-span-full grid min-w-0 grid-cols-subgrid')}
     >
       <section
-        className={styles.hero}
+        className={cn(styles.hero, 'relative col-span-full grid grid-cols-subgrid items-center overflow-y-clip')}
         {...sectionNavigationProps}
         aria-label="Introduction"
         data-one-pager-hero
         {...hero}
-        style={{ '--one-pager-portrait-mask': heroPortraitMask } as CSSProperties}
+        style={{
+          '--one-pager-portrait-mask': heroPortraitMask,
+          [heroTextFadeTiming.property]: `${heroTextFadeTiming.seconds}s`,
+          [headerEntranceTiming.property]: `${headerEntranceTiming.seconds}s`,
+        } as CSSProperties}
       >
         <div
-          className={styles.heroPortrait}
+          className={cn(styles.heroPortrait, 'absolute h-full w-1/2')}
           style={{ '--portrait-hover': `url("${aboutPortrait.hoverSrc}")` } as CSSProperties}
         >
           <Image
@@ -119,23 +126,23 @@ export function OnePagerIntro({
             unoptimized
           />
         </div>
-        <div className={styles.heroColumn}>
-          <div className={styles.heroHeading} data-one-pager-hero-stack>
+        <div className={cn(styles.heroColumn, 'flex min-w-0 flex-col self-stretch')}>
+          <div className={cn(styles.heroHeading, 'pointer-events-none flex-none')} data-one-pager-hero-stack>
             <HeaderIdentity />
           </div>
-          <div ref={anchor} className={styles.stickyAnchor} aria-hidden="true" />
+          <div ref={anchor} className="pointer-events-none w-px flex-1" aria-hidden="true" />
         </div>
         <div className={styles.identityBar} data-one-pager-compact-bar>
           <HeaderIdentity compact />
         </div>
         <DisplayModeControl />
       </section>
-      <section className={styles.headline} {...headline} {...sectionNavigationProps} aria-label="Headline">
+      <section className={cn(styles.headline, 'relative isolate col-span-full box-border grid min-h-[25vh] w-full content-center py-section text-center text-section-heading leading-tight font-heading tracking-normal text-balance')} {...headline} {...sectionNavigationProps} aria-label="Headline">
         {headlineEditor ?? (
           <PortfolioMarkdown>{introHeadline}</PortfolioMarkdown>
         )}
       </section>
-      <section className={styles.biography} {...biographySection} {...sectionNavigationProps} aria-label="Biography">
+      <section className={cn(styles.biography, 'col-span-full box-border grid min-h-[60vh] min-w-0 grid-cols-subgrid content-center py-section')} {...biographySection} {...sectionNavigationProps} aria-label="Biography">
         <PortfolioBiography markdown={biography} editor={biographyEditor}>
           <PortfolioAboutLinks compact />
         </PortfolioBiography>
@@ -196,7 +203,7 @@ function OnePagerRows({
   return (
     <section
       ref={root}
-      className={styles.projects}
+      className={cn(styles.projects, 'col-span-full grid min-w-0 grid-cols-subgrid gap-y-0 pt-section')}
       data-redesign-hover={
         (settings.redesignHoverAnimation && settings.hoverTravel > 0 && !locked) || undefined
       }
@@ -218,12 +225,12 @@ function OnePagerRows({
       <h2
         {...heading}
         id="one-pager-projects-title"
-        className={styles.projectsTitle}
+        className={cn(styles.projectsTitle, 'col-span-full mx-0 mt-0 mb-3 text-center text-section-heading leading-[1.15] font-heading text-balance')}
         {...sectionNavigationProps}
       >
         <PageText field="projectsHeading" />
       </h2>
-      <nav className={styles.projectTypeNav} aria-label="Project types">
+      <nav className={cn(styles.projectTypeNav, 'sticky z-2 flex w-screen items-center overflow-x-auto')} aria-label="Project types">
         {groups.map(({ group, members }) => (
           <PortfolioActionLink
             key={group.id}
@@ -236,15 +243,15 @@ function OnePagerRows({
           </PortfolioActionLink>
         ))}
       </nav>
-      <div className={styles.projectList}>
+      <div className={cn(styles.projectList, 'col-span-full grid min-w-0 grid-cols-subgrid')}>
         {groups.map(({ group, members }) => (
           <div
             key={group.id}
-            className={styles.projectGroup}
+            className="col-span-full grid min-w-0 grid-cols-subgrid"
             role="group"
             aria-labelledby={group.id}
           >
-            <span id={group.id} className={styles.projectGroupAnchor} tabIndex={-1}>
+            <span id={group.id} className={cn(styles.projectGroupAnchor, 'col-span-full self-center overflow-clip')} tabIndex={-1}>
               {group.title}
             </span>
             {members.map(({ project, index }) => {
@@ -258,7 +265,7 @@ function OnePagerRows({
                 <ProjectSection
                   key={id}
                   projectId={id}
-                  className={styles.project}
+                  className={cn(styles.project, 'col-span-full box-border grid min-h-[60vh] min-w-0 grid-cols-subgrid content-center items-center gap-y-project-gap py-section')}
                   style={
                     {
                       ...project.accentStyle,
@@ -287,7 +294,7 @@ function OnePagerRows({
                   data-caption-side={index % 2 === 0 ? 'right' : 'left'}
                   aria-labelledby={titleId}
                 >
-                  <div className={styles.caption}>
+                  <div className={cn(styles.caption, 'grid min-w-0 grid-cols-1 gap-y-logo text-copy leading-copy font-copy')}>
                     <ProjectCaption
                       project={project}
                       category={group.title}
@@ -297,7 +304,7 @@ function OnePagerRows({
                       summaryId={summaryId}
                     />
                   </div>
-                  <div className={styles.media}>
+                  <div className={cn(styles.media, 'grid min-w-0 justify-items-center justify-self-center')}>
                     <GalleryCard
                       project={project}
                       tabIndex={-1}
@@ -335,6 +342,9 @@ function OnePagerRows({
 
 export function OnePager({
   projects,
+  introLight,
+  introDark,
+  introAccent,
   themeOverrides,
   galleryTitle,
   biography,
@@ -345,7 +355,7 @@ export function OnePager({
   dividerAngle,
   dividerHitboxWidth,
   phaseTransitionSeconds = defaultPhaseTransitionSeconds,
-  openingRevealSeconds,
+  openingRevealSeconds = defaultOpeningRevealSeconds,
   toolbar,
   elasticSlideGap = defaultElasticSlideGap,
   sidebarBranches,
@@ -357,6 +367,9 @@ export function OnePager({
   headlineEditor,
   biographyEditor,
 }: OnePagerProps & {
+  introLight?: string
+  introDark?: string
+  introAccent?: string
   themeOverrides?: Record<string, OnePagerTheme>
   panelLoading?: boolean
   sectionPadding?: number
@@ -384,10 +397,10 @@ export function OnePager({
     const theme = themeOverrides?.[id] ?? onePagerTheme(id)
     return [id, theme.background, theme.text].join('/')
   }).join('|')
-  const observeTheme = useEffectEvent((element: HTMLElement) => observeOnePagerTheme(element, themeOverrides))
+  const observeTheme = useEffectEvent((element: HTMLElement) => observeOnePagerTheme(element, themeOverrides, introLight, introDark))
   useLayoutEffect(() => {
     if (surface.current) return observeTheme(surface.current)
-  }, [scrollStops])
+  }, [scrollStops, introLight, introDark])
   useEffect(() => {
     const main = surface.current?.querySelector('main')
     if (main) return observeSectionNavigation(main)
@@ -395,10 +408,13 @@ export function OnePager({
   return (
     <div
       ref={surface}
-      className={styles.surface}
+      className={cn(styles.surface, 'isolate overflow-x-clip')}
       style={
         {
+          ...(introAccent && controlStyle(introAccent)),
           '--one-pager-section-padding': `${sectionPadding}px`,
+          '--gallery-phase-duration': `${phaseTransitionSeconds}s`,
+          '--gallery-opening-duration': `${openingRevealSeconds}s`,
           '--gallery-thickness': `${settings.thickness}px`,
           '--gallery-tilt': `${settings.tilt}deg`,
           '--gallery-hover-scale': settings.hoverScale,
@@ -406,11 +422,11 @@ export function OnePager({
         } as CSSProperties
       }
     >
-      <div className={styles.projectGlow} data-one-pager-glow aria-hidden="true" />
+      <div className={cn(styles.projectGlow, 'pointer-events-none fixed inset-0 h-screen w-screen opacity-0 mix-blend-overlay')} data-one-pager-glow aria-hidden="true" />
       <ExperimentGallery
         projects={projects}
         galleryTitle={galleryTitle}
-        className={styles.page}
+        className={cn(styles.page, 'mx-auto box-border grid w-full max-w-content px-page text-portfolio-text')}
         panelLoading={panelLoading}
         prepareRouteProject={positionOnePagerProject}
         toolbar={toolbar}

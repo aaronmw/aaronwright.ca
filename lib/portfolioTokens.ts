@@ -9,9 +9,56 @@ export const portfolioGeometry = {
   navigationSlotPx: 52,
 } as const
 
+// Numeric inputs are also the development panel's reset values.
+export const designSizes = {
+  '--input-height': [inputHeightPx, 'px'],
+  '--portfolio-content-width': [80, 'rem'],
+  '--one-pager-card-size': [60, 'vmin'],
+  '--portfolio-gutter-min': [18, 'px'],
+  '--portfolio-gutter-fluid': [3.5, 'vw'],
+  '--portfolio-gutter-max': [45, 'px'],
+  '--portfolio-project-gap': [36, 'px'],
+  '--portfolio-copy-size': [1.125, 'rem'],
+  '--portfolio-copy-leading': [1.6, ''],
+  '--portfolio-bio-leading': [1.65, ''],
+  '--portfolio-copy-weight': [400, ''],
+  '--portfolio-heading-weight': [700, ''],
+  '--portfolio-project-min': [1.5, 'rem'],
+  '--portfolio-project-fluid': [2.5, 'vw'],
+  '--portfolio-project-max': [2, 'rem'],
+  '--portfolio-section-min': [1.5, 'rem'],
+  '--portfolio-section-fluid': [3.5, 'vw'],
+  '--portfolio-section-max': [2.5, 'rem'],
+  '--portfolio-display-min': [2, 'rem'],
+  '--portfolio-display-fluid': [5, 'vw'],
+  '--portfolio-display-max': [3.5, 'rem'],
+} as const
+
 // Milliseconds are the source of truth. Keep distinct animation roles tunable.
 export const portfolioMotion = {
   feedback: 150,
+  press: 90,
+  release: 360,
+  cancelPress: 120,
+  gallery: 400,
+  cursorTravel: 650,
+  cursorDissolve: 300,
+  playbackTempo: 1000,
+  dockMask: 500,
+  appearancePosition: 220,
+  notesFade: 200,
+  regionReveal: 750,
+  playbackFlash: 2400,
+  playbackFlashReduced: 2000,
+  snake: 1200,
+  headerExit: 300,
+  headerPart: 600,
+  headerStagger: 200,
+  entranceTravel: 650,
+  entranceStagger: 85,
+  entranceCorners: 180,
+  entranceHold: 500,
+  entranceFill: 90,
   mosaicLogo: 450,
   mosaicMediaReveal: 350,
   menuHover: 140,
@@ -73,20 +120,38 @@ export const portfolioLayers = {
   tooltip: 100000,
 } as const
 
-export const portfolioMotionSeconds = Object.fromEntries(
-  Object.entries(portfolioMotion).map(([name, milliseconds]) => [
-    name,
-    milliseconds / 1000,
-  ]),
-) as Record<keyof typeof portfolioMotion, number>
+export type MotionName = keyof typeof portfolioMotion
+
+export function motionProperty(
+  name: MotionName,
+): `--portfolio-motion-${string}` {
+  return `--portfolio-motion-${tokenName(name)}`
+}
+
+// Read only the authored inline token or its preview at the start of an effect.
+// No computed-style flush or dependency on the editor in production.
+export function motionMs(name: MotionName) {
+  if (typeof document !== 'undefined') {
+    const raw = document.documentElement?.style?.getPropertyValue(
+      motionProperty(name),
+    )
+    if (raw && /^\d+(?:\.\d+)?ms$/.test(raw)) return parseFloat(raw)
+  }
+  return portfolioMotion[name]
+}
 
 function tokenName(name: string) {
-  return name.replace(/[A-Z]/g, character => `-${character.toLowerCase()}`)
+  return name.replace(/[A-Z]/g, (character) => `-${character.toLowerCase()}`)
 }
 
 // Render once on <html>; portals inherit the same tokens as the main portfolio.
 export const portfolioTokenStyle = {
-  '--input-height': `${portfolioGeometry.inputHeightPx}px`,
+  ...Object.fromEntries(
+    Object.entries(designSizes).map(([name, [value, unit]]) => [
+      name,
+      `${value}${unit}`,
+    ]),
+  ),
   '--logo-stroke-width': 'calc(var(--input-height) / 5)',
   '--portfolio-logo-size': 'var(--input-height)',
   '--portfolio-logo-half': 'calc(var(--portfolio-logo-size) / 2)',
@@ -94,7 +159,7 @@ export const portfolioTokenStyle = {
   '--portfolio-navigation-content-size': `${portfolioGeometry.navigationSlotPx}px`,
   ...Object.fromEntries(
     Object.entries(portfolioMotion).map(([name, milliseconds]) => [
-      `--portfolio-motion-${tokenName(name)}`,
+      motionProperty(name as MotionName),
       `${milliseconds}ms`,
     ]),
   ),

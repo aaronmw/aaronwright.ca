@@ -23,28 +23,14 @@
   --row-spacing: max(0px, var(--viewer-spacing) - 2 * var(--row-leading));
   --row-trailing: calc(var(--row-leading) + var(--row-spacing));
   --dock-bottom: max(env(safe-area-inset-bottom), var(--viewer-spacing) - var(--row-trailing));
-  --drawer-duration: var(--portfolio-motion-viewer-chrome, 240ms);
+  --drawer-duration: var(--portfolio-motion-viewer-chrome);
   --one-pager-project-muted: var(--portfolio-text-dimmed);
   --one-pager-project-light: var(--portfolio-text);
-  display: grid;
   grid-template: auto minmax(0, 1fr) / var(--project-dock-expanded-width, 100%);
-  justify-content: end;
-  width: 100%;
-  height: 100%;
-  min-width: 0;
-  min-height: 0;
-  overflow: clip;
-  background: var(--portfolio-surface);
-  color: var(--portfolio-text);
-  text-align: start;
-  user-select: text;
   touch-action: pan-y pinch-zoom;
-  pointer-events: auto;
 }
 
 .titleBar {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
   /* Split the caption gap between the fixed title and scrolling summary. */
   padding-block: var(--viewer-spacing) var(--portfolio-logo-half);
 }
@@ -63,18 +49,14 @@
 }
 
 .scroll {
-  min-width: 0;
-  min-height: 0;
   margin-block-end: var(--dock-bottom);
-  overflow: auto;
-  overscroll-behavior: contain;
   scroll-padding-block: var(--dock-fade-depth, 0px);
   mask-image: linear-gradient(to bottom,
     var(--dock-mask-top, black), black var(--dock-fade-depth, 0px),
     black calc(100% - var(--dock-fade-depth, 0px)), var(--dock-mask-bottom, black));
   opacity: 1;
   transition: opacity var(--drawer-duration),
-    --dock-mask-top 500ms ease-in-out, --dock-mask-bottom 500ms ease-in-out;
+    --dock-mask-top var(--portfolio-motion-dock-mask) ease-in-out, --dock-mask-bottom var(--portfolio-motion-dock-mask) ease-in-out;
 }
 .scroll[data-overflow-top] {
   --dock-mask-top: transparent;
@@ -180,13 +162,9 @@
   align-content: space-between;
 }
 .copy {
-  display: grid;
-  gap: var(--viewer-spacing);
   padding-block: var(--portfolio-logo-half)
     max(0px, var(--viewer-spacing) - var(--row-leading));
   overflow-wrap: anywhere;
-  font-size: 1.125rem;
-  line-height: 1.6;
 }
 .copy > :first-child,
 .note > :global(.portfolio-markdown) {
@@ -199,11 +177,6 @@
 .copy > [data-button-face] {
   margin: 0;
 }
-.header {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
 .slides {
   --node-axis: var(--dock-padding-start);
   /* Center the child toggle in one full gutter between the spine and its text. */
@@ -215,9 +188,6 @@
   --tree-accent: color-mix(in srgb, var(--portfolio-accent) 55%, currentColor);
   --tree-color: color-mix(in srgb, var(--tree-accent) var(--branch-opacity, 10%), transparent);
   --tree-line: var(--dot) dotted var(--tree-color);
-  position: relative;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
   /* Each heading spans two equal tracks. Its body occupies the third. */
   grid-template-rows: repeat(var(--slide-count), auto auto auto);
 }
@@ -225,8 +195,6 @@
   --child-axis: calc(var(--node-axis) + var(--branch-step));
   --child-inset: calc(var(--row-inset) + var(--branch-step));
   --child-stroke: var(--dot);
-  position: relative;
-  display: grid;
   grid-template: auto auto auto / minmax(0, 1fr);
 }
 .slides > .drawer {
@@ -241,13 +209,8 @@
   --child-stroke: 0px;
 }
 .singleHeading {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-content: center;
-  min-height: var(--input-height);
   margin: 0 0 var(--row-spacing);
   padding-inline: var(--dock-padding-start) var(--dock-padding-end);
-  font-weight: 700;
   overflow-wrap: anywhere;
 }
 /* Both the disclosure button and its editing span use the authored label casing. */
@@ -355,20 +318,10 @@
   --fa-primary-color: var(--viewer-action-hover-ink);
   --fa-secondary-color: var(--viewer-action-hover);
 }
-.heading {
-  flex: 1 1 auto;
-  min-width: 0;
-  margin: 0;
-}
 .slides:has(> .drawer > .reveal:not([inert])) .trigger:is([aria-expanded='false'], [data-expanded='false']):not(:hover, :focus-visible) {
   color: var(--portfolio-text-dimmed);
 }
 .trigger {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.65em;
-  width: 100%;
   min-height: calc(var(--input-height) + var(--row-spacing));
   box-sizing: border-box;
   cursor: pointer;
@@ -377,9 +330,6 @@
   border-block-end: var(--row-spacing) solid var(--portfolio-surface);
   background: transparent;
   color: inherit;
-  font: inherit;
-  font-weight: 700;
-  text-align: start;
   overflow-wrap: anywhere;
 }
 .trigger[data-button-face] {
@@ -423,13 +373,6 @@ button.trigger:has(> .rowCaption) .drawerText {
   overflow-x: auto;
   scrollbar-width: none;
 }
-.rowCaption {
-  justify-self: end;
-  font-size: 0.75rem;
-  font-weight: 400;
-  color: var(--portfolio-text-dimmed);
-  white-space: nowrap;
-}
 .trigger:is(:hover, :focus-visible) .rowCaption {
   color: color-mix(in srgb, currentColor 80%, var(--node-background));
 }
@@ -444,17 +387,12 @@ button.trigger:has(> .rowCaption) .drawerText {
   transform: rotate(90deg);
 }
 .reveal {
-  display: grid;
   grid-template-rows: 1fr;
   transition: grid-template-rows var(--drawer-duration), opacity var(--drawer-duration);
 }
 .reveal[inert] {
   grid-template-rows: 0fr;
   opacity: 0;
-}
-.clip {
-  min-height: 0;
-  overflow: hidden;
 }
 .reveal:not([inert]) > .clip {
   overflow: visible;
@@ -467,7 +405,6 @@ button.trigger:has(> .rowCaption) .drawerText {
 .note {
   padding-inline: var(--row-inset) var(--dock-padding-end);
   padding-block: max(0px, var(--row-leading) - var(--above-x-height)) var(--row-trailing);
-  line-height: 1.6;
   overflow-wrap: anywhere;
 }
 /* A button has solid edges. Only discount leading where the note starts

@@ -1,3 +1,4 @@
+import { motionMs } from '@/lib/portfolioTokens'
 import type { MosaicRect } from './types'
 
 export type MosaicEntranceOrigin = { x: number; y: number; size: number }
@@ -11,11 +12,11 @@ export type MosaicTileEntrance = {
 }
 
 export const MOSAIC_ENTRANCE_TIMING = {
-  travel: 650,
-  stagger: 85,
-  corners: 180,
-  hold: 500,
-  fill: 90,
+  get travel() { return motionMs('entranceTravel') },
+  get stagger() { return motionMs('entranceStagger') },
+  get corners() { return motionMs('entranceCorners') },
+  get hold() { return motionMs('entranceHold') },
+  get fill() { return motionMs('entranceFill') },
 } as const
 
 export const MOSAIC_ENTRANCE_EASING = {

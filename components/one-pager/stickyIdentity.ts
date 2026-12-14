@@ -1,3 +1,4 @@
+import { motionMs } from '@/lib/portfolioTokens'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { gsap } from '../mosaic/motion'
 
@@ -40,11 +41,11 @@ export function observeStickyIdentity(anchor: HTMLElement) {
       '--identity-opacity': 0, duration: heroTextFadeTiming.seconds, ease: 'none', paused: true,
     }).progress(wantsHeader ? 1 : 0)
     const entrance = gsap.fromTo(parts, { '--identity-drop': 1 }, {
-      '--identity-drop': 0, duration: 0.6, stagger: 0.2, ease: 'power1.out', paused: true,
+      '--identity-drop': 0, duration: motionMs('headerPart') / 1000, stagger: motionMs('headerStagger') / 1000, ease: 'power1.out', paused: true,
       onComplete: () => hero.removeAttribute('data-header-entering'),
     })
     const exit = gsap.fromTo(bar, { '--header-exit': 0 }, {
-      '--header-exit': 1, duration: 0.3, ease: 'power1.inOut', paused: true,
+      '--header-exit': 1, duration: motionMs('headerExit') / 1000, ease: 'power1.inOut', paused: true,
       onComplete: () => {
         setStuck(false)
         hero.removeAttribute('data-header-entering')
@@ -77,8 +78,9 @@ export function observeStickyIdentity(anchor: HTMLElement) {
       }
       if (!stuck) {
         entrance.pause()
-        if (immediate) exit.pause().progress(1)
-        else exit.play()
+        const exitSeconds = motionMs('headerExit') / 1000
+        if (immediate || !exitSeconds) exit.pause().progress(1)
+        else exit.duration(exitSeconds).play()
         return
       }
       if (!setStuck(true)) {

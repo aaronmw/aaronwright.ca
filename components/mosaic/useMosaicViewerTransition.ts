@@ -11,7 +11,7 @@ import type { ControllerRef } from 'yet-another-react-lightbox'
 import { flushSync } from 'react-dom'
 import type { OpeningSweep } from '../gallery/openingSweep'
 import { captureComparisonSurface } from '../comparison/snapshot'
-import { portfolioMotion } from '@/lib/portfolioTokens'
+import { motionMs } from '@/lib/portfolioTokens'
 import { isTuningPopupTarget } from '../one-pager/tuningTargets'
 import { gsap, mosaicEase, seconds } from './motion'
 import { createViewerMotion } from './viewerMotion'
@@ -492,13 +492,11 @@ export function useMosaicViewerTransition(
     busy.current = true
     setPhase('opening')
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
-    if (reduce || latest.current.directPortal) {
+    const duration = motionMs(origin ? 'viewerTransform' : 'viewerFade')
+    if (reduce || !duration || latest.current.directPortal) {
       await finishOpen(token)
       return
     }
-    const duration = origin
-      ? portfolioMotion.viewerTransform
-      : portfolioMotion.viewerFade
     if (media.video || media.comparison || (props.dockedDetails && origin)) {
       await waitForViewerVisual(viewer, token)
       if (!valid(token) || closing.current) return
@@ -666,19 +664,17 @@ export function useMosaicViewerTransition(
     const token = generation.current
     viewer.querySelectorAll('video').forEach(video => video.pause())
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
-    if (reduce) {
-      finishExit()
-      return
-    }
     const canTransform =
       target &&
       source &&
       (latest.current.projectSlides || latest.current.index === 0) &&
       rect.width > 0 &&
       target.media.width > 0
-    const duration = canTransform
-      ? portfolioMotion.viewerTransform
-      : portfolioMotion.viewerFade
+    const duration = motionMs(canTransform ? 'viewerTransform' : 'viewerFade')
+    if (reduce || !duration) {
+      finishExit()
+      return
+    }
     const next = source
       ? await makeLayer(
           source,

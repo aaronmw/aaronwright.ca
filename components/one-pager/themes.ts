@@ -1,3 +1,4 @@
+import { portfolioImagePalette, portfolioSurfaceColors } from '@/lib/portfolioPalette'
 import { contrastInk, controlTint, shade } from '@/lib/accentColors'
 import type { ProjectAccentStyle } from '../mosaic/types'
 
@@ -9,8 +10,8 @@ export type OnePagerTheme = {
 }
 
 export const onePagerIntroTheme: OnePagerTheme = {
-  background: '#ffffff',
-  text: '#0c0a09',
+  background: portfolioSurfaceColors.light,
+  text: portfolioImagePalette.background,
   muted: '#78716c',
 }
 

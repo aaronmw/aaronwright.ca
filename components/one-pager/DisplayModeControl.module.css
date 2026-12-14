@@ -1,10 +1,8 @@
 .control {
   --mode-right: var(--one-pager-mode-inset, var(--mosaic-viewer-right));
   --mode-top: var(--one-pager-mode-inset, var(--mosaic-viewer-top));
-  position: fixed;
   top: var(--mode-top);
   right: var(--mode-right);
-  z-index: 4;
 }
 .control[data-viewer] {
   --mode-right: calc(var(--mosaic-viewer-right) + var(--input-height));
@@ -21,11 +19,7 @@
   }
 }
 .segments {
-  position: fixed;
   inset: var(--mode-top) var(--mode-right) auto auto;
-  margin: 0;
-  padding: 0;
-  border: 0;
   background: var(--viewer-action-fill, var(--portfolio-surface));
   color: var(--viewer-action-ink, var(--portfolio-text));
   box-shadow: 0 0 0 1px var(--portfolio-border);
@@ -39,6 +33,6 @@
 
 @media (prefers-reduced-motion: no-preference) {
   :global([data-one-pager-hero]) :is(.control, .segments) {
-    transition: top 220ms ease-out, right 220ms ease-out;
+    transition: top var(--portfolio-motion-appearance-position) ease-out, right var(--portfolio-motion-appearance-position) ease-out;
   }
 }

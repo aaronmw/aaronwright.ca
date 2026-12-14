@@ -23,7 +23,7 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .viewerControls[data-controls-ready] {
-    transition: --mosaic-chrome-opacity var(--portfolio-motion-viewer-chrome, 240ms) ease-out;
+    transition: --mosaic-chrome-opacity var(--portfolio-motion-viewer-chrome) ease-out;
   }
 }
 

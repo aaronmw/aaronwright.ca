@@ -46,34 +46,9 @@
 }
 
 .imageDialog {
-  position: fixed;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  max-width: none;
-  max-height: none;
-  padding: 0;
-  margin: 0;
-  border: 0;
   background-color: var(--portfolio-surface);
   background-image: var(--portfolio-project-glow);
   background-blend-mode: overlay;
-}
-
-.zoomImage {
-  position: relative;
-  display: grid;
-  place-items: center;
-}
-.zoomButton {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  cursor: zoom-in;
 }
 .zoomButton[data-zoomed] {
   cursor: zoom-out;
@@ -108,66 +83,32 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .root.withBottomControls :global(.yarl__container) {
-    transition: bottom var(--portfolio-motion-viewer-chrome, 240ms) ease;
+    transition: bottom var(--portfolio-motion-viewer-chrome) ease;
   }
 }
 .root.withBottomControls:has(.blurb) :global(.yarl__container) {
   touch-action: auto;
 }
-.slideNavigation {
-  z-index: 1;
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-}
 .bottomBar {
-  position: absolute;
   bottom: var(--slide-strip-bottom);
   left: var(--mosaic-viewer-left);
   right: var(--mosaic-viewer-right);
-  display: grid;
   grid-template-columns: minmax(max-content, 1fr) minmax(0, max-content) minmax(max-content, 1fr);
-  align-items: center;
-  column-gap: var(--logo-stroke-width);
 }
 .button[aria-pressed='true'] {
   box-shadow: inset 0 -3px currentColor;
 }
 .thumbnails {
-  position: relative;
-  display: flex;
-  min-width: 0;
   gap: calc(var(--viewer-spacing) / 2);
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
   padding: var(--thumbnail-ring-space);
-  pointer-events: auto;
-  touch-action: pan-x;
 }
 .thumbnail {
   composes: filled from '../portfolio/presentation/PortfolioButtonHover.module.css';
-  position: relative;
-  display: grid;
-  place-items: center;
-  flex: none;
-  box-sizing: content-box;
-  min-width: var(--input-height);
-  min-height: var(--input-height);
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  cursor: pointer;
-  transition: background-color var(--portfolio-motion-feedback, 150ms);
+  transition: background-color var(--portfolio-motion-feedback);
 }
 .thumbnailMarker {
-  position: absolute;
   inset-block: var(--thumbnail-ring-space);
-  left: 0;
-  pointer-events: none;
-  box-sizing: content-box;
   margin: -1px;
-  background: var(--portfolio-accent-decoration);
   border: 1px solid white;
   outline: var(--logo-stroke-width) solid var(--portfolio-accent-decoration);
 }
@@ -176,7 +117,7 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .thumbnailMarker {
-    transition: border-color var(--portfolio-motion-feedback, 150ms) ease-out;
+    transition: border-color var(--portfolio-motion-feedback) ease-out;
   }
 }
 .thumbnail:focus-visible {
@@ -191,8 +132,6 @@
   cursor: default;
 }
 .thumbnailMedia {
-  display: block;
-  margin: auto;
   aspect-ratio: var(--thumbnail-ratio);
   /* Fit the artwork inside the existing button, including tall comparisons. */
   width: max(var(--input-height), calc(var(--slide-thumbnail-height) * var(--thumbnail-ratio)));
@@ -203,11 +142,6 @@
   height: 100%;
   object-fit: contain;
 }
-.previousSlide,
-.nextSlide {
-  display: flex;
-  min-width: var(--input-height);
-}
 .bottomBar .button {
   pointer-events: auto;
 }
@@ -215,12 +149,6 @@
   --disabled-control-fill: var(--viewer-button-fill);
   opacity: 0.3;
   pointer-events: none;
-}
-.previousSlide {
-  justify-self: end;
-}
-.nextSlide {
-  justify-self: start;
 }
 @media (prefers-reduced-motion: reduce) {
   .thumbnail {
@@ -251,19 +179,11 @@
 .button {
   composes: filled from '../portfolio/presentation/PortfolioButtonHover.module.css';
   --viewer-button-fill: var(--viewer-action-fill, var(--portfolio-surface-translucent));
-  font-weight: 700;
-  min-width: var(--input-height);
-  width: max-content;
-  height: var(--input-height);
-  flex-shrink: 0;
-  padding: 0;
-  border: 0;
   color: var(--viewer-action-ink, var(--portfolio-text));
   background: var(--viewer-button-fill);
-  cursor: pointer;
   transition:
-    opacity var(--portfolio-motion-feedback, 150ms),
-    background-color var(--portfolio-motion-feedback, 150ms);
+    opacity var(--portfolio-motion-feedback),
+    background-color var(--portfolio-motion-feedback);
 }
 
 .button:where(:disabled) {
@@ -329,29 +249,18 @@
 
 .videoControls {
   --mosaic-video-controls-left: var(--mosaic-viewer-left);
-  position: absolute;
-  z-index: 1;
   left: var(--mosaic-video-controls-left);
   right: var(--mosaic-viewer-right);
   bottom: var(--mosaic-viewer-bottom);
-  display: flex;
-  height: var(--input-height);
-  pointer-events: none;
 }
 
 .videoPlaybackFlash {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  pointer-events: none;
   color: var(--media-overlay-ink);
-  animation: videoPlaybackFlash 2400ms linear both;
+  animation: videoPlaybackFlash var(--portfolio-motion-playback-flash) linear both;
 }
 
 .videoPlaybackIcon {
   font-size: 20vh;
-  line-height: 1;
 }
 
 /* The centered replay action uses the same glyph scale as playback feedback. */
@@ -384,7 +293,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .videoPlaybackFlash {
-    animation: videoPlaybackFlashReduced 2s step-end both;
+    animation: videoPlaybackFlashReduced var(--portfolio-motion-playback-flash-reduced) step-end both;
   }
 }
 
@@ -395,15 +304,6 @@
   to {
     opacity: 0;
   }
-}
-.videoPlayPause {
-  pointer-events: auto;
-}
-.videoScrubber {
-  position: relative;
-  flex: 1;
-  min-width: 0;
-  pointer-events: auto;
 }
 /* Leave the playback strip its full width when it occupies the bottom row. */
 .root:not(.withBottomControls):has(.videoControls) {
@@ -429,18 +329,11 @@
   touch-action: none;
 }
 .blurbLayer {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  display: grid;
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
-  align-items: start;
-  justify-items: start;
   padding: calc(var(--mosaic-viewer-top) + var(--portfolio-logo-size) + var(--viewer-spacing))
     var(--mosaic-viewer-right)
     calc(var(--mosaic-viewer-bottom) + var(--portfolio-logo-size) + var(--viewer-spacing))
     var(--mosaic-viewer-left);
-  pointer-events: none;
   opacity: 0;
   visibility: hidden;
 }
@@ -460,27 +353,14 @@
 .blurb {
   --portfolio-text-body: var(--portfolio-text);
   --portfolio-accent: var(--portfolio-accent-decoration);
-  position: relative;
-  z-index: 1;
   grid-area: 1 / 1;
-  display: flex;
-  flex-direction: column;
-  width: 100%;
   max-width: 48ch;
-  min-height: 0;
   max-height: 100%;
-  padding: 0;
   border: var(--logo-stroke-width) solid var(--portfolio-accent-decoration);
-  background: var(--portfolio-surface);
-  color: var(--portfolio-text);
-  font-size: 16px;
   line-height: 1.625;
-  text-align: left;
   text-wrap: pretty;
   overflow-wrap: anywhere;
-  user-select: text;
   touch-action: pan-y pinch-zoom;
-  pointer-events: auto;
 }
 .blurbContent {
   min-height: 0;
@@ -542,11 +422,6 @@
 .blurbAnchor {
   grid-area: auto;
 }
-.blurbMinimize {
-  position: absolute;
-  top: 0;
-  right: 0;
-}
 .blurbToggle {
   z-index: 3;
 }
@@ -565,14 +440,6 @@
 }
 .blurbLayer[data-animating] .blurb {
   visibility: visible;
-  pointer-events: none;
-}
-.blurbInk {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: hidden;
   pointer-events: none;
 }
 

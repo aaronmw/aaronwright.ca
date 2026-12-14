@@ -1,5 +1,7 @@
 'use client'
 
+import { cn } from '@/lib/cn'
+import { useMotionMs } from '../portfolio/presentation/PortfolioMotion'
 import { useEffect, useState, type ReactNode, type Ref } from 'react'
 import { PortfolioMarkdown } from '@/components/portfolio/presentation/PortfolioText'
 import styles from './MosaicBlurbContent.module.css'
@@ -16,6 +18,7 @@ function MosaicBlurbContent({
   measureRef?: Ref<HTMLDivElement>
   children?: ReactNode
 }) {
+  const fade = useMotionMs('notesFade')
   const [content, setContent] = useState({
     key: stateKey,
     text: markdown,
@@ -32,18 +35,18 @@ function MosaicBlurbContent({
     if (!content.previous) return
     const timer = setTimeout(
       () => setContent(current => ({ ...current, previous: '' })),
-      200,
+      fade,
     )
     return () => clearTimeout(timer)
-  }, [content.key, content.previous])
+  }, [content.key, content.previous, fade])
   return (
     <div
       ref={measureRef}
-      className={styles.content}
+      className={cn(styles.content, 'relative grid')}
     >
       {content.previous ? (
         <div
-          className={styles.outgoing}
+          className={cn(styles.outgoing, 'pointer-events-none absolute')}
           aria-hidden="true"
           inert
         >

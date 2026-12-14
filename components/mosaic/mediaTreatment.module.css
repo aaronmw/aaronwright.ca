@@ -4,10 +4,6 @@
   filter: grayscale(1);
 }
 
-.clip {
-  display: contents;
-}
-
 .clip :is(img, video, canvas),
 .masked {
   mask-image: var(--mosaic-media-mask, none);

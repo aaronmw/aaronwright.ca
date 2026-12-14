@@ -1,5 +1,6 @@
 'use client'
 
+import { cn } from '@/lib/cn'
 import Image from 'next/image'
 import { preload } from 'react-dom'
 import { PortfolioButton } from '../portfolio/presentation/PortfolioControls'
@@ -178,7 +179,7 @@ function ComparisonControls({
   return (
     <div
       ref={controls}
-      className={styles.controls}
+      className={cn(styles.controls, 'pointer-events-none absolute inset-0')}
       data-viewport={viewport || undefined}
       data-angled={geometry.skew !== 0 || undefined}
       style={
@@ -190,7 +191,7 @@ function ComparisonControls({
     >
       <span
         ref={handle}
-        className={styles.handle}
+        className={cn(styles.handle, 'pointer-events-none absolute top-1/2 z-3 grid place-items-center rounded-none border-0')}
         data-comparison-handle
         data-viewer-chrome={viewport || undefined}
         aria-hidden="true"
@@ -199,7 +200,7 @@ function ComparisonControls({
       </span>
       <input
         ref={input}
-        className={styles.range}
+        className={cn(styles.range, 'pointer-events-auto absolute left-0 z-4 m-0 size-full cursor-ew-resize touch-none appearance-none border-0 bg-transparent p-0')}
         type="range"
         min={bounds.min}
         max={bounds.max}
@@ -225,7 +226,7 @@ function ComparisonStatus({
 }) {
   return (
     <div
-      className={styles.status}
+      className={cn(styles.status, 'absolute inset-0 flex flex-col items-center justify-center gap-[12px] bg-white text-[14px]')}
       role={interactive ? 'status' : undefined}
     >
       {failed ? (
@@ -335,7 +336,7 @@ function ComparisonSurface({
   return (
     <div
       ref={root}
-      className={`${styles.frame} ${className}`}
+      className={cn(styles.frame, 'relative isolate w-full flex-none', className)}
       data-image-comparison
       data-comparison-state={state}
       data-interactive={interactive || undefined}
@@ -359,11 +360,11 @@ function ComparisonSurface({
         } as CSSProperties
       }
     >
-      <div ref={surface} className={styles.surface} data-comparison-surface>
+      <div ref={surface} className={cn(styles.surface, 'absolute inset-0 isolate overflow-hidden')} data-comparison-surface>
         {(['after', 'before'] as const).map(side => (
           <div
             key={side}
-            className={styles.imageLayer}
+            className={cn(styles.imageLayer, 'absolute inset-0 bg-white')}
             data-comparison-side={side}
           >
             <ComparisonImage
@@ -395,7 +396,7 @@ function ComparisonSurface({
           <button
             type="button"
             disabled={disabled}
-            className={styles.openImage}
+            className={cn(styles.openImage, 'absolute w-full cursor-zoom-in border-0 bg-transparent p-0')}
             style={{ aspectRatio: `${comparison[revealedSide].width} / ${comparison[revealedSide].height}` }}
             aria-label={`Open ${revealedSide} image fullscreen`}
             onClick={event => {
@@ -409,7 +410,7 @@ function ComparisonSurface({
           </button>
         )}
       </div>
-      {frameOverlay && state === 'ready' && <div className={styles.overlayMask}>{frameOverlay}</div>}
+      {frameOverlay && state === 'ready' && <div className={cn(styles.overlayMask, 'pointer-events-none absolute inset-0 z-5')}>{frameOverlay}</div>}
       {renderSideOverlay && state === 'ready' && (['before', 'after'] as const).map(side => {
         // The images share a top edge and width. A shorter source leaves blank
         // space below it, outside that side's authorable rectangle.
@@ -418,8 +419,8 @@ function ComparisonSurface({
         const top = (geometry.center - geometry.edgeOffset) / 100
         const bottom = top + 2 * geometry.edgeOffset / 100 * heightFraction
         return (
-          <div key={side} className={styles.overlayMask} data-overlay-side={side}>
-            <div className={styles.overlaySource} style={{ height: `${heightFraction * 100}%` }}>
+          <div key={side} className={cn(styles.overlayMask, 'pointer-events-none absolute inset-0 z-5')} data-overlay-side={side}>
+            <div className="relative w-full" style={{ height: `${heightFraction * 100}%` }}>
               {renderSideOverlay(side, { top, bottom })}
             </div>
           </div>
@@ -441,7 +442,7 @@ function ComparisonSurface({
         />
       ) : null}
       <span
-        className={styles.divider}
+        className={cn(styles.divider, 'pointer-events-none absolute z-2')}
         data-comparison-divider
         aria-hidden="true"
       />

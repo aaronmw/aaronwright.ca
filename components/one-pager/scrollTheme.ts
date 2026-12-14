@@ -2,7 +2,9 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { gsap } from '../mosaic/motion'
 import { onePagerIntroTheme, onePagerTheme, surfaceColors, type OnePagerTheme } from './themes'
 
-export function observeOnePagerTheme(surface: HTMLElement, overrides?: Record<string, OnePagerTheme>) {
+export function observeOnePagerTheme(surface: HTMLElement, overrides?: Record<string, OnePagerTheme>,
+  background = onePagerIntroTheme.background, text = onePagerIntroTheme.text) {
+  const intro = { ...onePagerIntroTheme, background, text }
   gsap.registerPlugin(ScrollTrigger)
   const rows = Array.from(
     surface.querySelectorAll<HTMLElement>('[data-one-pager-project]'),
@@ -45,7 +47,7 @@ export function observeOnePagerTheme(surface: HTMLElement, overrides?: Record<st
         timeline.to(glow, { opacity: 0, duration: end - centre, ease: 'none' }, centre)
       })
     }
-    timeline.set(surface, surfaceColors(onePagerIntroTheme), 0)
+    timeline.set(surface, surfaceColors(intro), 0)
     timeline.set(rows, { '--one-pager-spotlight': 0.7 }, 0)
 
     rows.forEach((row, index) => {
@@ -71,7 +73,7 @@ export function observeOnePagerTheme(surface: HTMLElement, overrides?: Record<st
       const previous =
         index > 0
           ? themes[index - 1]
-          : onePagerIntroTheme
+          : intro
       timeline.fromTo(
         surface,
         surfaceColors(previous),
@@ -97,7 +99,7 @@ export function observeOnePagerTheme(surface: HTMLElement, overrides?: Record<st
 
   const context = gsap.context(() => {
     // Capture original inline values even when refresh replaces timeline children.
-    gsap.set(surface, surfaceColors(onePagerIntroTheme))
+    gsap.set(surface, surfaceColors(intro))
     gsap.set(rows, { '--one-pager-spotlight': 0.7 })
     if (glow) gsap.set(glow, { opacity: 0 })
     timeline = gsap.timeline({ paused: true })

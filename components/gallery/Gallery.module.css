@@ -1,9 +1,6 @@
 .slot {
-  position: relative;
-  flex: none;
   width: calc(var(--gallery-height) * var(--card-ratio));
   height: var(--gallery-height);
-  scroll-snap-align: center;
   perspective: var(--gallery-perspective);
   transition:
     width var(--gallery-duration) ease,
@@ -22,10 +19,6 @@
 }
 
 .plane {
-  position: relative;
-  z-index: 1;
-  width: 100%;
-  height: 100%;
   transform: rotateY(var(--card-angle));
   transition: transform var(--gallery-duration) cubic-bezier(0.22, 0.68, 0, 1);
 }
@@ -33,11 +26,7 @@
 /* Paint the sides behind the flat front so their antialiased edges cannot
    cut a seam across the divider when the card tilts. Both planes tilt together. */
 .extrusion {
-  position: absolute;
-  z-index: 0;
-  inset: 0;
   transform-style: preserve-3d;
-  pointer-events: none;
 }
 
 .slot[data-emphasized] > .plane {
@@ -80,7 +69,6 @@
 .face {
   box-shadow: 0 12px 28px rgb(0 0 0 / 0.12);
   touch-action: pan-x pinch-zoom;
-  user-select: none;
   -webkit-user-drag: none;
 }
 
@@ -233,10 +221,8 @@
 }
 
 .badge {
-  position: absolute;
   inset: 0 var(--frame-inline-inset, 0px);
   transform: translateZ(1px);
-  pointer-events: none;
 }
 
 /* Dim the individual painted faces; group opacity would flatten the solid. */

@@ -1,6 +1,7 @@
 'use client'
 
 import { useRef, useState, type HTMLAttributes } from 'react'
+import { cn } from '@/lib/cn'
 import { mosaicFont } from '@/lib/mosaicFonts'
 import Lightbox, { isImageSlide, type SlideImage, type ZoomRef } from 'yet-another-react-lightbox'
 import Video from 'yet-another-react-lightbox/plugins/video'
@@ -23,7 +24,7 @@ import { hasSlideFilmstrip, projectViewerSlides } from './projectSlides'
 import { useViewerAnnotations } from './ViewerAnnotations'
 import { MosaicViewerChrome, MosaicViewerToolbar } from './MosaicViewerChrome'
 import { useMosaicViewerInput } from './useMosaicViewerInput'
-import { portfolioMotion } from '@/lib/portfolioTokens'
+import { useMotionMs } from '../portfolio/presentation/PortfolioMotion'
 import { useMosaicViewerComparison } from './useMosaicViewerComparison'
 import { prepareNotesClose, type NotesExitHandle } from './notesPresentation'
 
@@ -44,7 +45,7 @@ function viewerClassName(
     open: '',
     closing: styles.closing,
   }
-  return [
+  return cn(
     styles.root,
     theme.scope,
     theme.viewerControls,
@@ -52,12 +53,13 @@ function viewerClassName(
     treatment.surface,
     hasBottomControls && styles.withBottomControls,
     phaseClass[phase],
-  ]
-    .filter(Boolean)
-    .join(' ')
+  )
 }
 
 export function MosaicViewer(props: MosaicViewerProps) {
+  const swipe = useMotionMs('viewerSwipe')
+  const navigate = useMotionMs('viewerNavigation')
+  const zoom = useMotionMs('viewerZoom')
   const { project, index, open } = props
   const [fullscreenImage, setFullscreenImage] = useState<SlideImage | null>(null)
   const [imageZoomed, setImageZoomed] = useState(false)
@@ -169,9 +171,9 @@ export function MosaicViewer(props: MosaicViewerProps) {
       }}
       animation={{
         fade: 0,
-        swipe: reducedMotion ? 0 : portfolioMotion.viewerSwipe,
-        navigation: reducedMotion ? 0 : portfolioMotion.viewerNavigation,
-        zoom: reducedMotion ? 0 : portfolioMotion.viewerZoom,
+        swipe: reducedMotion ? 0 : swipe,
+        navigation: reducedMotion ? 0 : navigate,
+        zoom: reducedMotion ? 0 : zoom,
       }}
       zoom={{
         ref: zoomRef,

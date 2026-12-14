@@ -1,3 +1,4 @@
+import { cn } from '@/lib/cn'
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import type { AnnotationRect } from '../mosaic/annotations'
 import { dragRegion, type Corner, type RegionGesture } from './annotationGeometry'
@@ -104,7 +105,7 @@ export function AnnotationEditorSurface({
   return (
     <div
       ref={surface}
-      className={styles.surface}
+      className={cn(styles.surface, 'pointer-events-auto absolute inset-0 z-1 cursor-crosshair touch-none select-none')}
       data-annotation-editor-surface=""
       data-drawing={drawing || undefined}
       tabIndex={0}
@@ -143,7 +144,7 @@ export function AnnotationEditorSurface({
       }}
     >
       <div
-        className={styles.region}
+        className={cn(styles.region, 'absolute box-border cursor-move')}
         data-annotation-region=""
         aria-hidden="true"
         style={{
@@ -154,7 +155,7 @@ export function AnnotationEditorSurface({
         }}
       >
         {corners.map(corner => (
-          <span key={corner} data-corner={corner} className={styles.handle} />
+          <span key={corner} data-corner={corner} className={cn(styles.handle, 'absolute')} />
         ))}
       </div>
     </div>

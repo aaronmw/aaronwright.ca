@@ -1,4 +1,5 @@
 'use client'
+import { cn } from '@/lib/cn'
 import { useCallback, type ReactNode } from 'react'
 import type { ButtonFace, ButtonIcon } from '@aaronmw/dev-panel/element-tuning'
 import { PortfolioIcon } from './PortfolioIcon'
@@ -51,7 +52,7 @@ function FaceTooltip({ label }: { label: string }) {
   return (
     <span
       ref={bind}
-      className={styles.tooltip}
+      className={cn(styles.tooltip, 'pointer-events-none fixed m-0 border-0')}
       popover="manual"
       role="tooltip"
     >
@@ -90,7 +91,7 @@ export function PortfolioButtonFace({
       authored.weight === icon.weight
     return (
       <span
-        className={styles.slot}
+        className="grid size-face flex-none grid-cols-1 place-items-center"
         data-face-slot={side}
       >
         <PortfolioIcon
@@ -107,7 +108,7 @@ export function PortfolioButtonFace({
       {face.left && slot('left', face.left, leftName)}
       {face.showLabel && (
         <span
-          className={`${styles.label} ${labelClass ?? ''}`}
+          className={cn(styles.label, 'min-w-0 text-start text-nowrap', labelClass)}
           data-copy-label=""
         >
           {labelEditor ?? children ?? label}
@@ -115,7 +116,7 @@ export function PortfolioButtonFace({
       )}
       {face.right && slot('right', face.right, rightName)}
       {!face.showLabel && (labelEditor
-        ? <span className={styles.iconLabelEditor}>{labelEditor}</span>
+        ? <span className={cn(styles.iconLabelEditor, 'absolute inset-0 grid items-center overflow-auto bg-portfolio-surface text-nowrap text-portfolio-text')}>{labelEditor}</span>
         : <FaceTooltip label={label} />)}
     </>
   )
@@ -123,7 +124,7 @@ export function PortfolioButtonFace({
 
 export function faceAttributes(face: ButtonFace, label: string, className = '') {
   return {
-    'className': (styles.surface + ' ' + className).trim(),
+    'className': cn(styles.surface, 'inline-flex items-center gap-0 p-0', className),
     'data-button-face': '',
     'data-leading-icon': face.left ? true : undefined,
     'data-trailing-icon': face.right ? true : undefined,

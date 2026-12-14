@@ -27,6 +27,9 @@ importers:
       '@tailwindcss/postcss':
         specifier: ^4.3.3
         version: 4.3.3
+      clsx:
+        specifier: ^2.1.1
+        version: 2.1.1
       gsap:
         specifier: ^3.15.0
         version: 3.15.0
@@ -51,13 +54,16 @@ importers:
       remark-gfm:
         specifier: ^4.0.1
         version: 4.0.1
+      tailwind-merge:
+        specifier: ^3.7.3
+        version: 3.7.3
       yet-another-react-lightbox:
         specifier: 3.32.2
         version: 3.32.2(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
     devDependencies:
       '@aaronmw/dev-panel':
-        specifier: file:.local-packages/fecfbbf934bb/aaronmw-dev-panel-0.10.0.tgz
-        version: file:.local-packages/fecfbbf934bb/aaronmw-dev-panel-0.10.0.tgz
+        specifier: file:.local-packages/53d3ec34a9cc/aaronmw-dev-panel-0.10.0.tgz
+        version: file:.local-packages/53d3ec34a9cc/aaronmw-dev-panel-0.10.0.tgz(tailwindcss@4.3.3)
       '@playwright/test':
         specifier: ^1.64.1
         version: 1.64.1
@@ -106,9 +112,11 @@ importers:
 
 packages:
 
-  '@aaronmw/dev-panel@file:.local-packages/fecfbbf934bb/aaronmw-dev-panel-0.10.0.tgz':
-    resolution: {integrity: sha512-dENPQDmLRYXv4fyiGTv3UE1GrEmZoUxcVecTjBFIBS7bhlflc5vwd13zVJR/PsPFCoQ1P5gnnft8DqeDGRJQuQ==, tarball: file:.local-packages/fecfbbf934bb/aaronmw-dev-panel-0.10.0.tgz}
+  '@aaronmw/dev-panel@file:.local-packages/53d3ec34a9cc/aaronmw-dev-panel-0.10.0.tgz':
+    resolution: {integrity: sha512-9mJuDsN6pmL2Wo/m6GbVH1eQbod4KbGm3NFJg4ufO5Xe1rtFTJL6WqrmWzdnRQAl2t3MVXnZFjBaaNyOaYCrhQ==, tarball: file:.local-packages/53d3ec34a9cc/aaronmw-dev-panel-0.10.0.tgz}
     version: 0.10.0
+    peerDependencies:
+      tailwindcss: ^4.0.0
 
   '@alloc/quick-lru@5.2.0':
     resolution: {integrity: sha512-UrcABB+4bUrFABwbluTIBErXwvbsU/V7TZWfmbgJfbkwiBuziS9gxdODUyuiecfdGQ85jglMW6juS3+z5TsKLw==}
@@ -715,6 +723,10 @@ packages:
 
   client-only@0.0.1:
     resolution: {integrity: sha512-IV3Ou0jSMzZrd3pZ48nLkT9DA7Ag1pnPzaiQhpW7c3RbcqqzvzzVu+L8gfqMp/8IM2MQtSiqaCxrrcfu8I8rMA==}
+
+  clsx@2.1.1:
+    resolution: {integrity: sha512-eYm0QWBtUrBWZWG0d386OGAw16Z995PiOVo2B7bjWSbHedGl5e0ZWaq65kOGgUSNesEIDkB9ISbTg/JK9dhCZA==}
+    engines: {node: '>=6'}
 
   comma-separated-tokens@2.0.3:
     resolution: {integrity: sha512-Fu4hJdvzeylCfQPp9SGWidpzrMs7tTrlu6Vb8XGaRGck8QSNZJJp538Wrb60Lax4fPwR64ViY468OIUTbRlGZg==}
@@ -1379,6 +1391,9 @@ packages:
       babel-plugin-macros:
         optional: true
 
+  tailwind-merge@3.7.3:
+    resolution: {integrity: sha512-mso1nJGehpi+6B8vjy21KqSBRiH07O2gTohSaf7TjbNTYRtT8CHqKJ+6IykDEhfE8e1UpKX7Cx5WjL3QI7jbrQ==}
+
   tailwindcss@4.3.3:
     resolution: {integrity: sha512-gOhV3P7ufE62QDGg1zVaTgCR+EtPv92k2nIhVcVKcLmxT1sUBsQGhnZj175j+MqRt4zLF7ic+sCYjfhxMxj7YQ==}
 
@@ -1563,7 +1578,9 @@ packages:
 
 snapshots:
 
-  '@aaronmw/dev-panel@file:.local-packages/fecfbbf934bb/aaronmw-dev-panel-0.10.0.tgz': {}
+  '@aaronmw/dev-panel@file:.local-packages/53d3ec34a9cc/aaronmw-dev-panel-0.10.0.tgz(tailwindcss@4.3.3)':
+    dependencies:
+      tailwindcss: 4.3.3
 
   '@alloc/quick-lru@5.2.0': {}
 
@@ -2015,6 +2032,8 @@ snapshots:
   character-reference-invalid@2.0.1: {}
 
   client-only@0.0.1: {}
+
+  clsx@2.1.1: {}
 
   comma-separated-tokens@2.0.3: {}
 
@@ -2870,6 +2889,8 @@ snapshots:
     dependencies:
       client-only: 0.0.1
       react: 19.3.1
+
+  tailwind-merge@3.7.3: {}
 
   tailwindcss@4.3.3: {}
 

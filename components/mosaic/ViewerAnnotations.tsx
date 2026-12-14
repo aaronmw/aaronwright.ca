@@ -1,5 +1,6 @@
 'use client'
 
+import { cn } from '@/lib/cn'
 import {
   useCallback,
   useEffect,
@@ -310,7 +311,7 @@ export function AnnotationRegions({
   )
   return (
     <div
-      className={styles.regions}
+      className="pointer-events-none absolute inset-0 isolate"
       data-annotation-scope={scope}
     >
       {notes?.map((note, index) => {
@@ -326,7 +327,7 @@ export function AnnotationRegions({
           <button
             key={note.id}
             type="button"
-            className={styles.region}
+            className={cn(styles.region, 'pointer-events-auto absolute m-0 box-border cursor-pointer p-0 opacity-0')}
             style={{
               left: `${x * 100}%`,
               top: `${y * 100}%`,
@@ -351,7 +352,7 @@ export function AnnotationRegions({
       })}
       {editorRef && (
         <div
-          className={styles.editorTarget}
+          className="pointer-events-none absolute inset-0"
           ref={editorRef}
           data-annotation-editor-target=""
           data-annotation-media={media.id}
@@ -431,7 +432,7 @@ function VideoAnnotationFrame({
   }, [bindVideo])
   return (
     <div
-      className={styles.frame}
+      className="pointer-events-none absolute z-1 overflow-clip"
       ref={frame}
     >
       {target && children(target)}

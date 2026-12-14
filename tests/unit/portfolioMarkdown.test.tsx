@@ -43,7 +43,7 @@ describe('portfolio Markdown sanitization', () => {
     expect(preview).toContain('<abbr title="User Experience">UX</abbr>/<abbr title="User Interface">UI</abbr>')
     expect(preview).toMatch(/<strong><mark [^>]*data-unknown-acronym[^>]*>APIs<\/mark><\/strong>/)
     expect(preview.match(/<mark\b/g)).toHaveLength(1)
-    expect(preview).toContain('<code>SDK</code>')
+    expect(preview).toMatch(/<code[^>]*>SDK<\/code>/)
 
     vi.stubEnv('NODE_ENV', 'production')
     const published = renderToStaticMarkup(<Markdown>{source}</Markdown>)

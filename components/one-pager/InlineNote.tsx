@@ -1,5 +1,6 @@
 'use client'
 
+import { cn } from '@/lib/cn'
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { captureCopyParagraphGaps, mountCopyEditor, type MountCopyEditorOptions } from '@aaronmw/dev-panel/editable-copy'
 import { copyCaretAtClick, copyNoWrapRanges } from './copyCaret'
@@ -65,7 +66,7 @@ export function InlineNote({
       {...target}
       {...previewProps}
       ref={previewRef}
-      className={styles.preview}
+      className={cn(styles.preview, 'flow-root min-h-lh cursor-text')}
       onKeyDown={event => {
         if (event.target !== event.currentTarget || !isCopyEditShortcut(event.nativeEvent)) return
         event.preventDefault()

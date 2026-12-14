@@ -1,5 +1,6 @@
 'use client'
 
+import { cn } from '@/lib/cn'
 import {
   useEffect,
   useId,
@@ -12,7 +13,6 @@ import {
   mountPanel,
   type Panel,
 } from '@aaronmw/dev-panel'
-import '@aaronmw/dev-panel/style.css'
 import { MosaicViewerButton } from '../mosaic/MosaicViewerButton'
 import { devPanelFields, type PanelProps } from './devPanelFields'
 import { isTuningPopupTarget } from './tuningTargets'
@@ -34,7 +34,7 @@ export function DevPanel(props: PanelProps) {
   useLayoutEffect(() => {
     panel.current?.refresh()
   }, [props.changes, open])
-  const { cards, viewer, tuning, readiness } = props
+  const { cards, viewer, tuning, readiness, design } = props
   useLayoutEffect(() => {
     const root = host.current
     if (!root) return
@@ -42,7 +42,7 @@ export function DevPanel(props: PanelProps) {
     let mounted = true
     const instance = mountPanel(root, {
       title: 'Developer tools',
-      fields: devPanelFields({ cards }),
+      fields: devPanelFields({ cards, design }),
       tuning,
       readiness,
       copyChanges: {
@@ -66,7 +66,7 @@ export function DevPanel(props: PanelProps) {
     const groups = Array.from(root.querySelectorAll<HTMLDetailsElement>('[data-field-id] > details'))
     for (const group of groups) {
       const key = group.parentElement!.dataset.fieldId!
-      group.open = disclosures.current.get(key) ?? group.open
+      group.open = disclosures.current.get(key) ?? (key !== 'design' && group.open)
     }
     return () => {
       mounted = false
@@ -74,7 +74,7 @@ export function DevPanel(props: PanelProps) {
       panel.current = null
       instance.dispose()
     }
-  }, [cards, tuning, readiness])
+  }, [cards, tuning, readiness, design])
   // The main panel and the portaled tuning controls can be open together.
   useEffect(() => {
     if (!open) return
@@ -123,16 +123,17 @@ export function DevPanel(props: PanelProps) {
           trigger.current = node
         }}
         action="settings"
-        className={styles.gear}
+        className={cn(styles.gear, 'z-4')}
         data-mosaic-dev-trigger
         data-viewer-chrome={viewer || undefined}
       />
       <aside
         id={id}
         ref={surface}
-        className={styles.panel}
+        className={cn(styles.panel, 'dp-panel-host m-0 overflow-auto overscroll-contain p-0')}
         popover="manual"
         data-dev-panel
+        data-interactive-pop="off"
         aria-label="Developer tools"
         onToggle={event => {
           if (event.target !== event.currentTarget) return

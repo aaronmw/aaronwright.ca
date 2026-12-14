@@ -4,19 +4,6 @@
   --action-slot-size: var(--action-height);
   --action-fill: var(--portfolio-accent-decoration);
   --action-hover: var(--portfolio-accent-hover);
-  display: flex;
-  align-items: center;
-  flex-shrink: 0;
-  box-sizing: border-box;
-  min-width: 0;
-  height: var(--action-height);
-  padding: 0;
-  border: 0;
-  font-size: 16px;
-  font-weight: 700;
-  line-height: 1.25;
-  text-align: left;
-  text-decoration: none;
 }
 
 /* Inline link rows use the shared control height; prominent actions keep 2×. */
@@ -31,16 +18,12 @@
 }
 
 .countBadge {
-  display: grid;
-  place-items: center;
   min-inline-size: 1.5em;
   padding-inline: 0.25em;
   border-radius: 1em;
   color: var(--action-count-color, inherit);
   background: color-mix(in srgb, currentColor 12%, transparent);
   font-size: 0.8em;
-  font-variant-numeric: tabular-nums;
-  line-height: 1.5;
 }
 
 .action[data-tone='linkedin'] {

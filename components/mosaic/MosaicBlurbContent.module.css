@@ -1,7 +1,3 @@
-.content {
-  position: relative;
-  display: grid;
-}
 .content > div {
   grid-area: 1 / 1;
   min-width: 0;
@@ -16,13 +12,11 @@
   margin-bottom: 0;
 }
 .incoming {
-  animation: arrive 200ms ease both;
+  animation: arrive var(--portfolio-motion-notes-fade) ease both;
 }
 .outgoing {
-  position: absolute;
   inset: 0 0 auto;
-  animation: leave 200ms ease both;
-  pointer-events: none;
+  animation: leave var(--portfolio-motion-notes-fade) ease both;
 }
 @keyframes arrive {
   from {

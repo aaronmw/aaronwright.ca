@@ -1,3 +1,4 @@
+import { cn } from '@/lib/cn'
 import type { ReactNode } from 'react'
 import styles from './ProjectViewerShell.module.css'
 
@@ -17,18 +18,18 @@ export function ProjectViewerShell({
 }: ProjectViewerLayout & { children: ReactNode }) {
   return (
     <div
-      className={styles.shell}
+      className={cn(styles.shell, 'grid size-full')}
       data-expanded={expanded}
     >
       <div
-        className={styles.stage}
+        className={cn(styles.stage, 'relative min-h-0 min-w-0 overflow-hidden')}
         data-project-viewer-stage
         inert={sheetFull}
       >
         {children}
         {controls}
       </div>
-      <div className={styles.details}>{details}</div>
+      <div className={cn(styles.details, 'grid min-h-0 min-w-0')}>{details}</div>
     </div>
   )
 }

@@ -1,4 +1,4 @@
-import { portfolioMotion } from '@/lib/portfolioTokens'
+import { motionMs } from '@/lib/portfolioTokens'
 import { gsap, mosaicEase, seconds } from './motion'
 import { createGalleryBlurbTimeline } from './galleryBlurbMotion'
 import type { NotesPresentation } from './notesPresentation'
@@ -53,7 +53,7 @@ export function createBlurbTimeline(
   const seed = [ink.shape, ...ink.edges].map(target =>
     target.getAttribute('d')!,
   )
-  const buttonDuration = seconds(portfolioMotion.state)
+  const buttonDuration = seconds(motionMs('state'))
   timeline.addLabel('notes', 0)
   ;[ink.shape, ...ink.edges].forEach((target, index) => {
     timeline.fromTo(
@@ -105,7 +105,7 @@ export function createBlurbTimeline(
     { opacity: 0 },
     {
       opacity: 1,
-      duration: seconds(portfolioMotion.viewerChrome),
+      duration: seconds(motionMs('viewerChrome')),
       ease: mosaicEase.fade,
       immediateRender: false,
     },
@@ -167,7 +167,7 @@ export function createBlurbMotion(
       { height: `${previous.height}px` },
       {
         height: `${next.height}px`,
-        duration: seconds(portfolioMotion.galleryNotesReveal),
+        duration: seconds(motionMs('galleryNotesReveal')),
         ease: 'power2.in',
         onComplete: () => {
           sizing = null

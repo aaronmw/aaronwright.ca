@@ -1,16 +1,45 @@
+import { cn } from '@/lib/cn'
 import type { ComponentProps } from 'react'
 import { FiveByFive } from './FiveByFive'
 
 export type PortfolioListVariant = 'bulleted' | 'divided'
 
-// Divided rows distinguish independent statements without a marker gutter.
-export function PortfolioList({ className, variant = 'bulleted', ...props }: ComponentProps<'ul'> & { variant?: PortfolioListVariant }) {
+// Numbered lists retain native counters, including nested and resumed lists.
+export function PortfolioOrderedList({
+  className,
+  ...props
+}: ComponentProps<'ol'>) {
   return (
-    <ul {...props} data-variant={variant} role="list" className={`portfolio-list ${className ?? ''}`} />
+    <ol {...props} className={cn('rich:mt-0 rich:mb-[1.2em]', className)} />
   )
 }
 
-export function PortfolioListItem({ children, ...props }: ComponentProps<'li'>) {
+// Divided rows distinguish independent statements without a marker gutter.
+export function PortfolioList({
+  className,
+  variant = 'bulleted',
+  ...props
+}: ComponentProps<'ul'> & { variant?: PortfolioListVariant }) {
+  return (
+    <ul
+      {...props}
+      data-variant={variant}
+      role="list"
+      className={cn(
+        'portfolio-list grid list-none ps-0 rich:mt-0 rich:mb-[1.2em]',
+        variant === 'divided'
+          ? 'gap-y-0 text-portfolio-text-dimmed'
+          : 'gap-y-[0.25lh]',
+        className,
+      )}
+    />
+  )
+}
+
+export function PortfolioListItem({
+  children,
+  ...props
+}: ComponentProps<'li'>) {
   return (
     <li {...props}>
       <span className="portfolio-list-bullet" aria-hidden="true">

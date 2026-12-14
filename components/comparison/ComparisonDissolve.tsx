@@ -1,5 +1,6 @@
 'use client'
 
+import { cn } from '@/lib/cn'
 import { useLayoutEffect, useRef, type RefObject } from 'react'
 import { createComparisonDissolve } from './createComparisonDissolve'
 import styles from './ImageComparison.module.css'
@@ -57,12 +58,12 @@ export function ComparisonDissolve({
     <>
       <span
         ref={pixel}
-        className={styles.dissolvePixel}
+        className={cn(styles.dissolvePixel, 'pointer-events-none invisible absolute')}
         aria-hidden="true"
       />
       <canvas
         ref={canvas}
-        className={styles.dissolve}
+        className={cn(styles.dissolve, 'pointer-events-none absolute inset-0 z-1 size-full')}
         data-comparison-dissolve
         aria-hidden="true"
         hidden

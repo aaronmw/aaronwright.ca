@@ -1,5 +1,6 @@
 'use client'
 
+import { cn } from '@/lib/cn'
 import { useId, type ReactNode, type Ref } from 'react'
 import { stopNavigationEventsPropagation } from 'yet-another-react-lightbox'
 import { DEFAULT_MOSAIC_BLURB_POSITION } from './blurbPosition'
@@ -69,7 +70,7 @@ export function MosaicProjectBlurb({
   return (
     <div
       ref={layer}
-      className={styles.blurbLayer}
+      className={cn(styles.blurbLayer, 'pointer-events-none absolute inset-0 z-2 grid items-start justify-items-start')}
       data-notes={presentation}
       data-vertical={position.vertical}
       data-horizontal={position.horizontal}
@@ -81,14 +82,14 @@ export function MosaicProjectBlurb({
     >
       <aside
         ref={panel}
-        className={styles.blurb}
+        className={cn(styles.blurb, 'pointer-events-auto relative z-1 flex min-h-0 w-full flex-col bg-portfolio-surface p-0 text-left text-[16px] text-portfolio-text select-text')}
         aria-label={`${title} overview`}
         aria-hidden={contentHidden}
         inert={contentHidden}
         {...stopNavigationEventsPropagation()}
       >
         <MosaicViewerButton
-          className={styles.blurbMinimize}
+          className="absolute top-0 right-0"
           action="minimize"
           aria-controls={contentId}
           onClick={toggle}

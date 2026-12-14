@@ -1,3 +1,4 @@
+import { cn } from '@/lib/cn'
 import type { CSSProperties } from 'react'
 
 // Trace the outside of each connected region on the original five-cell grid.
@@ -47,7 +48,7 @@ export function FiveByFive({
   return (
     <svg
       data-five-by-five={variant}
-      className={`inline-block shrink-0 ${className ?? ''}`}
+      className={cn('inline-block shrink-0', className)}
       style={{ width: size, height: size, ...style }}
       viewBox="0 0 5 5"
       fill="currentColor"

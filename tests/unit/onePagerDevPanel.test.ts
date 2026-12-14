@@ -1,3 +1,5 @@
+import { createPortfolioDesign, designGroups } from '@/components/one-pager/designControls'
+import { motionMs, portfolioTokenStyle } from '@/lib/portfolioTokens'
 import { afterEach, expect, it, vi } from 'vitest'
 import type { Field } from '@aaronmw/dev-panel'
 import { createElement } from 'react'
@@ -90,6 +92,8 @@ it.each([false, true])('keeps the main panel open for interactions in a sibling 
   const markup = renderToStaticMarkup(createElement(DevPanel, { viewer, cards: createCardStore(), changes: {} }))
   // Native auto popovers light-dismiss when the user clicks the portaled popup.
   expect(markup).toMatch(/<aside\b[^>]*popover="manual"/)
+  expect(markup).toMatch(/<aside\b[^>]*class="[^"]*\bdp-panel-host\b/)
+  expect(markup).toMatch(/<aside\b[^>]*data-interactive-pop="off"/)
   expect(markup).toContain('aria-keyshortcuts="Meta+K"')
 })
 
@@ -554,4 +558,70 @@ it('shares each project’s settings between its title and section Tune popups a
     icons.set(next)
     expect(projects.map(item => media.overlayIconTone(item.id))).toEqual(original.map((tone, j) => j === i ? next : tone))
   })
+})
+
+it('keeps Design controls in sync with shipped CSS and preserves dependent spacing', () => {
+  const inputs = designGroups.flatMap(group => group.fields)
+  const properties = inputs.map(input => input.property)
+  expect(new Set(properties).size).toBe(properties.length)
+  expect(properties).toContain('--input-height')
+  expect(properties).not.toContain('--portfolio-logo-half')
+  expect(portfolioTokenStyle).toMatchObject({
+    '--portfolio-logo-half': 'calc(var(--portfolio-logo-size) / 2)',
+    '--portfolio-logo-size': 'var(--input-height)',
+  })
+  for (const input of inputs) {
+    if (input.kind !== 'number') continue
+    expect(portfolioTokenStyle).toHaveProperty(input.property, `${input.default}${input.unit}`)
+    expect(input.default).toBeGreaterThanOrEqual(input.min)
+    expect(input.default).toBeLessThanOrEqual(input.max)
+    const steps = (input.default - input.min) / input.step
+    expect(steps).toBeCloseTo(Math.round(steps))
+  }
+})
+
+it('reads a zero-duration preview and falls back to the authored time on reset', () => {
+  const getPropertyValue = vi.fn().mockReturnValueOnce('0ms').mockReturnValueOnce('')
+  vi.stubGlobal('document', { documentElement: { style: { getPropertyValue } } })
+  expect(motionMs('notesFade')).toBe(0)
+  expect(getPropertyValue).toHaveBeenCalledWith('--portfolio-motion-notes-fade')
+  expect(motionMs('notesFade')).toBe(200)
+})
+
+it('mounts the shipped Design catalog and previews a shared timing through reset', () => {
+  const style = new Map(Object.entries(portfolioTokenStyle))
+  const root = {
+    ownerDocument: { defaultView: null },
+    style: {
+      getPropertyValue: (key: string) => style.get(key) ?? '',
+      getPropertyPriority: () => '',
+      setProperty: (key: string, value: string) => style.set(key, value),
+      removeProperty: (key: string) => style.delete(key),
+    },
+  } as unknown as HTMLElement
+  vi.stubGlobal('document', { documentElement: root })
+  const design = createPortfolioDesign(root)
+  try {
+    const fields = devPanelFields({ cards: createCardStore(), design })
+    const section = fields.find(field => field.id === 'design')
+    if (section?.kind !== 'group') throw new Error('Design section missing')
+    const motion = section.fields.find(field => field.label === 'Motion')
+    if (motion?.kind !== 'group') throw new Error('Motion group missing')
+    const fade = motion.fields.find(field => field.label === 'Notes crossfade')
+    if (fade?.kind !== 'number') throw new Error('Notes timing missing')
+    const notify = vi.fn()
+    design.subscribe(notify)
+    expect(design.getChanges()).toEqual({})
+    fade.set(375)
+    expect(motionMs('notesFade')).toBe(375)
+    expect(design.getChanges()).toEqual({ '--portfolio-motion-notes-fade': '375ms' })
+    const reset = motion.fields.find(field => field.kind === 'action' && field.resets === fade.id)
+    if (reset?.kind !== 'action') throw new Error('Reset missing')
+    reset.run()
+    expect(design.getChanges()).toEqual({})
+    expect(motionMs('notesFade')).toBe(200)
+    expect(notify).toHaveBeenCalledTimes(2)
+  } finally {
+    design.dispose()
+  }
 })

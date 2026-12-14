@@ -1,4 +1,4 @@
-import { portfolioMotion } from '@/lib/portfolioTokens'
+import { motionMs } from '@/lib/portfolioTokens'
 import { gsap, mosaicEase, seconds } from './motion'
 import type { RectangleGeometry, RectangleInkElements } from './rectangleMotion'
 
@@ -40,7 +40,7 @@ export function createGalleryBlurbTimeline(
       { attr: { d: paths.closed[index] } },
       {
         attr: { d: paths.open[index] },
-        duration: seconds(portfolioMotion.galleryNotesExpand),
+        duration: seconds(motionMs('galleryNotesExpand')),
         ease: mosaicEase.viewer,
         immediateRender: false,
       },
@@ -54,7 +54,7 @@ export function createGalleryBlurbTimeline(
     { opacity: 0 },
     {
       opacity: 1,
-      duration: seconds(portfolioMotion.galleryNotesReveal),
+      duration: seconds(motionMs('galleryNotesReveal')),
       ease: mosaicEase.fade,
       immediateRender: false,
     },

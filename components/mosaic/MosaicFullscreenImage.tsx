@@ -1,5 +1,6 @@
 'use client'
 
+import { cn } from '@/lib/cn'
 import { useLayoutEffect, useRef } from 'react'
 import Lightbox, { useContainerRect, type SlideImage, type ZoomRef } from 'yet-another-react-lightbox'
 import Inline from 'yet-another-react-lightbox/plugins/inline'
@@ -47,7 +48,7 @@ export function MosaicFullscreenImage({
   return (
     <dialog
       ref={dialog}
-      className={styles.imageDialog}
+      className={cn(styles.imageDialog, 'fixed inset-0 m-0 size-full max-h-none max-w-none border-0 p-0')}
       data-fullscreen-image
       aria-label={image.alt || 'Fullscreen image'}
       onCancel={event => {

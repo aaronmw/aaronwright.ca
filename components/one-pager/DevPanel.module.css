@@ -4,26 +4,18 @@
   right: var(--mosaic-viewer-right);
   bottom: calc(var(--mosaic-viewer-bottom) + var(--viewer-tools-lift, 0px));
 }
-.gear {
-  z-index: 4;
-}
 :global([data-project-viewer-stage]) .gear {
   position: absolute;
 }
 .gear[hidden] {
   display: none;
 }
-.panel,
-body:has(.panel) :global(.dp-tuning-overlay) {
-  --dp-bg: var(--portfolio-surface);
-  --dp-surface: var(--portfolio-field);
-  --dp-text: var(--portfolio-text);
-  --dp-muted: var(--portfolio-text-dimmed);
-  --dp-border: var(--portfolio-border);
-  --dp-accent: var(--portfolio-accent-decoration, var(--portfolio-accent));
-  --dp-font: 'Ubuntu Sans', Arial, sans-serif;
-  color-scheme: inherit;
+/* A lighter red stays visible on the panel's dark surfaces. The document
+   also owns the detached footer and Tune popovers outside the main panel. */
+:global(:root):has(.panel) {
+  --dp-accent: color-mix(in srgb, var(--portfolio-red-500) 75%, white);
 }
+
 .panel {
   inset: auto var(--mosaic-viewer-right)
     calc(
@@ -31,10 +23,8 @@ body:has(.panel) :global(.dp-tuning-overlay) {
       var(--input-height) + var(--viewer-tools-lift, 0px) + 8px
     )
     auto;
-  margin: 0;
-  padding: 0;
   width: min(
-    22rem,
+    360px,
     calc(
       var(--viewer-stage-width, 100vw) - var(--mosaic-viewer-left) -
         var(--mosaic-viewer-right)
@@ -44,28 +34,15 @@ body:has(.panel) :global(.dp-tuning-overlay) {
     100dvh - var(--project-dock-bottom, 0px) - var(--mosaic-viewer-top) -
       var(--mosaic-viewer-bottom) - var(--input-height) - var(--viewer-tools-lift, 0px) - 10px
   );
-  overflow: auto;
-  overscroll-behavior: contain;
-  background: var(--dp-bg);
-  color: var(--dp-text);
-  border: 1px solid var(--dp-border);
 }
 .panel:not([data-dp-sized]),
 .panel:not([data-dp-sized]) :global(.dp-panel) {
   max-height: var(--panel-height);
 }
-.panel :is(:global(.dp-panel), :global(.dp-footer)),
-body:has(.panel) :global(.dp-tuning-toolbar) {
-  color-scheme: inherit;
-}
 
 body:has(.panel) :global(.dp-tuning-overlay:has([data-annotation-editor][data-drawing])),
 body:has(:global([data-annotation-editor][data-drawing])) .panel {
   visibility: hidden;
-}
-.panel :global(.dp-group-body),
-body:has(.panel) :global(.dp-tuning-toolbar .dp-group-body:has(.dp-custom)) {
-  --dp-section-gap: var(--dp-field-gap);
 }
 /* The editor applies only to video covers. Keep the sorter mounted when the cover changes. */
 body:has(.panel) :global(.dp-tuning-toolbar [data-field-id$='-card-video'][inert]) {
@@ -99,7 +76,7 @@ body:has(.panel) :global(.dp-tuning-toolbar [data-field-id$='-card-video'][inert
   /* A filter can show the swatch alone, in which case it needs its own label. */
   & > :global(.dp-number:not([data-dp-filtered-out]) + .dp-color) {
     display: block;
-    flex: 0 0 calc(4rem + var(--dp-row-height, 24px));
+    flex: 0 0 calc(4rem + var(--dp-panel-row-height));
     margin-inline-start: auto;
 
     & > :global(.dp-label) {

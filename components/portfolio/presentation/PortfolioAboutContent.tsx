@@ -1,3 +1,4 @@
+import { cn } from '@/lib/cn'
 import { pageCopy, pageCopyKey } from '../../one-pager/pageCopyFields'
 import { PageText, PageAction } from '../../one-pager/PageCopy'
 import { useTuningTarget } from '../../one-pager/tuningTargets'
@@ -17,7 +18,13 @@ export function PortfolioAboutName({
   className?: string
 }) {
   return (
-    <Tag {...useTuningTarget(pageCopyKey('name'))} className={`${styles.name} ${className}`}>
+    <Tag
+      {...useTuningTarget(pageCopyKey('name'))}
+      className={cn(
+        'm-0 text-[clamp(16px,0.9375vw,18px)] leading-normal font-light text-portfolio-body normal-case',
+        className,
+      )}
+    >
       <PageText field="name" editable={editable} />
     </Tag>
   )
@@ -31,13 +38,32 @@ export function PortfolioProfessionalTitle({
   editable?: boolean
 }) {
   return (
-    <span {...useTuningTarget(pageCopyKey('role'))} className={`${styles.role} ${className}`}>
-      <PageText field="role" editable={editable}>{value => {
-        const divider = value.indexOf(' & ')
-        return divider < 0 ? value : (
-          <>{value.slice(0, divider + 3)}<span className={styles.roleContinuation} data-copy-continuation="">{value.slice(divider + 3)}</span></>
-        )
-      }}</PageText>
+    <span
+      {...useTuningTarget(pageCopyKey('role'))}
+      className={cn(
+        styles.role,
+        'm-0 text-[clamp(16px,0.9375vw,18px)] leading-normal font-light text-portfolio-text-dimmed normal-case',
+        className,
+      )}
+    >
+      <PageText field="role" editable={editable}>
+        {(value) => {
+          const divider = value.indexOf(' & ')
+          return divider < 0 ? (
+            value
+          ) : (
+            <>
+              {value.slice(0, divider + 3)}
+              <span
+                className={styles.roleContinuation}
+                data-copy-continuation=""
+              >
+                {value.slice(divider + 3)}
+              </span>
+            </>
+          )
+        }}
+      </PageText>
     </span>
   )
 }
@@ -54,8 +80,9 @@ export function PortfolioAboutHeadline({
   purpose?: string
 }) {
   return (
-    <Tag className={`${styles.headline} ${className}`}>
-      <span>{headline}</span> <span className={styles.accent}>{purpose}</span>
+    <Tag className={cn(styles.headline, 'leading-[1.2]', className)}>
+      <span>{headline}</span>{' '}
+      <span className="text-portfolio-accent-decoration">{purpose}</span>
     </Tag>
   )
 }
@@ -69,7 +96,11 @@ export function PortfolioBiography({
   editor?: (preview: React.ReactNode) => React.ReactNode
   children?: React.ReactNode
 }) {
-  const preview = <ProjectNarrative narrative={{ sourceId: 'about:overview', bodyMarkdown: markdown }} />
+  const preview = (
+    <ProjectNarrative
+      narrative={{ sourceId: 'about:overview', bodyMarkdown: markdown }}
+    />
+  )
   return (
     <div className={styles.biography}>
       {editor ? editor(preview) : preview}
@@ -84,11 +115,22 @@ export function PortfolioAboutLinks({
   compact?: boolean
 }) {
   return (
-    <div className={styles.links}>
+    <div className={cn(styles.links, 'mx-auto grid grid-cols-3')}>
       {contactLinks.map(({ field, ...link }) => (
-        <PageAction key={field} id={pageCopyKey(field)} source={pageCopy[field]}>
+        <PageAction
+          key={field}
+          id={pageCopyKey(field)}
+          source={pageCopy[field]}
+        >
           {(label, events, face, labelEditor) => (
-            <PortfolioActionLink face={face} labelEditor={labelEditor} {...link} {...events} compact={compact} variant="unfilled">
+            <PortfolioActionLink
+              face={face}
+              labelEditor={labelEditor}
+              {...link}
+              {...events}
+              compact={compact}
+              variant="unfilled"
+            >
               {label}
             </PortfolioActionLink>
           )}
@@ -99,7 +141,19 @@ export function PortfolioAboutLinks({
 }
 
 const contactLinks = [
-  { field: 'linkedIn', href: 'https://www.linkedin.com/in/aaron-m-wright', tone: 'linkedin', leadingIcon: 'linkedin', external: true },
-  { field: 'figma', href: 'https://www.figma.com/@aaronmw', tone: 'figma', leadingIcon: 'figma', external: true },
+  {
+    field: 'linkedIn',
+    href: 'https://www.linkedin.com/in/aaron-m-wright',
+    tone: 'linkedin',
+    leadingIcon: 'linkedin',
+    external: true,
+  },
+  {
+    field: 'figma',
+    href: 'https://www.figma.com/@aaronmw',
+    tone: 'figma',
+    leadingIcon: 'figma',
+    external: true,
+  },
   { field: 'email', href: 'mailto:aaron@aaronwright.ca', leadingIcon: 'email' },
 ] as const

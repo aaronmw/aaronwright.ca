@@ -1,3 +1,4 @@
+import { cn } from '@/lib/cn'
 import { useState, type ReactNode, type RefObject } from 'react'
 import {
   ImageSlide,
@@ -44,7 +45,7 @@ export function MosaicZoomImage({
   const [loadedSource, setLoadedSource] = useState<string>()
   const zoomLabel = zoomed ? 'Fit image to screen' : 'Zoom in'
   return (
-    <div className={styles.zoomImage} data-zoom-image>
+    <div className={cn(styles.zoomImage, 'relative grid place-items-center')} data-zoom-image>
       <ImageSlide
         slide={slide}
         rect={rect}
@@ -61,7 +62,7 @@ export function MosaicZoomImage({
       />
       <button
         type="button"
-        className={styles.zoomButton}
+        className={cn(styles.zoomButton, 'absolute inset-0 size-full cursor-zoom-in border-0 bg-transparent p-0')}
         aria-label={onClose ? 'Return to project' : onOpen ? 'Open image fullscreen' : zoomLabel}
         data-zoomed={zoomed || undefined}
         disabled={disabled}

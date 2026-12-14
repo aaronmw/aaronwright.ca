@@ -1,5 +1,6 @@
 'use client'
 
+import { cn } from '@/lib/cn'
 import { useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode, type RefObject } from 'react'
 import styles from './ProjectDetailsDock.module.css'
 
@@ -97,7 +98,7 @@ export function ProjectDetailsSheetHeader({ sheet, controls, children }: {
 
   return (
     <div
-      className={styles.titleBar}
+      className={cn(styles.titleBar, 'grid grid-cols-1')}
       onPointerDown={start}
       onPointerMove={move}
       onPointerUp={finish}

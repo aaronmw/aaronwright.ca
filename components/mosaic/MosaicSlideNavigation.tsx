@@ -1,5 +1,6 @@
 'use client'
 
+import { cn } from '@/lib/cn'
 import Image from 'next/image'
 import { useEffect, useRef, type CSSProperties } from 'react'
 import { stopNavigationEventsPropagation } from 'yet-another-react-lightbox'
@@ -41,14 +42,14 @@ function SlideThumbnail({
     <button
       ref={button}
       type="button"
-      className={styles.thumbnail}
+      className={cn(styles.thumbnail, 'relative box-content grid min-h-control min-w-control flex-none cursor-pointer place-items-center border-0 bg-transparent p-0 text-inherit')}
       disabled={disabled}
       aria-current={active ? 'true' : undefined}
       aria-label={`Slide ${index + 1}: ${media.alt}`}
       onClick={select}
     >
       <span
-        className={styles.thumbnailMedia}
+        className={cn(styles.thumbnailMedia, 'm-auto block')}
         style={{ '--thumbnail-ratio': media.width / media.height } as CSSProperties}
       >
         {media.comparison ? (
@@ -90,7 +91,7 @@ export function MosaicSlideNavigation({
   }
   return (
     <div
-      className={styles.slideNavigation}
+      className={cn(styles.slideNavigation, 'pointer-events-none fixed inset-0 z-1')}
       data-viewer-chrome
       {...stopNavigationEventsPropagation()}
       onKeyDown={event => {
@@ -117,15 +118,15 @@ export function MosaicSlideNavigation({
         }
       }}
     >
-      <div className={styles.bottomBar}>
-        <div className={styles.previousSlide}>
+      <div className={cn(styles.bottomBar, 'absolute grid items-center gap-x-stroke')}>
+        <div className="flex min-w-control justify-self-end">
           <MosaicViewerButton
             action="previous"
             disabled={disabled || index === 0}
             onClick={() => selectFromArrow(index - 1)}
           />
         </div>
-        <nav ref={rail} className={styles.thumbnails} aria-label="Project slides">
+        <nav ref={rail} className={cn(styles.thumbnails, 'pointer-events-auto relative flex min-w-0 touch-pan-x overflow-x-auto overscroll-x-contain')} aria-label="Project slides">
           <ActiveThumbnailMarker index={index} media={media} />
           {media.map((slide, i) => (
             <SlideThumbnail
@@ -138,7 +139,7 @@ export function MosaicSlideNavigation({
             />
           ))}
         </nav>
-        <div className={styles.nextSlide}>
+        <div className="flex min-w-control justify-self-start">
           <MosaicViewerButton
             action="next"
             disabled={disabled || index === media.length - 1}

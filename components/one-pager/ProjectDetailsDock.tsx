@@ -1,11 +1,12 @@
 'use client'
 
+import { cn } from '@/lib/cn'
 import { useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import { copyEditShortcut, isCopyEditShortcut } from './copyShortcut'
 import { stopNavigationEventsPropagation } from 'yet-another-react-lightbox'
 import { MosaicProjectLink } from '../mosaic/MosaicProjectLink'
 import { MosaicViewerButton } from '../mosaic/MosaicViewerButton'
-import { ProjectDetailsFrame } from './ProjectDetailsFrame'
+import { ProjectDetailsFrame, ProjectDetailsScroll } from './ProjectDetailsFrame'
 import type { ProjectDetailsSheet } from './ProjectDetailsSheet'
 import { useButtonFaceTarget } from './useButtonFaceTarget'
 import { projectSlidesTarget, useTuningTarget } from './tuningTargets'
@@ -17,7 +18,7 @@ import { comparisonSides } from '../mosaic/comparison'
 import { phaseLabels, projectSlideNotes, projectSlideTitle } from '../mosaic/projectSlides'
 import type { ComparisonState, MosaicMedia } from '../mosaic/types'
 import type { MosaicViewerProps, RenderDetailTitleEditor } from '../mosaic/useMosaicViewerTransition'
-import { PortfolioMarkdown } from '../portfolio/presentation/PortfolioText'
+import { PortfolioMarkdown, PortfolioParagraph } from '../portfolio/presentation/PortfolioText'
 import { ProjectCaptionSummary } from './ProjectCaption'
 import { detailReadingOrder, nextReadingStop } from './detailReadingOrder'
 import styles from './ProjectDetailsDock.module.css'
@@ -165,7 +166,7 @@ function DetailDrawer({
   if (singleSlide) {
     return (
       <section className={styles.singleSlide}>
-        <h3 ref={bindFace} {...attributes} className={styles.singleHeading} data-reading-heading={readingIndex} tabIndex={-1}>
+        <h3 ref={bindFace} {...attributes} className={cn(styles.singleHeading, 'grid min-h-control grid-cols-1 content-center font-heading')} data-reading-heading={readingIndex} tabIndex={-1}>
           {editing ?? (editor ? (
             <button
               type="button"
@@ -184,20 +185,20 @@ function DetailDrawer({
       </section>
     )
   }
-  const appearance = faceAttributes(face, title, styles.trigger)
+  const appearance = faceAttributes(face, title, cn(styles.trigger, 'flex w-full items-center justify-between text-start font-heading'))
   const content = (
     <>
       <PortfolioButtonFace face={face} label={title} rightName="right" iconSize="label"
         labelEditor={editing} chevronClass={styles.chevron} labelClass={styles.drawerText} />
       {showCaption && (
-        <small className={styles.rowCaption} id={`${id}-caption`}>{caption}</small>
+        <small className={cn(styles.rowCaption, 'justify-self-end text-[0.75rem] font-normal whitespace-nowrap text-portfolio-text-dimmed')} id={`${id}-caption`}>{caption}</small>
       )}
     </>
   )
   return (
-    <div className={styles.drawer} data-nested={nested || undefined}>
-      <div className={styles.header}>
-        <Heading ref={bindFace} {...attributes} className={styles.heading}>
+    <div className={cn(styles.drawer, 'relative grid')} data-nested={nested || undefined}>
+      <div className={cn(styles.header, 'flex items-center gap-2')}>
+        <Heading ref={bindFace} {...attributes} className={cn(styles.heading, 'm-0 min-w-0 flex-auto')}>
           {editing ? (
             <span {...appearance} data-expanded={open}>{content}</span>
           ) : (
@@ -224,8 +225,8 @@ function DetailDrawer({
           )}
         </Heading>
       </div>
-      <div ref={panel} id={id} className={styles.reveal} inert={!open}>
-        <div className={styles.clip}>{children}</div>
+      <div ref={panel} id={id} className={cn(styles.reveal, 'grid')} inert={!open}>
+        <div className={cn(styles.clip, 'min-h-0 overflow-hidden')}>{children}</div>
       </div>
     </div>
   )
@@ -233,10 +234,10 @@ function DetailDrawer({
 
 function DetailNote({ children, action }: { children: ReactNode; action: ReactNode }) {
   return (
-    <div className={styles.note}>
+    <div className={cn(styles.note, 'leading-copy')}>
       <div className="portfolio-markdown">
         {children}
-        {action && <p className={styles.readingLine}>{action}</p>}
+        {action && <PortfolioParagraph className={styles.readingLine}>{action}</PortfolioParagraph>}
       </div>
     </div>
   )
@@ -446,10 +447,9 @@ export function ProjectDetailsDock({
       }}
       onClick={event => event.stopPropagation()}
     >
-      <div
+      <ProjectDetailsScroll
         ref={pane}
         id={scrollId}
-        className={styles.scroll}
         onClickCapture={viewer.renderDetailTitle ? keepTitleGesture : undefined}
         onDoubleClickCapture={viewer.renderDetailTitle ? keepTitleGesture : undefined}
         role="region"
@@ -457,11 +457,11 @@ export function ProjectDetailsDock({
         tabIndex={0}
         inert={!expanded || (sheet && !sheet.full)}
       >
-        <div className={styles.copy}>
+        <div className={cn(styles.copy, 'grid gap-viewer text-copy leading-copy font-copy')}>
           <ProjectCaptionSummary project={project} content={intro} />
           {project.url && <MosaicProjectLink projectId={project.id} href={project.url} title={project.title} />}
         </div>
-        <div {...slideList} className={styles.slides} style={{
+        <div {...slideList} className={cn(styles.slides, 'relative grid grid-cols-1')} style={{
           '--slide-count': project.media.length,
           ...(viewer.sidebarBranches && {
             '--branch-weight': `${viewer.sidebarBranches.weight}px`,
@@ -521,7 +521,7 @@ export function ProjectDetailsDock({
             )
           })}
         </div>
-      </div>
+      </ProjectDetailsScroll>
     </ProjectDetailsFrame>
   )
 }

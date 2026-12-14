@@ -1,5 +1,6 @@
 'use client'
 
+import { cn } from '@/lib/cn'
 import { useContext, useLayoutEffect, useRef } from 'react'
 import { LightboxStateContext } from 'yet-another-react-lightbox'
 import type { MosaicMedia } from './types'
@@ -103,7 +104,7 @@ export function ActiveThumbnailMarker({ index, media }: { index: number; media: 
   return (
     <span
       ref={ref}
-      className={styles.thumbnailMarker}
+      className={cn(styles.thumbnailMarker, 'pointer-events-none absolute left-0 box-content bg-portfolio-accent-decoration')}
       data-active-thumbnail-marker
       aria-hidden="true"
       hidden

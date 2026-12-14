@@ -1,3 +1,4 @@
+import { cn } from '@/lib/cn'
 import type { ComponentProps, ReactNode } from 'react'
 import type { ButtonFace } from '@aaronmw/dev-panel/element-tuning'
 import { authoredFace, type PortfolioIconName } from './actionFaces'
@@ -35,12 +36,16 @@ export function PortfolioActionLink({
   ...props
 }: PortfolioActionLinkProps) {
   const current = face ?? authoredFace(true, leadingIcon, trailingIcon)
-  const appearance = faceAttributes(current, children, `${styles.action} ${styles[variant]} ${compact ? styles.compact : ''} ${className ?? ''}`)
+  const appearance = faceAttributes(current, children, cn(
+    styles.action, styles[variant], compact && styles.compact,
+    'box-border flex h-(--action-height) min-w-0 shrink-0 border-0 text-left text-[16px] leading-tight font-heading no-underline',
+    className,
+  ))
   const content = (
     <PortfolioButtonFace face={current} label={children} labelEditor={labelEditor}
       leftName={leadingIcon} rightName={trailingIcon}>
       {children}
-      {count !== undefined && <> <span className={styles.countBadge}>{count}</span></>}
+      {count !== undefined && <> <span className={cn(styles.countBadge, 'grid place-items-center leading-normal tabular-nums')}>{count}</span></>}
     </PortfolioButtonFace>
   )
   if (labelEditor) {

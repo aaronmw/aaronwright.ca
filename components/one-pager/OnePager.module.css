@@ -1,23 +1,13 @@
 .surface {
-  isolation: isolate;
-  /* Contain the viewport-wide decoration without introducing sideways scrolling. */
-  overflow-x: clip;
   background-color: light-dark(
-    var(--one-pager-light-surface, #fff),
-    var(--one-pager-dark-surface, #0c0a09)
+    var(--one-pager-light-surface, var(--portfolio-surface-light)),
+    var(--one-pager-dark-surface, var(--portfolio-intro-dark))
   );
 }
 
 .projectGlow {
-  position: fixed;
-  inset: 0;
   z-index: -1;
-  width: 100vw;
-  height: 100vh;
-  pointer-events: none;
   background-image: var(--portfolio-project-glow);
-  mix-blend-mode: overlay;
-  opacity: 0;
 }
 
 .page {
@@ -25,22 +15,15 @@
   --one-pager-bar-min-height: calc(var(--input-height) + 2 * var(--header-edge));
   --one-pager-bar-height: var(--one-pager-bar-min-height);
   --one-pager-content-track: fit-content(100%);
-  --one-pager-page-padding: clamp(18px, 3.5vw, 45px);
-  --one-pager-card-size: 60vmin;
-  display: grid;
+  --one-pager-page-padding: clamp(var(--portfolio-gutter-min), var(--portfolio-gutter-fluid), var(--portfolio-gutter-max));
   grid-template-columns: minmax(0, 1fr) var(--one-pager-content-track) minmax(
       0,
       1fr
     );
   column-gap: 0;
   --gallery-perspective: 1200px;
-  --gallery-duration: 400ms;
-  box-sizing: border-box;
-  width: 100%;
-  max-width: 80rem;
-  margin-inline: auto;
-  padding: 0 var(--one-pager-page-padding) 30vh;
-  color: var(--portfolio-text);
+  --gallery-duration: var(--portfolio-motion-gallery);
+  padding-block-end: 30vh;
 }
 
 .intro {
@@ -54,7 +37,7 @@
   }
 
   :is(.identityBar, .heroHeading, .headline, .biography, .projectsTitle, .projectTypeNav, .caption > *) {
-    transition: opacity var(--portfolio-motion-viewer-chrome, 240ms) ease-out;
+    transition: opacity var(--portfolio-motion-viewer-chrome) ease-out;
 
     /* The viewer releases the page when the returning image lands. */
     .page[data-viewer-returning] & {
@@ -64,36 +47,16 @@
   }
 
   .projectTypeNav[data-stuck]::before {
-    transition: background-color var(--portfolio-motion-state, 200ms) ease-out;
+    transition: background-color var(--portfolio-motion-state) ease-out;
   }
 }
 
-/* All sections inherit the same name-sized center track. Only the name has
-   intrinsic width; contained copy/media cannot enlarge that shared track. */
-.intro,
-.biography,
-.projects,
-.projectList,
-.projectGroup,
-.project {
-  display: grid;
-  grid-column: 1 / -1;
-  grid-template-columns: subgrid;
-  min-width: 0;
-}
 .hero {
   --hero-min-height: 25vh;
   --hero-max-height: 50vh;
   --hero-expanded-height: max(var(--hero-min-height), var(--hero-max-height));
-  position: relative;
-  /* Clip the fading text at the hero edge while keeping sticky positioning relative to the page. */
-  overflow-y: clip;
-  display: grid;
-  grid-column: 1 / -1;
-  grid-template-columns: subgrid;
   /* Keep the document height stable as the portrait and identity compact. */
   min-height: var(--hero-expanded-height);
-  align-items: center;
 }
 .heroCenter {
   --header-align: center;
@@ -103,10 +66,7 @@
 }
 .heroPortrait {
   --portrait-focus: 55% 40%;
-  position: absolute;
   inset: auto 0 0 auto;
-  width: 50%;
-  height: 100%;
   mask-image: var(--one-pager-portrait-mask);
 }
 .heroPortrait img {
@@ -152,33 +112,21 @@
     opacity: calc(1 - var(--header-exit, 0));
   }
   .heroPortrait::after {
-    transition: opacity var(--portfolio-motion-state, 200ms) ease-out;
+    transition: opacity var(--portfolio-motion-state) ease-out;
   }
 }
 .heroColumn {
   grid-area: 1 / 2;
-  align-self: stretch;
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
 }
 .heroHeading {
-  flex: none;
   min-height: var(--hero-min-height);
   text-shadow: 0 0 0.15em var(--portfolio-surface), 0 0 0.35em var(--portfolio-surface);
-  pointer-events: none;
 }
 .heroHeading > .identity {
   pointer-events: auto;
 }
 .heroLeft .heroHeading > .identity {
   translate: var(--hero-left-offset, 0px) 0;
-}
-/* The unused part of the hero is exactly the distance over which it shrinks. */
-.stickyAnchor {
-  flex: 1;
-  width: 1px;
-  pointer-events: none;
 }
 .identityBar {
   display: none;
@@ -192,38 +140,16 @@
   justify-items: start;
   text-align: start;
 }
-.identity {
-  display: grid;
-  justify-items: center;
-  text-align: center;
-}
 .biography > *,
 .caption,
 .media {
   grid-column: 2;
 }
 .logo {
-  color: var(--portfolio-accent-decoration);
-  margin-bottom: 27px;
-}
-.identity .name {
-  min-width: 0;
-  max-width: 100%;
-  font-size: var(--one-pager-display-heading-size);
-  font-weight: 700;
-  line-height: 1.15;
-  text-transform: uppercase;
-  text-wrap: balance;
-  color: var(--portfolio-text);
+  margin-bottom: calc(3 * var(--logo-stroke-width));
 }
 .identity .role {
   contain: inline-size;
-  width: 100%;
-  margin-top: 18px;
-  font-size: clamp(1rem, 2vw, 1.25rem);
-  font-weight: 400;
-  text-wrap: balance;
-  color: var(--portfolio-text);
 }
 .hero[data-stuck] {
   --one-pager-mode-inset: max(var(--header-edge), calc((var(--one-pager-bar-height, 0px) - var(--input-height)) / 2));
@@ -242,7 +168,7 @@
   pointer-events: auto;
 }
 .heroLeft[data-stuck] .identityBar {
-  padding-inline-start: max(var(--one-pager-page-padding), calc((100% - 80rem) / 2 + var(--one-pager-page-padding)), env(safe-area-inset-left));
+  padding-inline-start: max(var(--one-pager-page-padding), calc((100% - var(--portfolio-content-width)) / 2 + var(--one-pager-page-padding)), env(safe-area-inset-left));
 }
 .hero[data-stuck] .identityBar .identity {
   --portfolio-role-continuation: inline;
@@ -271,34 +197,6 @@
     align-self: baseline;
   }
 }
-.intro .headline,
-.projectsTitle {
-  font-size: var(--one-pager-section-heading-size);
-}
-/* The hero's text moves inside its full-bleed portrait. Its padded box is
-   also the box centred by the scroll animation. */
-.heroHeading > .identity,
-.headline,
-.biography,
-.project {
-  box-sizing: border-box;
-  padding-block: var(--one-pager-section-padding);
-}
-.intro .headline {
-  /* The deck deliberately spans the page, independently of the center track. */
-  grid-column: 1 / -1;
-  position: relative;
-  isolation: isolate;
-  display: grid;
-  width: 100%;
-  min-height: 25vh;
-  align-content: center;
-  font-weight: 700;
-  line-height: 1.25;
-  letter-spacing: normal;
-  text-align: center;
-  text-wrap: balance;
-}
 .headline em {
   color: var(--portfolio-accent-decoration);
   font-style: normal;
@@ -315,12 +213,10 @@
   pointer-events: none;
 }
 .biography {
-  --about-body-size: 1.125rem;
-  --about-body-leading: 1.65;
-  --about-body-weight: 400;
-  --about-body-strong-weight: 700;
-  min-height: 60vh;
-  align-content: center;
+  --about-body-size: var(--portfolio-copy-size);
+  --about-body-leading: var(--portfolio-bio-leading);
+  --about-body-weight: var(--portfolio-copy-weight);
+  --about-body-strong-weight: var(--portfolio-heading-weight);
   font-size: var(--about-body-size);
 }
 .biography > * {
@@ -328,16 +224,6 @@
 }
 .projects {
   --project-nav-height: var(--input-height);
-  padding-block-start: var(--one-pager-section-padding);
-  row-gap: 0;
-}
-.projectsTitle {
-  grid-column: 1 / -1;
-  margin: 0 0 0.75rem;
-  font-weight: 700;
-  line-height: 1.15;
-  text-align: center;
-  text-wrap: balance;
 }
 
 /* Sharing the list's grid area gives the sticky bar the full run of projects. */
@@ -346,16 +232,10 @@
   grid-area: 2 / 1 / 3 / -1;
 }
 .projectTypeNav {
-  position: sticky;
   top: var(--one-pager-bar-height);
-  z-index: 2;
   place-self: start center;
-  display: flex;
-  align-items: center;
   justify-content: safe center;
-  width: 100vw;
   height: var(--project-nav-height);
-  overflow-x: auto;
   scrollbar-width: none;
 }
 .projectTypeNav::before {
@@ -405,10 +285,7 @@
   grid-row: 1;
 }
 .projectGroupAnchor {
-  grid-column: 1 / -1;
-  align-self: center;
   block-size: 0;
-  overflow: clip;
   scroll-margin-top: calc((100dvh + var(--one-pager-bar-height) + var(--project-nav-height)) / 2);
 }
 @media (max-width: 34rem) {
@@ -419,10 +296,6 @@
 }
 .project {
   --one-pager-spotlight: 0.7;
-  min-height: 60vh;
-  row-gap: 36px;
-  align-content: center;
-  align-items: center;
 }
 .project > :is(.caption, .media) {
   /* Transform only the content, keeping row height and scroll boundaries fixed. */
@@ -441,35 +314,19 @@
 }
 .caption {
   contain: inline-size;
-  min-width: 0;
-  row-gap: var(--portfolio-logo-size);
-  font-size: 1.125rem;
-  line-height: 1.6;
   color: light-dark(
     var(--one-pager-project-text),
     var(--one-pager-project-light)
   );
-}
-.caption,
-.projectHeading {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-}
-.projectHeading {
-  row-gap: var(--portfolio-logo-half);
 }
 .projectHeading,
 .summary {
   /* Subtract the space outside the capitals at each line's own font size. */
   --caption-trim: calc((1cap - 1lh) / 2);
 }
-.projectHeading > .projectType,
-.projectTitle {
+.projectHeading > .projectType {
   margin: 0;
   margin-block-end: var(--caption-trim);
-}
-.projectType + .projectTitle {
-  margin-block-start: var(--caption-trim);
 }
 .projectType {
   /* Rows share a changing background. A small contrast reserve keeps adjacent
@@ -486,16 +343,6 @@
       var(--one-pager-project-muted)
     )
   );
-  font-size: 0.875rem;
-  font-weight: 400;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
-.projectTitle {
-  font-size: var(--one-pager-project-heading-size);
-  font-weight: 700;
-  line-height: 1.2;
-  text-wrap: balance;
 }
 .caption p {
   margin: 0;
@@ -514,14 +361,10 @@
 }
 .media {
   container-type: inline-size;
-  min-width: 0;
   width: min(
     var(--one-pager-card-size),
     calc(100vw - var(--one-pager-page-padding) * 2)
   );
-  justify-self: center;
-  display: grid;
-  justify-items: center;
   /* Loading and loaded media share the same viewport-sized square limit. */
   --gallery-width: 100cqw;
 }
@@ -534,19 +377,19 @@
 }
 @media (min-width: 60rem) {
   .page {
-    column-gap: 45px;
+    column-gap: var(--portfolio-logo-size);
   }
   .projects {
-    /* Let projects grow beyond the intro's 80rem limit, while reserving readable
+    /* Let projects grow beyond the intro's content width, while reserving readable
        caption rails and keeping every media card on the page's centre line. */
     width: calc(100vw - var(--one-pager-page-padding) * 2);
-    max-width: calc(var(--one-pager-card-size) + 40rem + 90px);
+    max-width: calc(var(--one-pager-card-size) + 40rem + 2 * var(--portfolio-logo-size));
     justify-self: center;
     grid-template-columns:
       minmax(0, 1fr)
-      min(var(--one-pager-card-size), calc(100% - 28rem - 90px))
+      min(var(--one-pager-card-size), calc(100% - 28rem - 2 * var(--portfolio-logo-size)))
       minmax(0, 1fr);
-    column-gap: 45px;
+    column-gap: var(--portfolio-logo-size);
   }
   .caption {
     grid-column: 3;

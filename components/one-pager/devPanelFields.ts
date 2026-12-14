@@ -1,3 +1,4 @@
+import type { createPortfolioDesign } from './designControls'
 import { projectPaletteFields } from './projectPaletteFields'
 import type { createPortfolioTuning } from './elementTuning'
 import type { ChoiceField, Field, CustomField, GroupField, PanelReadiness } from '@aaronmw/dev-panel'
@@ -32,6 +33,7 @@ import {
 
 export type ProjectEditor = 'annotations' | 'annotation' | 'card-video'
 export type PanelProps = {
+  design?: ReturnType<typeof createPortfolioDesign>
   readiness?: PanelReadiness
   changes: ReturnType<typeof settingsChanges>
   tuning?: ReturnType<typeof createPortfolioTuning>
@@ -136,7 +138,7 @@ export function projectPanelFields(
   return fields
 }
 
-export function devPanelFields({ cards }: Pick<PanelProps, 'cards'>): Field[] {
+export function devPanelFields({ cards, design }: Pick<PanelProps, 'cards' | 'design'>): Field[] {
   const padding = {
     ...sectionPaddingField, kind: 'number' as const,
     get: () => cards.getSnapshot().sectionPadding,
@@ -211,7 +213,11 @@ export function devPanelFields({ cards }: Pick<PanelProps, 'cards'>): Field[] {
     set: mode => cards.change({ ...cards.getSnapshot(), mode: mode === 'segments' ? mode : 'stills' }),
   }
   const defaultMode = cards.getServerSnapshot().mode
+  const designSection: GroupField[] = design
+    ? [{ kind: 'group', id: 'design', label: 'Design', fields: [...design.fields] }]
+    : []
   return [
+    ...designSection,
     sections,
     {
       kind: 'group',

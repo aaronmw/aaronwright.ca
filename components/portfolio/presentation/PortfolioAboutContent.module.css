@@ -1,27 +1,10 @@
-/* Canonical About typography, shared by the modal and inline introduction. */
-.name,
-.role {
-  margin: 0;
-  font-size: clamp(16px, 0.9375vw, 18px);
-  line-height: 1.5;
-  font-weight: 300;
-  text-transform: none;
-  color: var(--portfolio-text-body);
-}
-.role {
-  color: var(--portfolio-text-dimmed);
-}
 .headline {
   container: about-headline / inline-size;
   margin: 0 0 var(--about-section-gap);
   font-size: clamp(32px, 2.917vw, 56px);
-  line-height: 1.2;
   font-weight: 300;
   letter-spacing: -0.015em;
   text-transform: none;
-}
-.accent {
-  color: var(--portfolio-accent-decoration);
 }
 @container about-headline (min-width: 15em) {
   .headline > span {
@@ -35,10 +18,7 @@
   font-weight: var(--about-body-weight, 300);
 }
 .links {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
   inline-size: fit-content;
-  margin-inline: auto;
   margin-block-start: var(--about-section-gap);
   gap: 9px;
 }
@@ -53,12 +33,6 @@
 .biography :global(.portfolio-markdown) {
   --portfolio-paragraph-gap: inherit;
   font-weight: inherit;
-}
-.biography :global(.portfolio-markdown p) {
-  margin-bottom: var(--portfolio-paragraph-gap);
-}
-.biography :global(.portfolio-markdown p:last-child) {
-  margin-bottom: 0;
 }
 .biography :global(.portfolio-markdown strong) {
   font-weight: var(--about-body-strong-weight, 600);

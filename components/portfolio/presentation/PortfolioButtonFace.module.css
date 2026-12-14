@@ -1,29 +1,18 @@
 .surface {
   --face-slot: var(--action-slot-size, var(--input-height));
-  display: inline-flex;
-  align-items: center;
-  padding: 0;
-  gap: 0;
+}
+/* Only portfolio actions have a disabled face. Embedded tools own their controls. */
+.surface:is(:disabled, [aria-disabled='true']) {
+  background: var(--disabled-control-fill, transparent) !important;
 }
 .surface[data-icon-only] {
   inline-size: var(--face-slot);
   min-inline-size: var(--face-slot);
   max-inline-size: var(--face-slot);
 }
-.slot {
-  display: grid;
-  flex: none;
-  inline-size: var(--face-slot);
-  block-size: var(--face-slot);
-  grid-template-columns: minmax(0, 1fr);
-  place-items: center;
-}
 .label {
   flex: 1;
-  min-inline-size: 0;
   padding-inline: var(--face-label-inset, calc(var(--face-slot) / 3));
-  text-align: start;
-  text-wrap: nowrap;
 }
 :global([data-leading-icon]) > .label { padding-inline-start: 0; }
 :global([data-trailing-icon]) > .label { padding-inline-end: 0; }
@@ -31,25 +20,11 @@
 .surface:has(> .iconLabelEditor) {
   position: relative;
 }
-.iconLabelEditor {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  align-items: center;
-  overflow: auto;
-  background: var(--portfolio-surface);
-  color: var(--portfolio-text);
-  text-wrap: nowrap;
-}
 .tooltip {
-  position: fixed;
   inset: auto;
-  margin: 0;
   max-width: calc(100vw - 8px);
   padding: 4px 8px;
-  border: 0;
   background: var(--portfolio-text);
   color: var(--portfolio-surface);
-  font: 500 0.875rem/1.4 'Ubuntu Sans', sans-serif;
-  pointer-events: none;
+  font: 500 0.875rem/1.4 var(--font-portfolio);
 }

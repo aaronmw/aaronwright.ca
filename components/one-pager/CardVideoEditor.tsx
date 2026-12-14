@@ -1,3 +1,4 @@
+import { cn } from '@/lib/cn'
 import { useId, useState } from 'react'
 import {
   validateMosaicLoop,
@@ -222,7 +223,7 @@ function VideoEditor({ project, change }: EditorProps) {
       )}
       <fieldset
         disabled={!duration}
-        className={`dp-group-fields ${styles.fields}`}
+        className="dp-group-fields m-0 border-0 p-0"
         aria-label="Video segments"
       >
         <label className="dp-row">
@@ -288,7 +289,7 @@ function VideoEditor({ project, change }: EditorProps) {
           </button>
         </div>
         <div className="dp-custom">
-          <div className={styles.timeline}>
+          <div className={cn(styles.timeline, 'relative')}>
             <span
               id={timelineHelp}
               className="sr-only"
@@ -296,12 +297,12 @@ function VideoEditor({ project, change }: EditorProps) {
               Drag to move a segment. Arrow keys move it by a tenth of a second.
               Hold Shift to move it by a second.
             </span>
-            <div className={styles.track}>
+            <div className={cn(styles.track, 'absolute')}>
               {segments.map((item, i) => (
                 <button
                   key={item.id ?? i}
                   type="button"
-                  className={styles.bar}
+                  className={cn(styles.bar, 'absolute cursor-grab touch-none p-0')}
                   aria-pressed={i === index}
                   aria-label={`Move segment ${i + 1}`}
                   aria-describedby={timelineHelp}
@@ -325,7 +326,7 @@ function VideoEditor({ project, change }: EditorProps) {
               <input
                 key={edge}
                 type="range"
-                className={styles.handle}
+                className={cn(styles.handle, 'pointer-events-none absolute m-0 box-border w-full touch-none appearance-none bg-transparent p-0')}
                 data-edge={edge}
                 aria-label={`Drag loop ${edge}`}
                 aria-valuetext={`${clip[edge].toFixed(2)} seconds`}
@@ -345,7 +346,7 @@ function VideoEditor({ project, change }: EditorProps) {
             ))}
           </div>
           <div
-            className={styles.scale}
+            className={cn(styles.scale, 'flex flex-wrap items-center justify-between gap-[4px] tabular-nums')}
             aria-hidden="true"
           >
             <span>0s</span>

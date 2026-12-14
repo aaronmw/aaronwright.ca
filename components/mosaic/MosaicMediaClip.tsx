@@ -1,3 +1,4 @@
+import { cn } from '@/lib/cn'
 import type { CSSProperties, ReactNode } from 'react'
 import type { MosaicMedia } from './types'
 import { mediaMask } from './mediaClip'
@@ -13,7 +14,7 @@ export function MosaicMediaClip({
 }) {
   return (
     <div
-      className={treatment.clip}
+      className={cn(treatment.clip, 'contents')}
       style={{ '--mosaic-media-mask': mediaMask(clip) } as CSSProperties}
     >
       {children}

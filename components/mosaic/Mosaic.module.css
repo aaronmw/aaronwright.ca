@@ -1,5 +1,4 @@
 .tile {
-  isolation: isolate;
   --mosaic-focal-x: var(
     --mosaic-segment-focal-x,
     var(--mosaic-default-focal-x)
@@ -11,19 +10,7 @@
   --mosaic-zoom: var(--mosaic-segment-zoom, var(--mosaic-default-zoom));
   --mosaic-target-x: var(--mosaic-segment-x, var(--mosaic-default-x));
   --mosaic-target-y: var(--mosaic-segment-y, var(--mosaic-default-y));
-  position: relative;
   container-type: size;
-  width: 100%;
-  height: 100%;
-  display: block;
-  min-width: 0;
-  min-height: 0;
-  padding: 0;
-  border: 0;
-  overflow: hidden;
-  background: var(--portfolio-surface);
-  cursor: pointer;
-  touch-action: manipulation;
   transition: opacity calc(var(--portfolio-motion-state) * 2) ease;
 }
 
@@ -39,58 +26,32 @@
 /* top: 100% starts below the clipping edge; translating by its own height
    lands flush with the bottom regardless of how the summary wraps. */
 .label {
-  position: absolute;
-  top: 100%;
-  left: 0;
-  width: 100%;
-  box-sizing: border-box;
-  display: grid;
-  gap: 0.375rem;
   padding: clamp(12px, 4cqw, 24px);
   padding-top: clamp(32px, 8cqw, 64px);
   color: var(--portfolio-neutral-50);
-  text-align: left;
-  pointer-events: none;
   transform: translateY(0);
   transition: transform var(--portfolio-motion-media-padding)
     cubic-bezier(0.22, 0.68, 0, 1);
 }
 .labelTitle {
   font-size: clamp(16px, 6cqw, 24px);
-  font-weight: 700;
-  line-height: 1.15;
 }
 
 .label[data-revealed] {
   transform: translateY(-100%);
 }
 .labelSummary {
-  text-wrap: balance;
   font-size: clamp(12px, 3.5cqw, 14px);
-  line-height: 1.4;
 }
 
 .visitedBadge {
-  position: absolute;
-  top: 0;
-  right: 0;
-  display: inline-flex;
-  align-items: center;
   height: var(--mosaic-logo-size);
-  padding: 0;
   background: var(--project-control-fill);
   color: var(--project-control-ink);
-  font-size: 14px;
-  line-height: 1;
-  white-space: nowrap;
-  pointer-events: none;
   transition: opacity calc(var(--portfolio-motion-state) * 2) ease;
 }
 
 .visitedIcon {
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
   width: var(--mosaic-logo-size);
   height: var(--mosaic-logo-size);
 }
@@ -106,7 +67,6 @@
 
 .visitedLabel {
   padding-right: calc(var(--logo-stroke-width) * 2);
-  text-align: left;
 }
 
 /* Container-relative lengths solve cover/focal placement without resize JS.
@@ -119,8 +79,6 @@
   --rest-height: calc(var(--cover-height) * clamp(1, var(--mosaic-zoom), 20));
   --fit-width: min(100cqw, calc(100cqh * var(--mosaic-ratio)));
   --fit-height: min(100cqh, calc(100cqw / var(--mosaic-ratio)));
-  position: absolute;
-  display: block;
   width: var(--rest-width);
   height: var(--rest-height);
   left: clamp(
@@ -139,7 +97,6 @@
     ),
     0px
   );
-  pointer-events: none;
   transition-property: width, height, left, top;
   transition-duration: var(--portfolio-motion-media-padding);
   transition-timing-function: cubic-bezier(0.22, 0.68, 0, 1);

@@ -1,9 +1,28 @@
-import type { ComponentPropsWithoutRef } from 'react'
+import { cn } from '@/lib/cn'
+import type { ComponentProps, ComponentPropsWithoutRef } from 'react'
 import type { MosaicProject } from '../mosaic/types'
-import { ProjectCaptionHeading, type ProjectCaptionContent } from './ProjectCaption'
+import {
+  ProjectCaptionHeading,
+  type ProjectCaptionContent,
+} from './ProjectCaption'
 import { useProjectGroups } from './PageCopy'
-import { ProjectDetailsSheetHeader, type ProjectDetailsSheet } from './ProjectDetailsSheet'
+import {
+  ProjectDetailsSheetHeader,
+  type ProjectDetailsSheet,
+} from './ProjectDetailsSheet'
 import styles from './ProjectDetailsDock.module.css'
+
+export function ProjectDetailsScroll(props: ComponentProps<'div'>) {
+  return (
+    <div
+      {...props}
+      className={cn(
+        styles.scroll,
+        'min-h-0 min-w-0 overflow-auto overscroll-contain',
+      )}
+    />
+  )
+}
 
 export function ProjectDetailsFrame({
   project,
@@ -20,11 +39,16 @@ export function ProjectDetailsFrame({
   sheet?: ProjectDetailsSheet
   scrollId?: string
 }) {
-  const category = useProjectGroups().find(group => group.projects.some(id => id === project.id))
+  const category = useProjectGroups().find((group) =>
+    group.projects.some((id) => id === project.id),
+  )
   return (
     <aside
       {...props}
-      className={styles.dock}
+      className={cn(
+        styles.dock,
+        'pointer-events-auto grid size-full min-h-0 min-w-0 justify-end overflow-clip bg-portfolio-surface text-start text-portfolio-text select-text',
+      )}
       data-sheet={sheet && (sheet.full ? 'full' : 'preview')}
       data-elastic-slide-gap={elasticSlideGap || undefined}
     >
@@ -37,7 +61,7 @@ export function ProjectDetailsFrame({
           inert={sheet && !sheet.full}
         />
       </ProjectDetailsSheetHeader>
-      {children ?? <div className={styles.scroll} />}
+      {children ?? <ProjectDetailsScroll />}
     </aside>
   )
 }

@@ -1,5 +1,6 @@
 'use client'
 
+import { cn } from '@/lib/cn'
 import { useEffect, useState } from 'react'
 import { FiveByFive } from '@/components/portfolio/presentation/FiveByFive'
 import type { MosaicViewerProps } from './useMosaicViewerTransition'
@@ -66,11 +67,12 @@ export function MosaicViewerLoader(props: MosaicViewerProps) {
   )
   return (
     <div
-      className={
-        props.dockedDetails
-          ? [styles.loading, theme.scope, hasSlideFilmstrip(props) && navigation.withNavigation].filter(Boolean).join(' ')
-          : styles.loading
-      }
+      className={cn(
+        styles.loading,
+        'fixed inset-0 grid place-items-center text-portfolio-accent-decoration',
+        props.dockedDetails && theme.scope,
+        props.dockedDetails && hasSlideFilmstrip(props) && navigation.withNavigation,
+      )}
       style={props.project.viewerAccentStyle ?? props.project.accentStyle}
       role="status"
       aria-label="Opening image gallery"
@@ -82,7 +84,7 @@ export function MosaicViewerLoader(props: MosaicViewerProps) {
             <ProjectDetailsFrame project={props.project} elasticSlideGap={props.elasticSlideGap} aria-hidden="true" inert />
           )}
         >
-          <div className={styles.loadingStage}>{indicator}</div>
+          <div className={cn(styles.loadingStage, 'absolute grid place-items-center')}>{indicator}</div>
         </ProjectViewerShell>
       ) : (
         indicator

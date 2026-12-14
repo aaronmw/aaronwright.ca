@@ -1,5 +1,6 @@
 'use client';
 
+import { motionMs } from '@/lib/portfolioTokens'
 import { useEffect } from 'react';
 
 const INTERACTIVE_SELECTOR = [
@@ -19,6 +20,10 @@ function getInteractiveTarget(target: EventTarget | null) {
   const interactive = target.closest<HTMLElement>(INTERACTIVE_SELECTOR);
 
   if (!interactive || interactive.closest('[data-interactive-pop="off"]')) {
+    return null;
+  }
+  // Tune and a reparented footer can live outside the page's panel host.
+  if (process.env.NODE_ENV === 'development' && interactive.closest('.dp-tuning-overlay, .dp-footer')) {
     return null;
   }
 
@@ -109,7 +114,7 @@ export function InteractivePopEffects() {
           target,
           [{ scale: '0.95' }],
           {
-            duration: 90,
+            duration: motionMs('press'),
             easing: 'cubic-bezier(0.4, 0, 1, 1)',
             fill: 'forwards',
           },
@@ -166,7 +171,7 @@ export function InteractivePopEffects() {
             { scale: '1', offset: 1 },
           ],
           {
-            duration: 360,
+            duration: motionMs('release'),
             fill: 'forwards',
           }
         );
@@ -176,7 +181,7 @@ export function InteractivePopEffects() {
     const settle = (element: HTMLElement) => {
       getAnimationTargets(element).forEach((target) => {
         runAnimation(target, [{ scale: '1' }], {
-          duration: 120,
+          duration: motionMs('cancelPress'),
           easing: 'ease-out',
           fill: 'forwards',
         });

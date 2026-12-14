@@ -21,6 +21,7 @@
     "@fortawesome/free-solid-svg-icons": "^7.3.1",
     "@fortawesome/react-fontawesome": "^3.5.0",
     "@tailwindcss/postcss": "^4.3.3",
+    "clsx": "^2.1.1",
     "gsap": "^3.15.0",
     "next": "^16.4.6",
     "react": "^19.3.1",
@@ -29,10 +30,11 @@
     "rehype-raw": "^7.0.0",
     "rehype-sanitize": "^6.0.0",
     "remark-gfm": "^4.0.1",
+    "tailwind-merge": "^3.7.3",
     "yet-another-react-lightbox": "3.32.2"
   },
   "devDependencies": {
-    "@aaronmw/dev-panel": "file:.local-packages/fecfbbf934bb/aaronmw-dev-panel-0.10.0.tgz",
+    "@aaronmw/dev-panel": "file:.local-packages/53d3ec34a9cc/aaronmw-dev-panel-0.10.0.tgz",
     "@playwright/test": "^1.64.1",
     "@tailwindcss/forms": "^0.5.11",
     "@tailwindcss/typography": "^0.5.20",

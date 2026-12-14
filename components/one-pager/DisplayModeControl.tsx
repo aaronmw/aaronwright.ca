@@ -1,5 +1,6 @@
 'use client'
 
+import { cn } from '@/lib/cn'
 import { useId, useRef, useSyncExternalStore } from 'react'
 import { stopNavigationEventsPropagation } from 'yet-another-react-lightbox'
 import { MosaicViewerButton } from '../mosaic/MosaicViewerButton'
@@ -23,7 +24,7 @@ export function DisplayModeControl({ viewer = false }: { viewer?: boolean }) {
   const trigger = useRef<HTMLButtonElement | null>(null)
   return (
     <div
-      className={styles.control}
+      className={cn(styles.control, 'fixed z-4')}
       data-viewer={viewer || undefined}
       data-viewer-chrome={viewer || undefined}
       {...stopNavigationEventsPropagation()}
@@ -41,7 +42,7 @@ export function DisplayModeControl({ viewer = false }: { viewer?: boolean }) {
         popover="auto"
         role="group"
         aria-label="Display mode"
-        className={styles.segments}
+        className={cn(styles.segments, 'fixed m-0 border-0 p-0')}
         onToggle={event => {
           if (event.newState === 'open')
             panel.current

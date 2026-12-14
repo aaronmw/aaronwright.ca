@@ -144,8 +144,8 @@ describe('One-pager structure and shared presentation', () => {
     expect(markup).not.toContain('type="range"')
     expect(markup).toContain('https://www.figma.com/@aaronmw')
     expect(markup).toContain('20+ years of')
-    expect(markup).toContain(
-      '<em>user research, product design, rapid prototyping, architecting, developing, and iterating.</em>',
+    expect(markup).toMatch(
+      /<em\b[^>]*>user research, product design, rapid prototyping, architecting, developing, and iterating\.<\/em>/,
     )
     for (const project of projects) {
       const row = markup.match(

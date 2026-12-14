@@ -2,6 +2,7 @@ import type { ComponentProps, CSSProperties } from 'react'
 import { mosaicCompositionProperties } from '../mosaic/composition'
 import { mediaMask } from '../mosaic/mediaClip'
 import { MosaicCoverMedia } from '../mosaic/MosaicCoverMedia'
+import { cn } from '@/lib/cn'
 import type { MosaicProject } from '../mosaic/types'
 import mosaic from '../mosaic/Mosaic.module.css'
 import treatment from '../mosaic/mediaTreatment.module.css'
@@ -22,7 +23,11 @@ export function GalleryCardFace({
     <button
       {...button}
       type="button"
-      className={`${mosaic.tile} ${styles.face} ${media.clip ? treatment.masked : ''} ${className ?? ''}`}
+      className={cn(
+        mosaic.tile, styles.face, media.clip && treatment.masked,
+        'relative isolate block size-full min-h-0 min-w-0 cursor-pointer overflow-hidden border-0 bg-portfolio-surface p-0 select-none',
+        className,
+      )}
       style={
         {
           '--mosaic-ratio': media.width / media.height,
@@ -33,7 +38,7 @@ export function GalleryCardFace({
       }
     >
       <span
-        className={`${mosaic.media} ${!media.clip && !media.comparison ? styles.rectangularMedia : ''}`}
+        className={cn(mosaic.media, 'pointer-events-none absolute block', !media.clip && !media.comparison && styles.rectangularMedia)}
         data-mosaic-media
       >
         <MosaicCoverMedia

@@ -1,5 +1,6 @@
 'use client'
 
+import { cn } from '@/lib/cn'
 import { faHandPointer } from '@fortawesome/free-solid-svg-icons'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { gsap } from 'gsap'
@@ -8,13 +9,16 @@ import { useEffectEvent, useLayoutEffect, useRef, useState, type CSSProperties }
 import type { ComparisonHover, CursorDemo } from './types'
 import styles from './AfterHover.module.css'
 
-const travel = 0.65
-const dissolve = 0.3
+import { portfolioMotion } from '@/lib/portfolioTokens'
+import { useMotionMs } from '../portfolio/presentation/PortfolioMotion'
 
 export function cursorDemoTiming({
   holdSeconds,
   replaySeconds,
-}: Pick<CursorDemo, 'holdSeconds' | 'replaySeconds'>) {
+}: Pick<CursorDemo, 'holdSeconds' | 'replaySeconds'>,
+  travel = portfolioMotion.cursorTravel / 1000,
+  dissolve = portfolioMotion.cursorDissolve / 1000,
+) {
   const exit = travel + dissolve + holdSeconds
   return { exit, repeatDelay: Math.max(0, replaySeconds - exit - travel) }
 }
@@ -31,6 +35,8 @@ export function AfterHover({
   height: number
   paused?: boolean
 }) {
+  const travel = useMotionMs('cursorTravel') / 1000
+  const dissolve = useMotionMs('cursorDissolve') / 1000
   const { src, region, cursor } = hover
   const { x, y, delaySeconds, holdSeconds, replaySeconds } = cursor
   const [decoded, setDecoded] = useState<string>()
@@ -60,7 +66,7 @@ export function AfterHover({
       },
       context => {
         if (!context.conditions?.animate) return
-        const { exit, repeatDelay } = cursorDemoTiming({ holdSeconds, replaySeconds })
+        const { exit, repeatDelay } = cursorDemoTiming({ holdSeconds, replaySeconds }, travel, dissolve)
         // One clock per visible image. The real pointer independently owns CSS :hover.
         playback.current = gsap
           .timeline({
@@ -87,14 +93,19 @@ export function AfterHover({
       },
     )
     return () => media.revert()
-  }, [src, x, y, delaySeconds, holdSeconds, replaySeconds])
+  }, [src, x, y, delaySeconds, holdSeconds, replaySeconds, travel, dissolve])
 
   return (
     <span
       ref={layer}
-      className={styles.layer}
+      className={cn(styles.layer, 'pointer-events-none absolute inset-0 overflow-hidden')}
       aria-hidden="true"
-      style={{ '--hover-dissolve': `${dissolve}s` } as CSSProperties}
+      style={{
+        '--hover-dissolve': `${dissolve}s`,
+        '--cursor-delay': `${delaySeconds}s`,
+        '--cursor-hold': `${holdSeconds}s`,
+        '--cursor-replay': `${replaySeconds}s`,
+      } as CSSProperties}
     >
       {ready && (
         <span
@@ -109,7 +120,7 @@ export function AfterHover({
         />
       )}
       <Image
-        className={styles.editing}
+        className={cn(styles.editing, 'absolute inset-0 size-full opacity-0')}
         data-comparison-hover={ready || undefined}
         src={src}
         alt=""
@@ -131,7 +142,7 @@ export function AfterHover({
       />
       <span
         ref={track}
-        className={styles.track}
+        className={cn(styles.track, 'invisible absolute left-0 w-full text-left leading-none')}
         style={{ top: `${y}%` }}
         data-demo-cursor
       >

@@ -1,3 +1,4 @@
+import { cn } from '@/lib/cn'
 import {
   useEffect,
   useEffectEvent,
@@ -107,9 +108,9 @@ export function CardFramingPreview({
 
   return (
     <>
-      <div className={`dp-custom ${styles.previewBox}`}>
+      <div className={`dp-custom ${styles.previewBox} grid justify-items-center`}>
         <div
-          className={gallery.slot}
+          className={cn(gallery.slot, 'relative flex-none snap-center')}
           data-sizing="square"
           style={{ '--card-ratio': ratio } as CSSProperties}
         >
