@@ -60,7 +60,9 @@ function fixture(initialScroll = 0, reducedMotion = false) {
     matchMedia: () => reduced,
   })
   let fontsReady!: () => void
+  const canvas = { '--one-pager-canvas': '' }
   vi.stubGlobal('document', {
+    documentElement: canvas,
     fonts: {
       ready: new Promise<void>(resolve => {
         fontsReady = resolve
@@ -117,6 +119,7 @@ function fixture(initialScroll = 0, reducedMotion = false) {
   const cleanup = observeOnePagerTheme(surface as unknown as HTMLElement)
   return {
     surface,
+    canvas,
     glow,
     hero,
     observe,
@@ -242,7 +245,10 @@ describe('One-pager scroll timeline', () => {
     }
     page.scrollTo(10000)
     expect(page.spotlight()).toEqual([0.7, 0.7, 1])
+    const last = onePagerTheme('cycles-dot-money')
+    expect(page.canvas['--one-pager-canvas']).toBe(`light-dark(${last.background}, ${last.text})`)
     page.scrollTo(1100)
+    expect(page.canvas['--one-pager-canvas']).toBe('var(--portfolio-surface)')
     expect({
       background: page.surface['--one-pager-light-surface'],
       spotlight: page.spotlight(),

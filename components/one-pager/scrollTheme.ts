@@ -42,6 +42,10 @@ export function observeOnePagerTheme(surface: HTMLElement, overrides?: Record<st
     return state
   }
   const colors = track(surface, surfaceColors(intro))
+  // Safari exposes the document behind its bottom toolbar at the end of the page.
+  // Switch the canvas once, without animating inherited properties on every frame.
+  const canvasDefault = { '--one-pager-canvas': 'var(--portfolio-surface)' }
+  const canvas = track(document.documentElement, canvasDefault)
   const spotlights = rows.map(row => track(row, { '--one-pager-spotlight': 0.7 }))
   const light = glow && track(glow, { opacity: 0 })
   function paint() {
@@ -78,6 +82,13 @@ export function observeOnePagerTheme(surface: HTMLElement, overrides?: Record<st
       })
     }
     timeline.set(colors, surfaceColors(intro), 0)
+    timeline.set(canvas, canvasDefault, 0)
+    const last = themes.at(-1)
+    if (last) {
+      timeline.set(canvas, {
+        '--one-pager-canvas': `light-dark(${last.background}, ${last.text})`,
+      }, Math.max(0, starts[starts.length - 1]))
+    }
     timeline.set(spotlights, { '--one-pager-spotlight': 0.7 }, 0)
 
     spotlights.forEach((row, index) => {
@@ -130,6 +141,7 @@ export function observeOnePagerTheme(surface: HTMLElement, overrides?: Record<st
   const context = gsap.context(() => {
     // Capture original inline values even when refresh replaces timeline children.
     gsap.set(surface, surfaceColors(intro))
+    gsap.set(document.documentElement, canvasDefault)
     gsap.set(rows, { '--one-pager-spotlight': 0.7 })
     if (glow) gsap.set(glow, { opacity: 0 })
     timeline = gsap.timeline({ paused: true, onUpdate: paint })

@@ -40,6 +40,11 @@
 /* Leave the introduction and long project descriptions freely scrollable. */
 :global(html):has(.page:not([inert])) {
   scroll-snap-type: y proximity;
+  background-color: var(--one-pager-canvas, var(--portfolio-surface));
+}
+
+:global(body):has(.page:not([inert])) {
+  background-color: inherit;
 }
 
 @media (prefers-reduced-motion: no-preference) {
