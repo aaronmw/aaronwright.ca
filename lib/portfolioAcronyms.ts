@@ -2,12 +2,15 @@ import type { AllowElement } from 'react-markdown'
 
 const definitions = new Map([
   ['AI', 'Artificial Intelligence'],
+  ['API', 'Application Programming Interface'],
   ['CMS', 'Content Management System'],
   ['CSS', 'Cascading Style Sheets'],
   ['GIF', 'Graphics Interchange Format'],
   ['GIFs', 'Graphics Interchange Format images'],
   ['HTML', 'Hypertext Markup Language'],
   ['ID', 'Identifier'],
+  ['ISED', 'Innovation, Science and Economic Development Canada'],
+  ['LCD', 'Liquid Crystal Display'],
   ['MySQL', 'A relational database that uses Structured Query Language (SQL)'],
   ['PC', 'Personal Computer'],
   ['PHP', 'PHP: Hypertext Preprocessor'],
@@ -20,9 +23,9 @@ const definitions = new Map([
 ])
 
 // Brand names and deliberately capitalized words in the portfolio copy.
-const ignored = new Set(['AFTER', 'AND', 'LEGO', 'LOT'])
+const ignored = new Set(['AFTER', 'AGE', 'AND', 'LEGO', 'LOT'])
 const acronymCandidate = /^\d*[A-Z]\d*[A-Z][A-Z0-9]*s?$/
-const skipElements = new Set(['a', 'abbr', 'code', 'pre', 'kbd', 'samp', 'mark'])
+const skipElements = new Set(['abbr', 'code', 'pre', 'kbd', 'samp', 'mark'])
 type MarkdownElement = Parameters<AllowElement>[0]
 type MarkdownParent = NonNullable<Parameters<AllowElement>[2]>
 
@@ -52,11 +55,13 @@ function annotateText(text: string, flagUnknown: boolean) {
 
 /** Annotate rendered prose after parsing, including previews of unsaved Markdown. */
 export function rehypePortfolioAcronyms() {
-  const flagUnknown = process.env.NODE_ENV === 'development'
-  function visit(parent: MarkdownParent) {
+  function visit(parent: MarkdownParent, flagUnknown: boolean) {
     for (let i = 0; i < parent.children.length; i++) {
       const child = parent.children[i]
-      if (child.type === 'element' && !skipElements.has(child.tagName)) visit(child)
+      if (child.type === 'element' && !skipElements.has(child.tagName)) {
+        // Expand known terms in link labels without flagging unfamiliar names.
+        visit(child, flagUnknown && child.tagName !== 'a')
+      }
       if (child.type !== 'text') continue
       const annotated = annotateText(child.value, flagUnknown)
       if (annotated.length) {
@@ -65,5 +70,5 @@ export function rehypePortfolioAcronyms() {
       }
     }
   }
-  return visit
+  return (tree: MarkdownParent) => visit(tree, process.env.NODE_ENV === 'development')
 }

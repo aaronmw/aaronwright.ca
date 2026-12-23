@@ -48,15 +48,15 @@ export function projectTheme(base: string, muted: string, viewerBase = base) {
 // Base colours are sampled from the card artwork. Secondary text is tuned for
 // legibility across the scroll transition. Loopio uses a deeper teal in its viewer.
 export const onePagerThemes = {
-  'loopio': projectTheme('#00b3a7', '#28716c', '#007f77'),
   'freshbooks': projectTheme('#0f75dd', '#3d6996'),
-  'cycles-dot-money': projectTheme('#56585e', '#65666a'),
-  'informal-systems': projectTheme('#0d2871', '#4b63a7'),
-  'age-dot-fund': projectTheme('#33a051', '#437050'),
+  'loopio': projectTheme('#00b3a7', '#28716c', '#007f77'),
   'aarons-toolbox': projectTheme('#a569ff', '#7b4dc0'),
   'nextphrase-dot-app': projectTheme('#d20027', '#b03e53'),
   'radio-app': projectTheme('#c8a96a', '#726549'),
   'gift-exchanges': projectTheme('#446e4b', '#566c59'),
+  'cycles-dot-money': projectTheme('#ababab', '#9a9a9a'),
+  'informal-systems': projectTheme('#0d2871', '#4b63a7'),
+  'age-dot-fund': projectTheme('#33a051', '#437050'),
 }
 
 export function onePagerTheme(projectId: string): OnePagerTheme {

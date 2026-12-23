@@ -97,7 +97,7 @@ it('keeps new slides and drops retired and repeated IDs from old drafts and publ
   saved.set('portfolio.one-pager.slide-media.v1/work/slideOrder', JSON.stringify(slideOrder))
   const store = create()
   expect(store.changes(store.getSnapshot()).projects?.work.slideOrder).toEqual(['pair', 'movie'])
-  const source = onePagerProjects(mosaicProjects).find(project => project.id === 'freshbooks')!
+  const source = onePagerProjects(mosaicProjects, {}).find(project => project.id === 'freshbooks')!
   const first = 'freshbooks-new-client'
   const published = onePagerProjects(mosaicProjects, {
     projects: { freshbooks: { slideOrder: [first, 'retired', first] } },

@@ -3,13 +3,13 @@ const { existsSync, mkdirSync, realpathSync, symlinkSync } = require('node:fs')
 const { homedir } = require('node:os')
 const path = require('node:path')
 
-// Tailwind resolves CSS imports itself. Use the same build as Turbopack's JS aliases.
+// Keep the embedded stylesheet and the panel code together in the local build.
 module.exports = function localDevPanel(project) {
   if (process.env.CI) return
   const checkout = path.resolve(
     project, process.env.DEV_PANEL_PATH || path.join(homedir(), 'Projects', 'dev-panel'),
   )
-  const entries = ['dist/index.js', 'dist/editable-copy.js', 'dist/element-tuning.js', 'dist/panel.css']
+  const entries = ['dist/index.js', 'dist/editable-copy.js', 'dist/element-tuning.js', 'dist/pan-zoom.css']
   if (!entries.every(file => existsSync(path.join(checkout, file)))) return
 
   const root = realpathSync(checkout)

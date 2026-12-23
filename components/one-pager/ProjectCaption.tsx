@@ -34,6 +34,7 @@ export function ProjectCaptionHeading({
 }: CaptionProps) {
   const target = useTuningTarget(projectHeadingTarget(project.id))
   const hasCategory = Boolean(content?.category || category)
+  const title = content?.title ?? <PortfolioInlineMarkdown>{project.title}</PortfolioInlineMarkdown>
   return (
     <header
       className={cn(styles.projectHeading, 'grid grid-cols-1 gap-y-logo-half')}
@@ -59,9 +60,7 @@ export function ProjectCaptionHeading({
           hasCategory && 'mt-(--caption-trim)',
         )}
       >
-        {content?.title ?? (
-          <PortfolioInlineMarkdown>{project.title}</PortfolioInlineMarkdown>
-        )}
+        {title}
       </Heading>
     </header>
   )

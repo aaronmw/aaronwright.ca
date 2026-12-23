@@ -5,4 +5,5 @@ export function joinIntroLines(
   return [headline, purpose && `_${purpose}_`].filter(Boolean).join('\n\n')
 }
 
-export const introHeadline = joinIntroLines()
+export const introHeadline =
+  'I bring more than twenty years of experience _designing_, _developing_, and _shipping_ software.'

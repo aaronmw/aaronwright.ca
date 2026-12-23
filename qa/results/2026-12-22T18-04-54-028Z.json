@@ -1,0 +1,236 @@
+{
+  "schema": 1,
+  "id": "2026-12-22T18-04-54-028Z",
+  "createdAt": "2026-12-22T18:04:54.029Z",
+  "commit": "5a5aa7bd8a17923033a948c56c4e7615395086e9",
+  "sourceHash": "b458548450837acb22b8f3d27c98acd1cb639d51ddfaacc7f62e465055711b6a",
+  "configHash": "04e9f7b8dcd4715fc66e4143284f5bdee3c3619ecaf4ff2f00cf3b5eecded34b",
+  "mode": "release",
+  "environment": {
+    "platform": "darwin",
+    "osRelease": "27.0.0",
+    "arch": "arm64",
+    "cpu": "Apple M1 Pro",
+    "cores": 10,
+    "browserVersion": "156.0.8078.4",
+    "node": "v22.23.2"
+  },
+  "checks": {
+    "unit": true,
+    "browser": false
+  },
+  "samples": [
+    {
+      "profile": "desktop",
+      "repetition": 1,
+      "task": "cold-entry",
+      "durationMs": 810.2000007629395,
+      "maxLongTaskMs": 55,
+      "maxLongFrameMs": 341.8999996185303,
+      "frameGapP95Ms": 16.700000000000045,
+      "framesSampled": 27,
+      "frameGapsOver50Ms": 1
+    },
+    {
+      "profile": "desktop",
+      "repetition": 1,
+      "task": "open-project",
+      "durationMs": 766.8999996185303,
+      "maxLongTaskMs": 54,
+      "maxLongFrameMs": 81,
+      "frameGapP95Ms": 33.299999999999955,
+      "framesSampled": 40,
+      "frameGapsOver50Ms": 1
+    },
+    {
+      "profile": "desktop",
+      "repetition": 1,
+      "task": "video-controls",
+      "durationMs": 314.5999994277954,
+      "maxLongTaskMs": 0,
+      "maxLongFrameMs": 0,
+      "frameGapP95Ms": 16.799999999999955,
+      "framesSampled": 18,
+      "frameGapsOver50Ms": 0
+    },
+    {
+      "profile": "desktop",
+      "repetition": 1,
+      "task": "close-viewer",
+      "durationMs": 666.3000001907349,
+      "maxLongTaskMs": 0,
+      "maxLongFrameMs": 0,
+      "frameGapP95Ms": 16.799999999999727,
+      "framesSampled": 39,
+      "frameGapsOver50Ms": 0
+    },
+    {
+      "profile": "desktop",
+      "repetition": 1,
+      "task": "read-biography",
+      "durationMs": 246.9000005722046,
+      "maxLongTaskMs": 0,
+      "maxLongFrameMs": 0,
+      "frameGapP95Ms": 16.800000000000182,
+      "framesSampled": 14,
+      "frameGapsOver50Ms": 0
+    },
+    {
+      "profile": "desktop",
+      "repetition": 1,
+      "task": "inspect-image",
+      "durationMs": 1358.1999998092651,
+      "maxLongTaskMs": 0,
+      "maxLongFrameMs": 0,
+      "frameGapP95Ms": 16.700000000000273,
+      "framesSampled": 81,
+      "frameGapsOver50Ms": 0
+    },
+    {
+      "profile": "desktop",
+      "repetition": 2,
+      "task": "cold-entry",
+      "durationMs": 772.2999992370605,
+      "maxLongTaskMs": 0,
+      "maxLongFrameMs": 308.19999980926514,
+      "frameGapP95Ms": 33.30000000000001,
+      "framesSampled": 26,
+      "frameGapsOver50Ms": 0
+    },
+    {
+      "profile": "desktop",
+      "repetition": 2,
+      "task": "open-project",
+      "durationMs": 738.6000003814697,
+      "maxLongTaskMs": 0,
+      "maxLongFrameMs": 65.30000019073486,
+      "frameGapP95Ms": 16.799999999999955,
+      "framesSampled": 40,
+      "frameGapsOver50Ms": 0
+    },
+    {
+      "profile": "desktop",
+      "repetition": 2,
+      "task": "video-controls",
+      "durationMs": 312.30000019073486,
+      "maxLongTaskMs": 0,
+      "maxLongFrameMs": 0,
+      "frameGapP95Ms": 16.799999999999955,
+      "framesSampled": 18,
+      "frameGapsOver50Ms": 0
+    },
+    {
+      "profile": "desktop",
+      "repetition": 2,
+      "task": "close-viewer",
+      "durationMs": 664.9000005722046,
+      "maxLongTaskMs": 0,
+      "maxLongFrameMs": 0,
+      "frameGapP95Ms": 16.700000000000273,
+      "framesSampled": 39,
+      "frameGapsOver50Ms": 0
+    },
+    {
+      "profile": "desktop",
+      "repetition": 2,
+      "task": "read-biography",
+      "durationMs": 249.30000019073486,
+      "maxLongTaskMs": 0,
+      "maxLongFrameMs": 0,
+      "frameGapP95Ms": 16.800000000000182,
+      "framesSampled": 14,
+      "frameGapsOver50Ms": 0
+    },
+    {
+      "profile": "desktop",
+      "repetition": 2,
+      "task": "inspect-image",
+      "durationMs": 1341.6999998092651,
+      "maxLongTaskMs": 0,
+      "maxLongFrameMs": 0,
+      "frameGapP95Ms": 16.700000000000273,
+      "framesSampled": 80,
+      "frameGapsOver50Ms": 0
+    },
+    {
+      "profile": "desktop",
+      "repetition": 3,
+      "task": "cold-entry",
+      "durationMs": 770.0999994277954,
+      "maxLongTaskMs": 0,
+      "maxLongFrameMs": 317.3999996185303,
+      "frameGapP95Ms": 33.30000000000001,
+      "framesSampled": 26,
+      "frameGapsOver50Ms": 1
+    },
+    {
+      "profile": "desktop",
+      "repetition": 3,
+      "task": "open-project",
+      "durationMs": 738.8000001907349,
+      "maxLongTaskMs": 0,
+      "maxLongFrameMs": 60.5,
+      "frameGapP95Ms": 16.799999999999955,
+      "framesSampled": 41,
+      "frameGapsOver50Ms": 0
+    }
+  ],
+  "errors": [
+    "desktop/3/video-controls: locator.click: Target page, context or browser has been closed\nCall log:\n  - waiting for getByRole('button', { name: 'Pause video', exact: true })\n    - locator resolved to <button type=\"button\" data-button-face=\"\" data-icon-only=\"true\" data-leading-icon=\"true\" aria-label=\"Pause video\" class=\"ge_z7a_surface inline-flex items-center gap-0 p-0 J3sRia_button J3sRia_filledButton U3HD7W_filled h-control w-max min-w-control shrink-0 cursor-pointer border-0 font-heading pointer-events-auto\">…</button>\n  - attempting click action\n    - waiting for element to be visible, enabled and stable\n",
+    "desktop/3/close-viewer: page.evaluate: Target page, context or browser has been closed",
+    "desktop/3/read-biography: page.goto: Target page, context or browser has been closed",
+    "desktop/3/inspect-image: page.goto: Target page, context or browser has been closed",
+    "browserContext.close: Target page, context or browser has been closed\nBrowser logs:\n\n<launching> /Users/aaronwright/Library/Caches/ms-playwright/chromium_headless_shell-1248/chrome-headless-shell-mac-arm64/chrome-headless-shell --disable-field-trial-config --disable-background-networking --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-back-forward-cache --disable-breakpad --disable-client-side-phishing-detection --disable-component-extensions-with-background-pages --disable-component-update --no-default-browser-check --disable-default-apps --disable-dev-shm-usage --disable-edgeupdater --disable-extensions --disable-features=AvoidUnnecessaryBeforeUnloadCheckSync,DestroyProfileOnBrowserClose,DialMediaRouteProvider,GlobalMediaControls,HttpsUpgrades,LensOverlay,MediaRouter,PaintHolding,ThirdPartyStoragePartitioning,BlockOriginHeaderModificationOnRedirect,AvoidCorsURLLoaderRestartOnRedirect,Translate,AutoDeElevate,OptimizationHints,NetworkTimeServiceQuerying,AimEnabled,msForceBrowserSignIn,msEdgeUpdateLaunchServicesPreferredVersion --enable-features=CDPScreenshotNewSurface --allow-pre-commit-input --disable-hang-monitor --disable-ipc-flooding-protection --disable-popup-blocking --disable-prompt-on-repost --disable-renderer-backgrounding --disable-updater-scheduler --force-color-profile=srgb --metrics-recording-only --no-first-run --password-store=basic --use-mock-keychain --no-service-autorun --export-tagged-pdf --disable-search-engine-choice-screen --unsafely-disable-devtools-self-xss-warnings --edge-skip-compat-layer-relaunch --disable-infobars --disable-search-engine-choice-screen --disable-sync --enable-unsafe-swiftshader --headless --hide-scrollbars --mute-audio --blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4 --no-sandbox --user-data-dir=/var/folders/wj/6h0ql_jn38q8qgqklw9t55q40000gn/T/playwright_chromiumdev_profile-a1UufJ --remote-debugging-pipe --no-startup-window\n<launched> pid=31309\n[pid=31309][err] [1222/120733.227965:ERROR:ui/display/mac/cv_display_link_mac.mm:188] CVDisplayLinkCreateWithCGDisplay failed. CVReturn: -6670\n[pid=31309][err] [1222/120733.327415:ERROR:ui/display/mac/cv_display_link_mac.mm:188] CVDisplayLinkCreateWithCGDisplay failed. CVReturn: -6670\n[pid=31309][err] [1222/120736.270691:ERROR:ui/display/mac/cv_display_link_mac.mm:188] CVDisplayLinkCreateWithCGDisplay failed. CVReturn: -6670\n[pid=31309][err] [1222/120739.129570:ERROR:ui/display/mac/cv_display_link_mac.mm:188] CVDisplayLinkCreateWithCGDisplay failed. CVReturn: -6670\n[pid=31309][err] [1222/120739.198152:ERROR:ui/display/mac/cv_display_link_mac.mm:188] CVDisplayLinkCreateWithCGDisplay failed. CVReturn: -6670\n[pid=31309][err] [1222/120742.058855:ERROR:ui/display/mac/cv_display_link_mac.mm:188] CVDisplayLinkCreateWithCGDisplay failed. CVReturn: -6670\n[pid=31309][err] [1222/120744.843519:ERROR:ui/display/mac/cv_display_link_mac.mm:188] CVDisplayLinkCreateWithCGDisplay failed. CVReturn: -6670\n[pid=31309][err] [1222/120744.927366:ERROR:ui/display/mac/cv_display_link_mac.mm:188] CVDisplayLinkCreateWithCGDisplay failed. CVReturn: -6670\n[pid=31309] <gracefully close start>\n[pid=31309] <forcefully close>\n[pid=31309] <kill>\n[pid=31309] <will force kill>"
+  ],
+  "failures": [
+    "Unit or cross-browser checks did not pass.",
+    "desktop/3/video-controls: locator.click: Target page, context or browser has been closed\nCall log:\n  - waiting for getByRole('button', { name: 'Pause video', exact: true })\n    - locator resolved to <button type=\"button\" data-button-face=\"\" data-icon-only=\"true\" data-leading-icon=\"true\" aria-label=\"Pause video\" class=\"ge_z7a_surface inline-flex items-center gap-0 p-0 J3sRia_button J3sRia_filledButton U3HD7W_filled h-control w-max min-w-control shrink-0 cursor-pointer border-0 font-heading pointer-events-auto\">…</button>\n  - attempting click action\n    - waiting for element to be visible, enabled and stable\n",
+    "desktop/3/close-viewer: page.evaluate: Target page, context or browser has been closed",
+    "desktop/3/read-biography: page.goto: Target page, context or browser has been closed",
+    "desktop/3/inspect-image: page.goto: Target page, context or browser has been closed",
+    "browserContext.close: Target page, context or browser has been closed\nBrowser logs:\n\n<launching> /Users/aaronwright/Library/Caches/ms-playwright/chromium_headless_shell-1248/chrome-headless-shell-mac-arm64/chrome-headless-shell --disable-field-trial-config --disable-background-networking --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-back-forward-cache --disable-breakpad --disable-client-side-phishing-detection --disable-component-extensions-with-background-pages --disable-component-update --no-default-browser-check --disable-default-apps --disable-dev-shm-usage --disable-edgeupdater --disable-extensions --disable-features=AvoidUnnecessaryBeforeUnloadCheckSync,DestroyProfileOnBrowserClose,DialMediaRouteProvider,GlobalMediaControls,HttpsUpgrades,LensOverlay,MediaRouter,PaintHolding,ThirdPartyStoragePartitioning,BlockOriginHeaderModificationOnRedirect,AvoidCorsURLLoaderRestartOnRedirect,Translate,AutoDeElevate,OptimizationHints,NetworkTimeServiceQuerying,AimEnabled,msForceBrowserSignIn,msEdgeUpdateLaunchServicesPreferredVersion --enable-features=CDPScreenshotNewSurface --allow-pre-commit-input --disable-hang-monitor --disable-ipc-flooding-protection --disable-popup-blocking --disable-prompt-on-repost --disable-renderer-backgrounding --disable-updater-scheduler --force-color-profile=srgb --metrics-recording-only --no-first-run --password-store=basic --use-mock-keychain --no-service-autorun --export-tagged-pdf --disable-search-engine-choice-screen --unsafely-disable-devtools-self-xss-warnings --edge-skip-compat-layer-relaunch --disable-infobars --disable-search-engine-choice-screen --disable-sync --enable-unsafe-swiftshader --headless --hide-scrollbars --mute-audio --blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4 --no-sandbox --user-data-dir=/var/folders/wj/6h0ql_jn38q8qgqklw9t55q40000gn/T/playwright_chromiumdev_profile-a1UufJ --remote-debugging-pipe --no-startup-window\n<launched> pid=31309\n[pid=31309][err] [1222/120733.227965:ERROR:ui/display/mac/cv_display_link_mac.mm:188] CVDisplayLinkCreateWithCGDisplay failed. CVReturn: -6670\n[pid=31309][err] [1222/120733.327415:ERROR:ui/display/mac/cv_display_link_mac.mm:188] CVDisplayLinkCreateWithCGDisplay failed. CVReturn: -6670\n[pid=31309][err] [1222/120736.270691:ERROR:ui/display/mac/cv_display_link_mac.mm:188] CVDisplayLinkCreateWithCGDisplay failed. CVReturn: -6670\n[pid=31309][err] [1222/120739.129570:ERROR:ui/display/mac/cv_display_link_mac.mm:188] CVDisplayLinkCreateWithCGDisplay failed. CVReturn: -6670\n[pid=31309][err] [1222/120739.198152:ERROR:ui/display/mac/cv_display_link_mac.mm:188] CVDisplayLinkCreateWithCGDisplay failed. CVReturn: -6670\n[pid=31309][err] [1222/120742.058855:ERROR:ui/display/mac/cv_display_link_mac.mm:188] CVDisplayLinkCreateWithCGDisplay failed. CVReturn: -6670\n[pid=31309][err] [1222/120744.843519:ERROR:ui/display/mac/cv_display_link_mac.mm:188] CVDisplayLinkCreateWithCGDisplay failed. CVReturn: -6670\n[pid=31309][err] [1222/120744.927366:ERROR:ui/display/mac/cv_display_link_mac.mm:188] CVDisplayLinkCreateWithCGDisplay failed. CVReturn: -6670\n[pid=31309] <gracefully close start>\n[pid=31309] <forcefully close>\n[pid=31309] <kill>\n[pid=31309] <will force kill>",
+    "Incomplete sample matrix.",
+    "Missing repetitions: desktop/video-controls",
+    "Missing repetitions: desktop/close-viewer",
+    "Missing repetitions: desktop/read-biography",
+    "Missing repetitions: desktop/inspect-image",
+    "Missing repetitions: small-laptop-slow/cold-entry",
+    "Missing repetitions: small-laptop-slow/open-project",
+    "Missing repetitions: small-laptop-slow/video-controls",
+    "Missing repetitions: small-laptop-slow/close-viewer",
+    "Missing repetitions: small-laptop-slow/read-biography",
+    "Missing repetitions: small-laptop-slow/inspect-image",
+    "Missing repetitions: phone-portrait-slow/cold-entry",
+    "Missing repetitions: phone-portrait-slow/open-project",
+    "Missing repetitions: phone-portrait-slow/video-controls",
+    "Missing repetitions: phone-portrait-slow/close-viewer",
+    "Missing repetitions: phone-portrait-slow/read-biography",
+    "Missing repetitions: phone-portrait-slow/inspect-image",
+    "Missing repetitions: phone-landscape-slow/cold-entry",
+    "Missing repetitions: phone-landscape-slow/open-project",
+    "Missing repetitions: phone-landscape-slow/video-controls",
+    "Missing repetitions: phone-landscape-slow/close-viewer",
+    "Missing repetitions: phone-landscape-slow/read-biography",
+    "Missing repetitions: phone-landscape-slow/inspect-image",
+    "The baseline is incomplete or uses a different QA configuration."
+  ],
+  "status": "blocked",
+  "buildId": "RvnHzH-6PZEYMltqZLWmo",
+  "baseURL": "http://127.0.0.1:58176",
+  "browserResults": {
+    "startTime": "2026-12-22T18:05:02.954Z",
+    "duration": 149934.83599999998,
+    "expected": 68,
+    "skipped": 3,
+    "unexpected": 1,
+    "flaky": 0,
+    "failures": [
+      {
+        "project": "webkit-desktop",
+        "task": "category links, project captions and the fullscreen project tree follow the homepage order",
+        "error": "Error: expect(locator).toBeInViewport() failed\n\nLocator:  locator('[data-one-pager-project=\"cycles-dot-money\"]')\nExpected: in viewport\nReceived: viewport ratio 0\nTimeout:  8000ms\n\nCall log:\n  - Expect \"toBeInViewport\" locator('[data-one-pager-project=\"cycles-dot-money\"]') with timeout 8000ms\n  - waiting for locator('[data-one-pager-project=\"cycles-dot-money\"]')\n    19 × locator resolved to <section tabindex=\"0\" aria-haspopup=\"dialog\" data-one-pager-section=\"\" data-caption-side=\"right\" data-one-pager-project=\"cycles-dot-money\" aria-keyshortcuts=\"ArrowUp ArrowDown Enter Space\" aria-labelledby=\"one-pager-cycles-dot-money-title\" aria-describedby=\"one-pager-cycles-dot-money-summary\" class=\"_6zSdiq_project col-span-full -mx-page box-border grid min-h-[60vh] min-w-0 snap-center cursor-pointer grid-cols-subgrid content-center items-center gap-y-project-gap px-page py-(--project-padding)\">…</section>\n       - unexpected value \"viewport ratio 0\"\n"
+      }
+    ]
+  },
+  "completedAt": "2026-12-22T18:07:46.506Z"
+}

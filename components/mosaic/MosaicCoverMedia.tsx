@@ -1,6 +1,7 @@
 'use client'
 
-import Image from 'next/image'
+import { memo } from 'react'
+import { coverSizes, PreviewImage } from './PreviewImage'
 import { MosaicVideo, type MosaicVideoProps } from './MosaicVideo'
 import { MosaicMediaClip } from './MosaicMediaClip'
 import { MosaicComparison } from './MosaicComparison'
@@ -8,8 +9,8 @@ import type { MosaicMedia } from './types'
 import treatment from './mediaTreatment.module.css'
 import type { MosaicPlaybackTempo } from './mosaicPlaybackTempo'
 
-/** Shared original-media renderer; each experiment owns only its framing. */
-export function MosaicCoverMedia({
+/** Changes to card focus, badges or tilt don't change the preview pixels. */
+export const MosaicCoverMedia = memo(function MosaicCoverMedia({
   media,
   paused,
   inspect = false,
@@ -35,6 +36,7 @@ export function MosaicCoverMedia({
       {media.comparison ? (
         <MosaicComparison
           comparison={media.comparison}
+          sizes={coverSizes(media)}
           onReady={() => {
             onReady?.()
             onPosterReady?.()
@@ -53,24 +55,13 @@ export function MosaicCoverMedia({
           onPosterReady={onPosterReady}
         />
       ) : (
-        <Image
+        <PreviewImage
           className={treatment.image}
           src={media.poster ?? media.src}
-          alt=""
-          fill
-          unoptimized
-          loading="eager"
-          draggable={false}
-          sizes="100vw"
-          onLoad={onReady}
-          onError={event => {
-            const fallback = '/portfolio/missing-media.svg'
-            if (!event.currentTarget.src.endsWith(fallback))
-              event.currentTarget.src = fallback
-            else onReady?.()
-          }}
+          sizes={coverSizes(media)}
+          onReady={onReady}
         />
       )}
     </MosaicMediaClip>
   )
-}
+})

@@ -4,6 +4,7 @@ import { portfolioReady } from '../../scripts/qa/tasks.mjs'
 type Sample = {
   source: boolean
   overlay: boolean
+  layerCount: number
   viewer: boolean
   phase: string | null
   sourceWidth: number
@@ -24,9 +25,13 @@ async function ready(page: Page, route: string) {
 
 async function settle(subject: Locator) {
   await subject.evaluate(async element => {
+    const slot = element.closest('[data-gallery-slot]') ?? element
     await Promise.all(
-      element
-        .getAnimations({ subtree: true })
+      slot.getAnimations({ subtree: true })
+        // A comparison cover keeps a paused or looping divider sweep mounted.
+        // Only running, finite transitions can finish before we sample the card.
+        .filter(animation => animation.playState === 'running' &&
+          animation.effect?.getComputedTiming().endTime !== Infinity)
         .map(animation => animation.finished.catch(() => {})),
     )
     await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
@@ -64,9 +69,8 @@ async function observe(page: Page, slug: string) {
       if (stopped) return
       const root = document.querySelector<HTMLElement>('.yarl__root')
       const phase = root?.dataset.mosaicTransitionState ?? null
-      const overlay = document.querySelector<HTMLElement>(
-        '[data-mosaic-transition]',
-      )
+      const layers = document.querySelectorAll<HTMLElement>('[data-mosaic-transition]')
+      const overlay = layers[0]
       const visual =
         root?.querySelector<HTMLVideoElement | HTMLImageElement>(
           '.yarl__slide_current video, .yarl__slide_current img.yarl__slide_image, .yarl__slide_current [data-image-comparison]',
@@ -75,16 +79,24 @@ async function observe(page: Page, slug: string) {
         openVideo ??= visual
       const box = media.getBoundingClientRect()
       const overlayVisual = overlay?.firstElementChild ?? null
-      const overlayOpacity = opacity(overlayVisual)
+      // Outgoing and incoming pixels crossfade inside a single transition layer.
+      const overlayVisible = Array.from(overlay?.children ?? []).some(child => opacity(child) > 0)
+      const comparison = overlayVisual?.matches('[data-image-comparison][data-comparison-state="ready"]') &&
+        overlayVisual.querySelector('[data-comparison-divider]') &&
+        ['before', 'after'].every(side => {
+          const img = overlayVisual.querySelector<HTMLImageElement>(`[data-comparison-side="${side}"] img`)
+          return img?.complete && img.naturalWidth > 0
+        })
       const viewerOpacity = opacity(visual)
       samples.push({
         source: opacity(source) > 0 && opacity(media) > 0,
-        overlay: overlayOpacity > 0,
+        overlay: overlayVisible,
+        layerCount: layers.length,
         viewer: viewerOpacity > 0,
         phase,
         sourceWidth: box.width,
         sourceHeight: box.height,
-        overlayType: overlay?.firstElementChild?.tagName ?? null,
+        overlayType: comparison ? 'comparison' : overlayVisual?.tagName ?? null,
         videoReplaced: Boolean(openVideo && root && visual !== openVideo),
       })
       requestAnimationFrame(sample)
@@ -115,6 +127,7 @@ async function finishObservation(page: Page) {
 function expectSingleOwner(samples: Sample[], overlayExpected = true) {
   expect(samples.length).toBeGreaterThan(4)
   for (const sample of samples) {
+    expect(sample.layerCount).toBeLessThanOrEqual(1)
     expect(
       Number(sample.source) + Number(sample.overlay) + Number(sample.viewer),
       'Each paint has one selected-media owner',
@@ -183,6 +196,7 @@ for (const video of [false, true]) {
       ).toHaveAttribute('data-mosaic-video-state', 'playing')
     }
     await subject.focus()
+    await expect(subject).toHaveAttribute('data-emphasized', 'true')
     await settle(subject)
     const fitted = await subject.locator('[data-mosaic-media]').boundingBox()
     await subject.evaluate(element => (element as HTMLElement).blur())
@@ -211,7 +225,7 @@ for (const video of [false, true]) {
       ).toBeVisible()
       // Moving to the close button removes the source's pointer hover.
       await page
-        .getByRole('button', { name: 'Close viewer', exact: true })
+        .getByRole('button', { name: 'Close this Project', exact: true })
         .click()
     }
     await expect(viewer).toHaveCount(0)
@@ -224,7 +238,7 @@ for (const video of [false, true]) {
     )
     expect(openingFrames.length).toBeGreaterThan(0)
     for (const sample of openingFrames)
-      expect(sample.overlayType).toBe('CANVAS')
+      expect(sample.overlayType).toBe(video ? 'CANVAS' : 'comparison')
     expect(samples.filter(sample => sample.videoReplaced)).toEqual([])
     const lastViewer = samples.findLastIndex(sample => sample.phase !== null)
     const restored = samples

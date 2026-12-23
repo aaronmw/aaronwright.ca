@@ -4,8 +4,9 @@ import type { createCardStore } from './cardPreferences'
 import type { MosaicProject } from '../mosaic/types'
 import { paletteLabels, projectPalette, toneKeys, type PaletteDraft, type ProjectId } from './projectPalette'
 import { propertyReset } from './propertyReset'
+import { baseOnly, type BindPreview } from './responsivePreview'
 
-export function projectPaletteFields(project: MosaicProject, cards: ReturnType<typeof createCardStore>): GroupField {
+export function projectPaletteFields(project: MosaicProject, cards: ReturnType<typeof createCardStore>, bind: BindPreview = baseOnly): GroupField {
   const id = project.id as ProjectId
   const prefix = `project-${id}-colours`
   const draft = () => cards.getSnapshot().projectThemes[id]
@@ -33,23 +34,27 @@ export function projectPaletteFields(project: MosaicProject, cards: ReturnType<t
     return propertyReset(field, () => draft()?.[key] === undefined, () => save({ [key]: undefined }))
   }
 
-  const base: ColorField = {
+  const base = bind<ColorField>({
     kind: 'color', id: `${prefix}-base`, label: 'Base colour',
     get: () => swatches().base, set: base => save({ base }),
-  }
+  }, ({ preferences: { projectThemes } }, base) => {
+    projectThemes[id] = { ...projectThemes[id], base }
+  })
   const fields: Field[] = [base, reset('base', base)]
   for (const key of toneKeys) {
     const label = key === 'fill' && project.media.some(media => media.comparison) ? 'Button and image tint' : paletteLabels[key]
     const colour = () => swatches()[key]
     const pair: PairField = {
       kind: 'pair', id: `${prefix}-${key}`, label,
-      fields: [{
+      fields: [bind({
         kind: 'number', id: `${prefix}-${key}-lightness`,
         label: `${label} lightness`, shortLabel: label,
         min: 0, max: 100, step: 1, unit: '%',
         get: () => draft()?.[key] ?? Math.round(lightness(colour())),
         set: value => save({ [key]: value }),
-      }, {
+      }, ({ preferences: { projectThemes } }, value) => {
+        projectThemes[id] = { ...projectThemes[id], [key]: value }
+      }), {
         // The palette derives this swatch from the base colour and lightness.
         kind: 'color', id: `${prefix}-${key}-swatch`,
         label: `${label} colour`, shortLabel: label,

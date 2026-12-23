@@ -2,6 +2,8 @@
 
 import { cn } from '@/lib/cn'
 import {
+  startTransition,
+  useCallback,
   useId,
   useRef,
   useState,
@@ -33,7 +35,9 @@ export function GalleryCard({
   tabIndex,
   scrollAxis = 'horizontal',
   sizing = 'height',
+  loadMedia = true,
 }: {
+  loadMedia?: boolean
   captionId?: string
   tabIndex?: number
   scrollAxis?: 'horizontal' | 'vertical'
@@ -58,7 +62,9 @@ export function GalleryCard({
   const slotRef = useRef<HTMLDivElement>(null)
   const media = project.media[0]
   const boundsRef = useRef<DOMRect | null>(null)
-  const readyCallback = () => setReadyId(media.id)
+  const readyCallback = useCallback(() => {
+    startTransition(() => setReadyId(media.id))
+  }, [media.id])
 
   function settleSweep(
     button: HTMLButtonElement,
@@ -125,7 +131,7 @@ export function GalleryCard({
   return (
     <div
       ref={slotRef}
-      className={cn(styles.slot, 'relative flex-none snap-center')}
+      className={cn(styles.slot, 'relative flex-none', scrollAxis === 'horizontal' && 'snap-center')}
       data-gallery-slot={index}
       data-sizing={sizing}
       data-ready={readyId === media.id || undefined}
@@ -154,6 +160,8 @@ export function GalleryCard({
       <div className={cn(styles.plane, 'relative z-1 size-full')} data-media-clip={media.clip?.kind}>
         <GalleryCardFace
           project={project}
+          loadMedia={loadMedia}
+          pending={readyId !== media.id}
           playback={{
             paused,
             active,
@@ -161,6 +169,7 @@ export function GalleryCard({
             onPosterReady: readyCallback,
           }}
           data-mosaic-project={project.slug}
+          disabled={!interactive}
           tabIndex={tabIndex}
           data-scroll-axis={scrollAxis}
           data-emphasized={emphasized || undefined}
@@ -180,7 +189,7 @@ export function GalleryCard({
           }}
           onPointerCancel={leave}
           onFocus={event => {
-            if (event.currentTarget.matches(':focus-visible')) {
+            if (event.currentTarget.matches(':focus-visible, [data-mosaic-return-focus]')) {
               onFocus(index)
             }
             preloadMosaicViewer()

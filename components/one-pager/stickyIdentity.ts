@@ -2,32 +2,23 @@ import { motionMs } from '@/lib/portfolioTokens'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { gsap } from '../mosaic/motion'
 
-export const headerEntranceTiming = { property: '--header-entrance-duration', seconds: 2 } as const
-export const heroTextFadeTiming = { property: '--hero-text-fade-duration', seconds: 0.4 } as const
+export const headerEntranceTiming = { property: '--header-entrance-duration', seconds: 1 } as const
 
-/** Crossing the hero's shrink distance starts the text fade and compact header entrance. */
+/** The compact header enters as the full hero scrolls underneath it. */
 export function observeStickyIdentity(anchor: HTMLElement) {
   gsap.registerPlugin(ScrollTrigger)
   const hero = anchor.closest<HTMLElement>('[data-one-pager-hero]')!
   const main = hero.closest('main')
   const heightOwner = main ?? hero
   const heading = hero.querySelector<HTMLElement>('[data-one-pager-hero-stack]')!
-  const bar = hero.querySelector<HTMLElement>('[data-one-pager-compact-bar]')!
+  const bar = heightOwner.querySelector<HTMLElement>('[data-one-pager-compact-bar]')!
   const parts = Array.from(bar.firstElementChild!.children)
   let syncRange: (() => void) | undefined
-
-  function duration(timing: { property: string; seconds: number }) {
-    const override = parseFloat(hero.style.getPropertyValue(timing.property))
-    return Number.isFinite(override) ? override : timing.seconds
-  }
 
   function setStuck(stuck: boolean) {
     if (hero.hasAttribute('data-stuck') === stuck) return false
     hero.toggleAttribute('data-stuck', stuck)
     heading.inert = stuck
-    // A wrapped bar can be taller than its CSS minimum. Start every piece
-    // above the viewport even on the first frame of a restored scroll position.
-    if (stuck) setBarHeight(bar.getBoundingClientRect().height)
     return true
   }
   function setBarHeight(height: number) {
@@ -37,9 +28,6 @@ export function observeStickyIdentity(anchor: HTMLElement) {
   const media = gsap.matchMedia()
   media.add('(prefers-reduced-motion: no-preference)', () => {
     let wantsHeader = hero.hasAttribute('data-stuck')
-    const fade = gsap.fromTo(hero, { '--identity-opacity': 1 }, {
-      '--identity-opacity': 0, duration: heroTextFadeTiming.seconds, ease: 'none', paused: true,
-    }).progress(wantsHeader ? 1 : 0)
     const entrance = gsap.fromTo(parts, { '--identity-drop': 1 }, {
       '--identity-drop': 0, duration: motionMs('headerPart') / 1000, stagger: motionMs('headerStagger') / 1000, ease: 'power1.out', paused: true,
       onComplete: () => hero.removeAttribute('data-header-entering'),
@@ -64,18 +52,12 @@ export function observeStickyIdentity(anchor: HTMLElement) {
     const scroll = { distance: 0 }
     function render() {
       hero.style.setProperty('--hero-visible-height', `${height - Math.min(scroll.distance, shrinkDistance)}px`)
-      const stuck = scroll.distance > shrinkDistance
+      // A scrub at the exact tuned boundary can settle a fraction of a
+      // thousandth of a pixel beyond it. Wait for a real crossing.
+      const stuck = scroll.distance - shrinkDistance > 0.001
       if (stuck === wantsHeader) return
       wantsHeader = stuck
       const immediate = refreshing || main?.getAttribute('aria-busy') === 'true'
-      const fadeSeconds = duration(heroTextFadeTiming)
-      if (immediate || fadeSeconds <= 0) {
-        fade.pause().progress(stuck ? 1 : 0)
-      } else {
-        fade.duration(fadeSeconds)
-        if (stuck) fade.play()
-        else fade.reverse()
-      }
       if (!stuck) {
         entrance.pause()
         const exitSeconds = motionMs('headerExit') / 1000
@@ -90,7 +72,8 @@ export function observeStickyIdentity(anchor: HTMLElement) {
         return
       }
       exit.pause(0)
-      const seconds = duration(headerEntranceTiming)
+      const override = parseFloat(hero.style.getPropertyValue(headerEntranceTiming.property))
+      const seconds = Number.isFinite(override) ? override : headerEntranceTiming.seconds
       if (immediate || seconds <= 0) {
         entrance.pause().progress(1)
         return
@@ -144,6 +127,8 @@ export function observeStickyIdentity(anchor: HTMLElement) {
       heading.style.setProperty('--hero-left-offset', `${offset}px`)
       syncRange?.()
     }
+    // Showing the bar triggers a size notification before paint. Use its
+    // wrapped height without forcing layout in the middle of a scroll.
     const barSize = entries.find(entry => entry.target === bar)?.borderBoxSize[0]
     if (barSize?.blockSize && hero.hasAttribute('data-stuck')) setBarHeight(barSize.blockSize)
   })

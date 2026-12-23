@@ -5,13 +5,13 @@ Aaron’s portfolio, built with Next.js and deployed on Netlify.
 ## Development
 
 Before running `pnpm install --frozen-lockfile`, place the private build of
-`@aaronmw/dev-panel` at `.local-packages/53d3ec34a9cc/aaronmw-dev-panel-0.10.0.tgz`.
+`@aaronmw/dev-panel` at `.local-packages/7db996ce3152/aaronmw-dev-panel-0.10.0.tgz`.
 The lockfile pins the archive's contents. Supply the same archive to CI.
 To pack it locally from the matching dev-panel checkout with its dependencies installed,
 run these commands from the portfolio root:
 
 ```sh
-destination="$PWD/.local-packages/53d3ec34a9cc"
+destination="$PWD/.local-packages/7db996ce3152"
 mkdir -p "$destination"
 (cd "${DEV_PANEL_PATH:-$HOME/Projects/dev-panel}" && npm pack --pack-destination "$destination")
 ```
@@ -23,18 +23,32 @@ trusted local network. Ordinary test commands do not start either server.
 
 Local development uses `~/Projects/dev-panel/dist` when available. Set
 `DEV_PANEL_PATH` to use a different checkout. Run `npm run build` there after
-editing the package. Turbopack and PostCSS use the same checkout. CI and
-machines without a built checkout resolve the installed package.
+editing the package. CI and machines without a built checkout resolve the
+installed package.
 
-In development, `scripts/dev-tailwind.cjs` inserts the panel stylesheet after
-`@import 'tailwindcss'` in `styles/globals.css`. The package registers its own
-sources and utilities, so the site's Tailwind v4 build compiles both together.
-Keep that import out of React components and the production stylesheet.
+### Development tools
 
-The main panel, detached controls and Tune popups use the package's theme.
-`DevPanel.module.css` sets the optional `--dp-accent` on the document root and
-positions the launcher and panel. Scope site styles and interactions to the
-site's components because the tools share the page's DOM.
+The portfolio renders the gear with `getPanelLauncherProps` and positions its
+native popover. The gear stays out of the editable action catalogue. The package
+ships its compiled Tailwind styles with its JavaScript and shares them across
+the panel, footer and Tune shadow roots. The site imports only the public
+`pan-zoom.css` image rule. The avatar applies it to the layer that holds
+both portraits, so the hover swap preserves the crop.
+
+`DevPanel.module.css` sets the red `--dp-accent` and the tracer colours. The
+hover outline is 1px, the editing outline is 2px and both sit 2px outside the
+target. Override `--dp-hover-tracer-color`, `--dp-hover-tracer-width` and
+`--dp-hover-tracer-offset` or their `--dp-edit-tracer-*` equivalents on a
+section or target. Negative offsets draw inside the target. For mixed or
+photographic backgrounds, `--dp-tune-scheme: light` or `dark` selects a fixed
+button and handle colour scheme. The default `auto` follows the target's
+colour scheme and uses the opposite treatment.
+
+Use the custom field mount context to focus the owning filter or create a
+preview slot. React portals render the editor controls inside the isolated
+root. `ProjectPanelEditors.shadow.css` contains the portfolio-specific rules
+for those controls. The live card, its accessible description and the drawing
+surface on a slide stay in the document so they use the site's real styles.
 
 ### Styling and design controls
 
@@ -53,8 +67,37 @@ choreography in their existing CSS Modules. Reuse the components in
 In development, open **Design** to adjust shared sizes, spacing, typography,
 colours and motion. Each project retains its own palette. Existing **Tune** and
 media settings keep their own scopes. Reset restores the original value.
-**Copy changes** includes only edited inputs under `design`, keyed by CSS
+**Copy changes** includes base Design edits under `design`, keyed by CSS
 property with units preserved. Drafts stay in the current browser.
+
+**Reset** in the main panel asks for confirmation, then restores the portfolio
+defaults for this address in this browser. It clears edits across projects and
+layouts, including copy, media, ordering, design and Tune changes. The display
+mode, viewed projects and archived copy are preserved.
+
+The main panel and Tune popups share three choices in
+`components/one-pager/responsivePreview.ts`. **Portrait** and **Landscape**
+apply at any width. **Portrait mobile** takes precedence in portrait up to
+42rem, only for the properties you edit there.
+
+Resize the window, then use **+** to add or focus the row for the current
+layout. Use the adjacent arrow to choose a different layout. For example,
+in a narrow portrait window, **+** beside **Minimum height** in **Intro headline**
+opens **Portrait mobile**. Removing that override restores the current
+Portrait value if set, or the latest base value. The hero and biography
+section have independent height controls.
+
+Use **+** beside **Diameter** in the avatar’s **Tune** popup or **Design → Avatar**
+for the same breakpoint choices. The base diameter is 20vmin. **Copy changes**
+exports the base under `design` and overrides under `responsive`, both with
+the property `--avatar-diameter`. Zoom and pan stay under `tuning` and apply
+to every layout.
+
+**Copy changes** includes edits for all three layouts under `responsive`, even
+when inactive. Drafts for retired choices stay in browser storage and are
+excluded from previews and exports. To apply the exported edits to the
+site, use the exported media conditions with the corresponding authored
+styles or settings. Previewing an override leaves production defaults intact.
 
 Register editable inputs in `components/one-pager/designControls.ts`. The panel
 owns previews, storage and reset. Use `motionMs` when an animation starts and
@@ -66,14 +109,24 @@ video positions separate from effect durations.
 In development, double-click editable copy or focus it and press ⌘E. Blurring
 the field previews the edit with the portfolio's Markdown styles. Escape
 restores its value from the start of the edit. **Copy changes** includes text
-that differs from its authored source. To edit a button, open its Tune popup
-or select it under **Page elements** in Developer tools. **Button face → Label**
-edits the same text as **Edit label**, including when **Show label** is off.
+that differs from its authored source.
+
+For buttons, **F2**, **Edit label** and the Label field in **Page elements**
+or **Tune** edit the same source. A shared Visit label can contain `{project}`.
+For example, `Explore {project}` displays “Explore Loopio” on Loopio. Use
+**+** to give a group or one button its own wording or icon property. Use
+**×** to restore inheritance for just that property.
+
+The filmstrip arrow, the next note and Next Project share the Next Slide role.
+Their starting labels and icons match their different placements. The final
+“Back to First Project” wording always follows the last project in the list.
+Icon edits stay with the button. **Copy changes** includes button properties
+once under `tuning`. Slide and annotation titles remain part of the project copy.
 
 Drag the hero’s height handle, or use its **Tune** popup to adjust the height in
 1vh steps from 0 to 100vh. In the same popup, **Portrait mask** controls the fade on the
 photo. Choose a linear direction or a radial origin, then adjust the stops.
-The Recent Projects heading and project titles use the existing
+The Projects heading and project titles use the existing
 project, section, and display font sizes. Each project title shares its draft
 between the homepage and the expanded viewer. Choose **All project headings**
 to change the shared size. The main panel’s **Copy changes** exports edits from
@@ -185,12 +238,13 @@ Media changes require a fresh release QA report before publishing.
 
 - `pnpm test:unit`: fast Vitest checks for routing, gesture logic, media behavior,
   Markdown sanitization, metadata, and release-report validation.
-- `PLAYWRIGHT_BASE_URL=<running-app-url> pnpm test:e2e`: the existing Playwright
-  suite across desktop Chrome/Safari and iPhone portrait/landscape emulation.
+- For editor checks, point `PLAYWRIGHT_BASE_URL` at a running development build
+  and use `pnpm test:e2e onePagerDevelopment.spec.ts initialPortfolio.spec.ts buttonFaces.spec.ts devPanelIsolation.spec.ts`.
+  The public release checks require a production build without those tools.
 - `pnpm qa:run`: build production, temporarily serve it on an available loopback port, run
   public-portfolio browser checks and measured visitor tasks, and save repo-local
   results. The command stops its own server when finished.
-- `pnpm qa:check`: verify that the latest complete run matches this checkout and
+- `pnpm qa:check`: verify that the latest report is complete, matches this checkout and
   passes comparison with the explicitly accepted baseline. Netlify requires this.
 
 See [TASKS.md](TASKS.md) for tasks, screen sizes, slow-device conditions, baseline

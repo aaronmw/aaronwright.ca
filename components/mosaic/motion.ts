@@ -7,6 +7,9 @@ gsap.registerPlugin(CustomEase)
 export { gsap }
 export const seconds = (milliseconds: number) => milliseconds / 1000
 
+const viewerCurve = [0.33, 1, 0.68, 1]
+export const viewerEasing = `cubic-bezier(${viewerCurve.join(', ')})`
+
 /** Match the incoming slope, allow a leftward sweep to turn, and land at rest at 100%. */
 export function sweepRevealEase(value: number, velocity: number, duration: number) {
   const distance = 100 - value
@@ -18,6 +21,6 @@ export function sweepRevealEase(value: number, velocity: number, duration: numbe
 export const mosaicEase = {
   travel: CustomEase.create('mosaic-travel', MOSAIC_ENTRANCE_EASING.travel),
   corners: CustomEase.create('mosaic-corners', MOSAIC_ENTRANCE_EASING.corners),
-  viewer: CustomEase.create('mosaic-viewer', '0.33 1 0.68 1'),
+  viewer: CustomEase.create('mosaic-viewer', viewerCurve.join(' ')),
   fade: CustomEase.create('mosaic-fade', '0 0 0.58 1'),
 }

@@ -1,33 +1,28 @@
-@property --dock-mask-top {
-  syntax: '<color>';
-  inherits: false;
-  initial-value: black;
-}
-@property --dock-mask-bottom {
-  syntax: '<color>';
-  inherits: false;
-  initial-value: black;
-}
-
-.dock {
+.treeLayout {
   --dock-padding-start: max(var(--viewer-spacing), env(safe-area-inset-left));
   --dock-padding-end: var(--viewer-spacing);
+  --dock-gap: var(--viewer-spacing);
   /* Measure body copy from the top of lowercase letters to the baseline.
      These font-relative lengths resolve at each text block's own size. */
   --below-baseline: calc((1lh - 1cap) / 2);
   --above-x-height: calc(1lh - 1ex - var(--below-baseline));
   --node-size: 0.875rem;
   /* The centered toggle and label already have space on both sides inside
-     the hit target. Only add what's missing from one viewer gutter. */
+     the hit target. Only add what's missing from the vertical gap. */
   --row-leading: max(0px, (var(--input-height) - var(--node-size)) / 2);
-  --row-spacing: max(0px, var(--viewer-spacing) - 2 * var(--row-leading));
+  --row-spacing: max(0px, var(--dock-gap) - 2 * var(--row-leading));
   --row-trailing: calc(var(--row-leading) + var(--row-spacing));
-  --dock-bottom: max(env(safe-area-inset-bottom), var(--viewer-spacing) - var(--row-trailing));
+  --dock-bottom: max(var(--sheet-safe-bottom, env(safe-area-inset-bottom)), var(--viewer-spacing) - var(--row-trailing));
   --drawer-duration: var(--portfolio-motion-viewer-chrome);
   --one-pager-project-muted: var(--portfolio-text-dimmed);
   --one-pager-project-light: var(--portfolio-text);
-  grid-template: auto minmax(0, 1fr) / var(--project-dock-expanded-width, 100%);
+}
+.dock {
+  composes: treeLayout;
   touch-action: pan-y pinch-zoom;
+}
+.content {
+  grid-template: auto minmax(0, 1fr) / var(--project-dock-expanded-width, 100%);
 }
 
 .titleBar {
@@ -43,49 +38,58 @@
   overflow-wrap: anywhere;
 }
 .scroll:focus-visible,
-.trigger:focus-visible {
+.readingHeading:focus-visible,
+.branchToggle:focus-visible,
+.trigger:focus-visible::after {
   outline: 2px solid currentColor;
   outline-offset: -2px;
 }
+.trigger:focus-visible {
+  outline: none;
+}
+/* Inset from the padding box so the clickable bottom border stays outside the ring. */
+.trigger:focus-visible::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
 
 .scroll {
+  --scroll-opacity-duration: var(--drawer-duration);
   margin-block-end: var(--dock-bottom);
-  scroll-padding-block: var(--dock-fade-depth, 0px);
-  mask-image: linear-gradient(to bottom,
-    var(--dock-mask-top, black), black var(--dock-fade-depth, 0px),
-    black calc(100% - var(--dock-fade-depth, 0px)), var(--dock-mask-bottom, black));
   opacity: 1;
-  transition: opacity var(--drawer-duration),
-    --dock-mask-top var(--portfolio-motion-dock-mask) ease-in-out, --dock-mask-bottom var(--portfolio-motion-dock-mask) ease-in-out;
 }
-.scroll[data-overflow-top] {
-  --dock-mask-top: transparent;
-}
-.scroll[data-overflow-bottom] {
-  --dock-mask-bottom: transparent;
-}
-.dock[data-expanded='false'] > .scroll {
+.dock[data-expanded='false'] .scroll {
   opacity: 0;
 }
 
 @media (orientation: portrait) {
-  .dock {
+  .treeLayout {
     --dock-padding-end: max(var(--viewer-spacing), env(safe-area-inset-right));
+  }
+  .dock {
     --sheet-header-inset: var(--viewer-spacing);
+    --sheet-content-start: calc(var(--sheet-safe-top, 0px) + var(--sheet-header-inset));
     position: relative;
-    height: clamp(var(--project-dock-size), calc(var(--sheet-height, var(--project-dock-size)) + var(--sheet-pull, 0px)), 100%);
+    height: clamp(var(--sheet-bar-height), var(--sheet-drag-height, var(--sheet-height, var(--project-dock-size))), 100%);
+  }
+  .content {
+    /* Clip the preview as the handle moves down without squeezing the text
+       or changing either column's scroll position. */
+    min-height: var(--sheet-preview-height);
   }
   .dock[data-sheet='full'] {
-    /* The collapse button occupies this strip above the title. */
+    /* Reserve the toolbar and its safe-area inset above the title. */
     --sheet-header-inset: var(--input-height);
     --sheet-height: 100%;
-    --sheet-safe-top: env(safe-area-inset-top, 0px);
+    --sheet-safe-top: var(--mosaic-viewer-top);
   }
   .dock[data-expanded='false'] {
     height: 0;
   }
   .titleBar {
-    padding-block-start: calc(var(--sheet-safe-top, 0px) + var(--sheet-header-inset));
+    padding-block-start: var(--sheet-content-start);
     touch-action: pinch-zoom;
   }
   .titleBar::before {
@@ -97,15 +101,24 @@
     width: 2.25rem;
     height: 4px;
     border-radius: 2px;
-    background: var(--portfolio-text-dimmed);
+    background: var(--viewer-action-fill);
     pointer-events: none;
+  }
+  .dock[data-sheet='collapsed'] .titleBar::before {
+    top: calc(var(--input-height) / 2);
+    translate: 0 -50%;
+  }
+  :global([data-project-viewer-shell]:not([data-dragging])) .dock[data-sheet='collapsed'] :is(.titleBar > header, .scroll) {
+    opacity: 0;
   }
   .sheetHandle {
     position: absolute;
-    inset: 0;
+    top: var(--sheet-safe-top, 0px);
+    inset-inline: 0;
+    margin-inline: auto;
     z-index: 2;
-    width: 100%;
-    height: 100%;
+    width: calc(2 * var(--input-height));
+    height: var(--input-height);
     border: 0;
     padding: 0;
     color: inherit;
@@ -114,56 +127,127 @@
     user-select: none;
     touch-action: pinch-zoom;
   }
-  .sheetHandle:active {
-    cursor: grabbing;
-  }
   .sheetHandle:focus-visible {
     outline: 2px solid currentColor;
     outline-offset: -2px;
   }
-  .dock[data-sheet='full'] .sheetHandle {
-    bottom: auto;
-    height: calc(var(--sheet-safe-top, 0px) + var(--sheet-header-inset));
+  /* Extend the header's drag surface behind the preview. Only the centered
+     handle owns taps. Reading controls and the scrollable column sit above it. */
+  :where(.dock[data-sheet='preview'], .dock[data-sheet='collapsed']) .titleBar::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    cursor: grab;
+    user-select: none;
+  }
+  .sheetHandle:active,
+  .titleBar:active::after {
+    cursor: grabbing;
   }
   .scroll {
     margin-block-end: 0;
     padding-block-end: var(--dock-bottom);
   }
-  .dock[data-sheet='preview'] > .scroll {
+  .dock[data-sheet]:not([data-sheet='full']) .scroll:not(.detailsPane) {
     overflow: hidden;
   }
-  /* A mask alone disappears against empty space between two blocks of copy. */
-  .dock::after {
-    content: '';
-    position: absolute;
-    inset-inline: 0;
-    bottom: 0;
-    height: min(2rem, 12%);
-    pointer-events: none;
-    background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--portfolio-text) 16%, var(--portfolio-surface)));
-    opacity: 0;
+  /* On phones only the excerpt fades. Keep its controls above the sheet handle. */
+  .dock[data-layout='compact']:not([data-sheet='full']) .detailsPane {
+    mask-image: none;
+    overflow: clip;
+    padding-block-end: 0;
   }
-  .dock:has(> .scroll[data-overflow-bottom])::after {
-    opacity: 1;
+  .dock[data-layout='compact']:not([data-sheet='full']) .compact {
+    display: grid;
+    grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+    height: 100%;
+  }
+  .dock[data-layout='compact'][data-sheet='preview'] :is(.readingTitle button, .readingTitle [data-inline-copy-editor], .readingActions > [data-button-face]) {
+    position: relative;
+    z-index: 3;
+  }
+  .dock:not([data-sheet='full']) .readingTitle [data-copy-label] {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .dock[data-layout='compact']:not([data-sheet='full']) .readingActions {
+    padding-block-start: var(--logo-stroke-width);
+  }
+  .dock[data-layout='split'] .content {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  }
+  .dock[data-layout='split'] :is(.titleBar, .copy) {
+    /* The slide column already reserves its leading gutter. */
+    padding-inline-end: 0;
+  }
+  .dock[data-layout='split'] .detailsPane {
+    grid-area: 1 / 2 / -1 / -1;
+    margin-block-start: var(--sheet-content-start);
+  }
+  .dock[data-layout='split'][data-sheet='preview'] .detailsPane {
+    /* Let the whole column receive native swipes above the pull target. */
+    z-index: 3;
+  }
+  .dock[data-layout='split'] .detailsPane:has(.readingActions) {
+    /* The in-flow actions already include the bottom gutter and safe area. */
+    padding-block-end: 0;
+  }
+  .dock[data-layout='split']:not([data-sheet='full']) .detailsPane {
+    /* Align the first label with the category when there's no toolbar. */
+    margin-block-start: calc(var(--sheet-content-start) - var(--row-leading));
+  }
+}
+
+/* The compact view keeps the tree's text rhythm without its branch indents. */
+.compact {
+  --row-inset: var(--dock-padding-start);
+  overflow-wrap: anywhere;
+}
+.readingHeading,
+.readingActions {
+  padding-inline: var(--dock-padding-start) var(--dock-padding-end);
+}
+.readingHeading {
+  min-height: var(--input-height);
+}
+.readingActions {
+  padding-block-end: max(var(--sheet-safe-bottom, env(safe-area-inset-bottom)), var(--viewer-spacing));
+}
+.readingActions [data-copy-label]:not(:has([data-inline-copy-editor])) {
+  display: -webkit-box;
+  overflow: hidden;
+  white-space: normal;
+  line-height: 1.15;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.compact .note:not(:has(.readingLine)) {
+  padding-block-end: max(0px, var(--dock-gap) - var(--below-baseline));
+}
+@media (max-width: 42rem) and (orientation: portrait) {
+  .treeLayout {
+    --dock-gap: var(--portfolio-logo-size);
   }
 }
 
 @media (orientation: portrait) and (prefers-reduced-motion: no-preference) {
-  .dock:not([data-dragging]) {
+  :global([data-project-viewer-shell]:not([data-dragging])) .dock {
     transition: height var(--drawer-duration) ease;
   }
-  .dock::after {
+  .titleBar > header {
     transition: opacity var(--drawer-duration) ease;
   }
 }
-.dock[data-elastic-slide-gap] > .scroll {
+.dock[data-elastic-slide-gap] .scroll {
   display: grid;
   grid-template: max-content max-content / minmax(0, 1fr);
   align-content: space-between;
 }
 .copy {
   padding-block: var(--portfolio-logo-half)
-    max(0px, var(--viewer-spacing) - var(--row-leading));
+    max(0px, var(--dock-gap) - var(--row-leading));
   overflow-wrap: anywhere;
 }
 .copy > :first-child,
@@ -179,14 +263,14 @@
 }
 .slides {
   --node-axis: var(--dock-padding-start);
-  /* Center the child toggle in one full gutter between the spine and its text. */
-  --node-gap: max(0px, (var(--dock-padding-start) - var(--node-size)) / 2);
-  --branch-step: calc(var(--node-size) / 2 + var(--node-gap) * var(--branch-length-scale, 1));
-  --icon-gap: calc(var(--node-gap) * var(--icon-gap-scale, 1));
+  /* Only the outer gutter shrinks on compact screens. */
+  --node-gap: max(0px, var(--portfolio-tree-indent) - var(--node-size) / 2);
+  --branch-step: calc(var(--node-size) / 2 + var(--node-gap) * var(--branch-length-scale));
+  --icon-gap: max(var(--toggle-overhang, 0px), var(--node-gap) * var(--icon-gap-scale));
   --row-inset: calc(var(--node-axis) + var(--node-size) / 2 + var(--icon-gap));
-  --dot: var(--branch-weight, 1px);
+  --dot: var(--branch-weight);
   --tree-accent: color-mix(in srgb, var(--portfolio-accent) 55%, currentColor);
-  --tree-color: color-mix(in srgb, var(--tree-accent) var(--branch-opacity, 10%), transparent);
+  --tree-color: color-mix(in srgb, var(--tree-accent) var(--branch-opacity), transparent);
   --tree-line: var(--dot) dotted var(--tree-color);
   /* Each heading spans two equal tracks. Its body occupies the third. */
   grid-template-rows: repeat(var(--slide-count), auto auto auto);
@@ -274,6 +358,13 @@
 }
 .drawer > .header,
 .note:has(+ .phases) { position: relative; }
+/* The shared row paints the glyph. A separate button above it leaves the
+   label free to navigate and keeps each action independently focusable. */
+.branchToggle {
+  inset-inline-start: var(--node-axis);
+  inset-block-start: calc(50% - var(--row-spacing) / 2);
+  translate: -50% -50%;
+}
 .drawer > .header::after {
   inset-block: calc(50% - var(--row-spacing) / 2) 0;
   border-inline-start-width: var(--child-stroke);
@@ -309,16 +400,23 @@
   grid-template-columns: minmax(0, 1fr);
   text-align: center;
 }
+/* Keep the full icon slot for alignment and let the branch reach the dot. */
+.trigger > [data-face-slot='left']:has(> [data-portfolio-icon='circle']) {
+  --portfolio-icon-font-size: calc(var(--node-size) / 2);
+  background-color: transparent;
+}
 .trigger :is([data-portfolio-icon='square-plus'], [data-portfolio-icon='square-minus']) {
   --fa-primary-color: var(--viewer-action-ink);
   --fa-secondary-color: var(--viewer-action-fill);
   --fa-secondary-opacity: 1;
 }
-.trigger:is(:hover, :focus-visible) :is([data-portfolio-icon='square-plus'], [data-portfolio-icon='square-minus']) {
+.trigger[aria-expanded]:is(:hover, :focus-visible) :is([data-portfolio-icon='square-plus'], [data-portfolio-icon='square-minus']),
+.branchToggle:is(:hover, :focus-visible) + .heading :is([data-portfolio-icon='square-plus'], [data-portfolio-icon='square-minus']) {
   --fa-primary-color: var(--viewer-action-hover-ink);
   --fa-secondary-color: var(--viewer-action-hover);
 }
-.slides:has(> .drawer > .reveal:not([inert])) .trigger:is([aria-expanded='false'], [data-expanded='false']):not(:hover, :focus-visible) {
+/* Only the details panel's disclosure buttons dim when a sibling opens. */
+.slides:has(> .drawer > .reveal:not([inert])) .trigger[aria-expanded='false']:not(:hover, :focus-visible) {
   color: var(--portfolio-text-dimmed);
 }
 .trigger {
@@ -342,6 +440,21 @@
 .heading .trigger[data-icon-only] {
   inline-size: 100%;
   max-inline-size: none;
+}
+/* Keep the root icon aligned with the heading while the row fills the overhang. */
+:global([data-project-tree]) .slides {
+  --node-axis: calc(var(--toggle-overhang) + var(--node-size) / 2);
+}
+/* A branch keeps the full hit height. Put the extra space after its last row. */
+:global([data-project-tree]) .phases > .drawer {
+  --row-spacing: 0px;
+}
+:global([data-project-tree]) .phases {
+  padding-block-end: var(--row-spacing);
+}
+/* Nested slides and notes can have long titles in the fullscreen menu. */
+:global([data-project-tree]) .drawerText {
+  white-space: normal;
 }
 .trigger:is(:hover, :focus-visible) {
   --node-background: var(--one-pager-light-surface, var(--viewer-action-fill));
@@ -375,6 +488,20 @@ button.trigger:has(> .rowCaption) .drawerText {
 }
 .trigger:is(:hover, :focus-visible) .rowCaption {
   color: color-mix(in srgb, currentColor 80%, var(--node-background));
+}
+/* The collapsed project yields its highlight to the current step when expanded. */
+.trigger:is([aria-current='page'][data-expanded='false'], [aria-current='step']) {
+  --node-background: var(--viewer-action-fill);
+  color: var(--viewer-action-ink);
+  background: var(--node-background);
+
+  & :where([data-portfolio-icon='square-plus'], [data-portfolio-icon='square-minus']) {
+    --fa-primary-color: var(--node-background);
+    --fa-secondary-color: var(--viewer-action-ink);
+  }
+}
+.trigger[aria-current='step'] .rowCaption {
+  color: inherit;
 }
 .chevron {
   --portfolio-icon-font-size: 1em;
@@ -423,7 +550,7 @@ button.trigger:has(> .rowCaption) .drawerText {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .scroll, .trigger, .chevron, .reveal {
+  .trigger, .chevron, .reveal {
     transition: none;
   }
   .reveal:not([inert]) > .clip {

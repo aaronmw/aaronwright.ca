@@ -1,0 +1,48 @@
+@property --scroll-mask-top {
+  syntax: '<color>';
+  inherits: false;
+  initial-value: black;
+}
+@property --scroll-mask-bottom {
+  syntax: '<color>';
+  inherits: false;
+  initial-value: black;
+}
+@property --scroll-fade-depth {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+.viewport {
+  scrollbar-color: var(--portfolio-accent) transparent;
+  scroll-padding-block: var(--scroll-fade-depth, 0px);
+  mask-repeat: no-repeat;
+  mask-size: 100% 100%;
+  mask-image: linear-gradient(to bottom,
+    var(--scroll-mask-top, black), black var(--scroll-fade-depth, 0px),
+    black calc(100% - var(--scroll-fade-depth, 0px)), var(--scroll-mask-bottom, black));
+}
+@supports not (scrollbar-color: auto) {
+  .viewport::-webkit-scrollbar,
+  .viewport::-webkit-scrollbar-track,
+  .viewport::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+  .viewport::-webkit-scrollbar-thumb {
+    background: var(--portfolio-accent);
+  }
+}
+.viewport[data-overflow-top] {
+  --scroll-mask-top: transparent;
+}
+.viewport[data-overflow-bottom] {
+  --scroll-mask-bottom: transparent;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .viewport {
+    transition: opacity var(--scroll-opacity-duration, 0s),
+      --scroll-mask-top var(--portfolio-motion-dock-mask) ease-in-out,
+      --scroll-mask-bottom var(--portfolio-motion-dock-mask) ease-in-out;
+  }
+}

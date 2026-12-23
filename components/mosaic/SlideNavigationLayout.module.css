@@ -1,14 +1,86 @@
 .withNavigation {
-  --slide-thumbnail-height: clamp(24px, 5dvh, 56px);
-  --thumbnail-button-height: max(var(--input-height), var(--slide-thumbnail-height));
-  /* The scrollable rail must contain the marker outline and keyboard focus ring. */
-  --thumbnail-ring-space: max(4px, calc(var(--logo-stroke-width) + 1px));
-  --slide-strip-bottom: max(
-    env(safe-area-inset-bottom, 0px),
-    calc(var(--mosaic-viewer-bottom) - 2 * var(--thumbnail-ring-space))
+  --slide-thumbnail-height: clamp(24px, 5.25dvh, var(--input-height) * 1.55);
+  --slide-strip-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --slide-strip-height: max(
+    var(--input-height),
+    var(--slide-thumbnail-height) + var(--input-height) * 2 / 3
   );
-  --slide-strip-space: calc(
-    var(--thumbnail-button-height) +
-      2 * var(--thumbnail-ring-space) + var(--viewer-spacing) + var(--slide-strip-bottom)
+  --slide-strip-space: calc(var(--slide-strip-height) + var(--slide-strip-safe-bottom));
+}
+@media (orientation: portrait) {
+  /* The filmstrip owns the safe area below the drawer. */
+  .withNavigation {
+    --sheet-safe-bottom: 0px;
+  }
+}
+.withNavigation[data-image-zoomed] {
+  --slide-strip-space: 0px;
+}
+.strip {
+  --strip-tint: var(--viewer-action-fill, var(--portfolio-accent));
+  grid-template-columns: minmax(max-content, 1fr) minmax(0, max-content) minmax(max-content, 1fr);
+  grid-template-rows: var(--slide-strip-height);
+  padding-inline: max(var(--viewer-spacing) / 2, env(safe-area-inset-left), env(safe-area-inset-right));
+  padding-bottom: var(--slide-strip-safe-bottom);
+  color: var(--strip-tint);
+}
+.strip [data-button-face]:disabled {
+  visibility: hidden;
+}
+.withNavigation[data-image-zoomed] .strip {
+  translate: 0 100%;
+}
+.thumbnail {
+  --thumbnail-tint: 25%;
+  padding: 0 calc(var(--input-height) / 2);
+  background-color: color-mix(in srgb, var(--strip-tint) var(--thumbnail-tint), transparent);
+}
+.thumbnail:enabled:not([aria-current]):hover {
+  --thumbnail-tint: 50%;
+}
+.artwork {
+  --comparison-divider-width: calc(var(--logo-stroke-width) / 2);
+  /* Fade past both edges without clipping the stroke against the rail. */
+  --comparison-divider-fade: min(
+    var(--slide-thumbnail-height) * var(--comparison-fade-scale, 1) / 6,
+    (var(--slide-strip-height) - var(--slide-thumbnail-height)) / 2
   );
+  height: var(--slide-thumbnail-height);
+  width: calc(var(--slide-thumbnail-height) * var(--thumbnail-ratio));
+}
+.artwork[data-cropped] {
+  --thumbnail-fade: 25%;
+  mask-image: linear-gradient(black calc(100% - var(--thumbnail-fade)), transparent);
+}
+.artwork[data-cropped] > img {
+  object-fit: cover;
+  object-position: top;
+}
+.thumbnailMarker,
+.strip[inert] .thumbnail[aria-current] {
+  background-color: var(--strip-tint);
+}
+.thumbnail:focus-visible {
+  outline: 2px dashed var(--portfolio-text);
+  outline-offset: -4px;
+}
+.thumbnail[aria-current]:focus-visible {
+  outline-color: var(--viewer-action-ink, var(--portfolio-text));
+}
+@media (prefers-reduced-motion: no-preference) {
+  .strip {
+    transition: translate var(--portfolio-motion-viewer-chrome) ease;
+  }
+  .thumbnail {
+    transition: background-color var(--portfolio-motion-feedback);
+  }
+}
+@media (forced-colors: active) {
+  .thumbnailMarker {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  .thumbnail:focus-visible {
+    outline-color: ButtonText;
+  }
 }

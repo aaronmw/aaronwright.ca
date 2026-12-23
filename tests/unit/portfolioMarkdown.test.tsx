@@ -37,17 +37,23 @@ describe('portfolio Markdown sanitization', () => {
   })
 
   it.each([PortfolioInlineMarkdown, PortfolioMarkdown])('flags unknown terms only in development', Markdown => {
-    const source = 'UX/UI, **APIs**, LEGO, LOT, UIkit, `SDK` and [PDF](/docs/PDF).'
+    const source = 'UX/UI, **APIs**, LEGO, LOT, UIkit, `SDK`, [PDF](/docs/PDF) and [ISED Canada](https://ised-isde.canada.ca/).'
+    const linkedTerm = '<abbr title="Innovation, Science and Economic Development Canada">ISED</abbr> Canada'
     vi.stubEnv('NODE_ENV', 'development')
     const preview = renderToStaticMarkup(<Markdown>{source}</Markdown>)
     expect(preview).toContain('<abbr title="User Experience">UX</abbr>/<abbr title="User Interface">UI</abbr>')
     expect(preview).toMatch(/<strong><mark [^>]*data-unknown-acronym[^>]*>APIs<\/mark><\/strong>/)
     expect(preview.match(/<mark\b/g)).toHaveLength(1)
     expect(preview).toMatch(/<code[^>]*>SDK<\/code>/)
+    expect(preview).toContain(linkedTerm)
 
     vi.stubEnv('NODE_ENV', 'production')
     const published = renderToStaticMarkup(<Markdown>{source}</Markdown>)
     expect(published).toContain('<strong>APIs</strong>')
+    expect(published).toContain(linkedTerm)
+    if (Markdown === PortfolioMarkdown) {
+      expect(published).toMatch(/<a href="https:\/\/ised-isde\.canada\.ca\/"[^>]*><abbr [^>]*>ISED<\/abbr> Canada<\/a>/)
+    }
     expect(published).not.toContain('data-unknown-acronym')
   })
 

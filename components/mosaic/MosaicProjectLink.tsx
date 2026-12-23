@@ -15,7 +15,7 @@ export function MosaicProjectLink({
 }) {
   const projectName = title.replace(/\u00ad/g, '')
   return (
-    <PageAction id={projectLinkKey(projectId)} source={projectLinkTemplate} label={`Edit ${title} link label`}>
+    <PageAction id={projectLinkKey(projectId)} source={projectLinkTemplate.replace('{project}', () => projectName)} label={`Edit ${title} link label`}>
       {(label, events, face, labelEditor) => (
         <PortfolioActionLink
           face={face} labelEditor={labelEditor}
@@ -27,7 +27,7 @@ export function MosaicProjectLink({
           compact
           trailingIcon="external"
         >
-          {label.replaceAll('{project}', () => projectName)}
+          {label}
         </PortfolioActionLink>
       )}
     </PageAction>

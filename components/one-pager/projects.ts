@@ -1,18 +1,13 @@
 import type { MosaicProject } from '../mosaic/types'
 import { galleryProject } from '../gallery/projects'
-import { applyMediaChanges, publishedMedia } from './publishedMedia'
+import { applyMediaChanges, publishedMedia, resolveIdOrder } from './publishedMedia'
 import { applyProjectPalette } from './projectPalette'
 
 export const onePagerGroups = [
   {
     id: 'product-redesigns',
-    title: 'Product redesigns',
-    projects: ['loopio', 'freshbooks'],
-  },
-  {
-    id: 'websites',
-    title: 'Websites',
-    projects: ['cycles-dot-money', 'informal-systems', 'age-dot-fund'],
+    title: 'Product Redesigns',
+    projects: ['freshbooks', 'loopio'],
   },
   {
     id: 'apps-tools',
@@ -24,19 +19,45 @@ export const onePagerGroups = [
       'gift-exchanges',
     ],
   },
+  {
+    id: 'websites',
+    title: 'Websites',
+    projects: ['cycles-dot-money', 'informal-systems', 'age-dot-fund'],
+  },
 ] as const
 
-export type OnePagerGroup = Omit<(typeof onePagerGroups)[number], 'title'> & { title: string }
+export type OnePagerGroup = {
+  id: (typeof onePagerGroups)[number]['id']
+  title: string
+  projects: readonly string[]
+}
+export type ProjectOrder = Partial<Record<OnePagerGroup['id'], string[]>>
+
+export function normalizeProjectOrder(input: unknown): ProjectOrder {
+  const result: ProjectOrder = {}
+  if (!input || typeof input !== 'object') return result
+  for (const group of onePagerGroups) {
+    const saved = (input as Record<string, unknown>)[group.id]
+    if (!Array.isArray(saved) || !saved.every(id => typeof id === 'string')) continue
+    const ids = resolveIdOrder(group.projects, saved)
+    if (ids.some((id, i) => id !== group.projects[i])) result[group.id] = ids
+  }
+  return result
+}
+
+export function orderedProjects(projects: MosaicProject[], groups: readonly OnePagerGroup[]) {
+  const byId = new Map(projects.map(project => [project.id, project]))
+  return groups.flatMap(group => group.projects.map(id => {
+    const project = byId.get(id)
+    if (!project) throw new Error(`Missing one-pager project: ${id}`)
+    return project
+  }))
+}
 
 /** Authored order is independent of the Gallery shelf; media stays shared. */
 export function onePagerProjects(projects: MosaicProject[], media = publishedMedia) {
-  const ordered = onePagerGroups.flatMap(group =>
-    group.projects.map(id => {
-      const project = projects.find(project => project.id === id)
-      if (!project) throw new Error(`Missing one-pager project: ${id}`)
-      return applyProjectPalette(galleryProject(project))
-    }),
-  )
+  const ordered = orderedProjects(projects, onePagerGroups)
+    .map(project => applyProjectPalette(galleryProject(project)))
   return applyMediaChanges(ordered, media)
 }
 
@@ -48,8 +69,7 @@ export function positionOnePagerProject(
   const card = Array.from(
     root.querySelectorAll<HTMLElement>('[data-mosaic-project]'),
   ).find(card => card.dataset.mosaicProject === project.slug)
-  // Scroll the media, not the taller text wrapper: the return target must fit in view.
-  card?.closest<HTMLElement>('[data-gallery-slot]')?.scrollIntoView({
+  card?.closest<HTMLElement>('[data-one-pager-project]')?.scrollIntoView({
     block: 'center',
     inline: 'nearest',
     behavior,

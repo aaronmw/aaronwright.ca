@@ -11,21 +11,6 @@
   --action-height: var(--input-height);
 }
 
-.action > :has(> .countBadge) {
-  display: flex;
-  align-items: center;
-  gap: 0.375em;
-}
-
-.countBadge {
-  min-inline-size: 1.5em;
-  padding-inline: 0.25em;
-  border-radius: 1em;
-  color: var(--action-count-color, inherit);
-  background: color-mix(in srgb, currentColor 12%, transparent);
-  font-size: 0.8em;
-}
-
 .action[data-tone='linkedin'] {
   --action-fill: #0a66c2;
   --action-hover: color-mix(in srgb, var(--action-fill) 80%, black);

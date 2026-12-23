@@ -3,10 +3,15 @@ import type { CSSProperties } from 'react'
 // Geometry shared by CSS layout and navigation calculations.
 // 44px controls snap to 45px so the five-cell logo has whole, odd 9px strokes.
 const inputHeightPx = 45
+const projectGapPx = 36
+const avatarDiameterVmin = 20
 export const portfolioGeometry = {
   inputHeightPx,
   strokePx: inputHeightPx / 5,
   navigationSlotPx: 52,
+  introMinHeightVh: 30,
+  heroMaxHeightVh: 42,
+  mobileAvatarDiameterVmin: 40,
 } as const
 
 // Numeric inputs are also the development panel's reset values.
@@ -14,10 +19,11 @@ export const designSizes = {
   '--input-height': [inputHeightPx, 'px'],
   '--portfolio-content-width': [80, 'rem'],
   '--one-pager-card-size': [60, 'vmin'],
+  '--avatar-diameter': [avatarDiameterVmin, 'vmin'],
   '--portfolio-gutter-min': [18, 'px'],
   '--portfolio-gutter-fluid': [3.5, 'vw'],
   '--portfolio-gutter-max': [45, 'px'],
-  '--portfolio-project-gap': [36, 'px'],
+  '--portfolio-project-gap': [projectGapPx, 'px'],
   '--portfolio-copy-size': [1.125, 'rem'],
   '--portfolio-copy-leading': [1.6, ''],
   '--portfolio-bio-leading': [1.65, ''],
@@ -37,9 +43,6 @@ export const designSizes = {
 // Milliseconds are the source of truth. Keep distinct animation roles tunable.
 export const portfolioMotion = {
   feedback: 150,
-  press: 90,
-  release: 360,
-  cancelPress: 120,
   gallery: 400,
   cursorTravel: 650,
   cursorDissolve: 300,
@@ -62,7 +65,7 @@ export const portfolioMotion = {
   mosaicLogo: 450,
   mosaicMediaReveal: 350,
   menuHover: 140,
-  menu: 160,
+  menu: 300,
   link: 160,
   theme: 180,
   state: 200,
@@ -152,11 +155,18 @@ export const portfolioTokenStyle = {
       `${value}${unit}`,
     ]),
   ),
-  '--logo-stroke-width': 'calc(var(--input-height) / 5)',
+  '--input-height': `var(--portfolio-mobile-input-height, ${inputHeightPx}px)`,
+  '--portfolio-project-gap': `var(--portfolio-mobile-project-gap, ${projectGapPx}px)`,
+  '--avatar-diameter': `var(--portfolio-mobile-avatar-diameter, ${avatarDiameterVmin}vmin)`,
+  '--portfolio-avatar-phone-size': `${portfolioGeometry.mobileAvatarDiameterVmin}vmin`,
   '--portfolio-logo-size': 'var(--input-height)',
+  '--logo-stroke-width': 'calc(var(--portfolio-logo-size) / 5)',
   '--portfolio-logo-half': 'calc(var(--portfolio-logo-size) / 2)',
+  '--portfolio-tree-indent': `${inputHeightPx / 2}px`,
   '--portfolio-control-size': 'var(--input-height)',
   '--portfolio-navigation-content-size': `${portfolioGeometry.navigationSlotPx}px`,
+  '--one-pager-intro-min-height': `${portfolioGeometry.introMinHeightVh}vh`,
+  '--one-pager-hero-max-height': `${portfolioGeometry.heroMaxHeightVh}vh`,
   ...Object.fromEntries(
     Object.entries(portfolioMotion).map(([name, milliseconds]) => [
       motionProperty(name as MotionName),

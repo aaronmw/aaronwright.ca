@@ -34,11 +34,11 @@ export const portfolioButtonKit: ButtonIconKit = {
   },
 }
 
-export function buttonFaceControl(face: ButtonFace, labelSource?: CopySource) {
+export function buttonFaceControl(face: ButtonFace, label?: CopySource | string) {
   return createButtonFaceControl({
     default: face,
     kit: portfolioButtonKit,
-    labelSource,
+    ...(typeof label === 'string' ? { labelPattern: label } : { labelSource: label }),
     apply(element, detail) {
       element.dispatchEvent(new CustomEvent('portfolio-button-face', { detail }))
     },

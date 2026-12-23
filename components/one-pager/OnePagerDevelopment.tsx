@@ -10,10 +10,10 @@ import {
 } from 'react'
 import { stopNavigationEventsPropagation } from 'yet-another-react-lightbox'
 import { MotionPreview } from '../portfolio/presentation/PortfolioMotion'
-import { createPortfolioDesign } from './designControls'
 import { createPanelReadiness } from '@aaronmw/dev-panel'
 import { OnePager, type OnePagerProps } from './OnePager'
 import { InlineNote, InlineCopyEditor } from './InlineNote'
+import { createAcronymReporter } from './acronymWarnings'
 import {
   biographyDraftKey,
   captionKey,
@@ -24,7 +24,6 @@ import {
 import type { ViewerAuthoring } from '../mosaic/ViewerAnnotations'
 import type { MosaicProject } from '../mosaic/types'
 import { projectSlideTitle, slideTitleSource } from '../mosaic/projectSlides'
-import { metadataText } from '@/lib/siteMetadata'
 import { biographySource } from '@/lib/mosaicAboutCopy'
 import { transformPortfolioMarkdown } from '@/lib/portfolioMarkdown'
 import { InlineActionLabel } from './InlineActionLabel'
@@ -34,10 +33,11 @@ import { pageCopy, pageCopyKey } from './pageCopyFields'
 import { introHeadline } from './introCopy'
 import { DevPanel } from './DevPanel'
 import { createMediaDraftStore, mergeMediaChanges } from './mediaDrafts'
-import { createCardStore } from './cardPreferences'
+import { createCardStore, sectionPaddingField } from './cardPreferences'
+import { orderedProjects } from './projects'
 import { annotationTuningTargets, createPortfolioTuning } from './elementTuning'
 import { annotationTarget, isTuningPopupTarget } from './tuningTargets'
-import { projectPanelFields, settingsChanges } from './devPanelFields'
+import { createPortfolioControls, settingsChanges } from './devPanelFields'
 import {
   ProjectPanelEditor,
   useProjectEditorHosts,
@@ -64,21 +64,6 @@ export function OnePagerDevelopment({
     serverSnapshot,
   )
   const [readiness] = useState(createPanelReadiness)
-  // One owner survives viewer and toolbar remounts. Restore before revealing the page.
-  const [design, setDesign] =
-    useState<ReturnType<typeof createPortfolioDesign>>()
-  const [overrides, setOverrides] = useState<Record<string, string>>({})
-  useLayoutEffect(() => {
-    const controls = createPortfolioDesign(document.documentElement)
-    const sync = () => setOverrides(controls.getChanges())
-    const unsubscribe = controls.subscribe(sync)
-    setDesign(controls)
-    sync()
-    return () => {
-      unsubscribe()
-      controls.dispose()
-    }
-  }, [])
   const isLoading = useSyncExternalStore(
     readiness.subscribe,
     () => readiness.isLoading,
@@ -93,9 +78,10 @@ export function OnePagerDevelopment({
     store.getSnapshot,
     store.getServerSnapshot,
   )
+  useLayoutEffect(store.retireMergedDrafts, [store])
   // Fast Refresh rebuilds this memo so newly added controls pick up their defaults.
   const cards = useMemo(() => createCardStore(), [])
-  const preferences = useSyncExternalStore(
+  const basePreferences = useSyncExternalStore(
     cards.subscribe,
     cards.getSnapshot,
     cards.getServerSnapshot,
@@ -106,10 +92,53 @@ export function OnePagerDevelopment({
     mediaStore.getSnapshot,
     mediaStore.getServerSnapshot,
   )
-  const mediaProjects = useMemo(
+  const baseProjects = useMemo(
     () => mediaStore.apply(projects, mediaDrafts),
     [mediaStore, projects, mediaDrafts],
   )
+  const { hosts: editorHosts, mount: mountEditor } = useProjectEditorHosts()
+  const [preview, setPreview] = useState<{
+    controls: ReturnType<typeof createPortfolioControls>
+    apply: ReturnType<ReturnType<typeof createPortfolioControls>['snapshot']>
+    tokens: Record<string, string>
+    designChanges: Record<string, string>
+  }>()
+  useLayoutEffect(() => {
+    const controls = createPortfolioControls(
+      document.documentElement, projects, cards, store, mediaStore, mountEditor,
+    )
+    const sync = () => setPreview({
+      controls,
+      apply: controls.snapshot(),
+      tokens: controls.design.preview(),
+      designChanges: controls.design.getChanges(),
+    })
+    const stopDesign = controls.design.subscribe(sync)
+    const stopResponsive = controls.responsive.subscribe(sync)
+    sync()
+    return () => {
+      stopResponsive()
+      stopDesign()
+      controls.dispose()
+    }
+  }, [projects, cards, store, mediaStore, mountEditor])
+  const controls = preview?.controls
+  const overrides = preview?.tokens ?? {}
+  const { preferences, projects: mediaProjects, overridesPadding } = useMemo(
+    () => preview?.apply(basePreferences, baseProjects) ??
+      { preferences: basePreferences, projects: baseProjects, overridesPadding: false },
+    [preview, basePreferences, baseProjects],
+  )
+  const reportAcronyms = useMemo(createAcronymReporter, [])
+  useEffect(() => {
+    if (!hydrated) return
+    // Let draft restoration and bursts of typing settle before reporting.
+    const timer = window.setTimeout(
+      () => reportAcronyms(store.publishedMarkdown, drafts, mediaProjects),
+      400,
+    )
+    return () => window.clearTimeout(timer)
+  }, [hydrated, reportAcronyms, store, drafts, mediaProjects])
   const annotations = useMemo(
     () => annotationTuningTargets(mediaProjects, mediaStore, store.labelSource),
     [mediaProjects, mediaStore, store],
@@ -124,7 +153,6 @@ export function OnePagerDevelopment({
     tuning: ReturnType<typeof createPortfolioTuning>
   }>()
   const tuning = catalog?.tuning
-  const { hosts: editorHosts, mount: mountEditor } = useProjectEditorHosts()
   // Adding or removing a note must not dispose the Tune popup that owns its form.
   const nextCatalogKey =
     editorHosts.some((host) => host.editor === 'annotation') &&
@@ -132,30 +160,22 @@ export function OnePagerDevelopment({
       ? catalog.key
       : catalogKey
   useEffect(() => {
-    if (!hydrated) return
+    if (!hydrated || !controls) return
     // Start the picker in the restored order and keep authored values for resets.
-    const ordered = projects.map((project) => ({
-      ...project,
-      media: mediaStore.orderedMedia(project),
-    }))
+    const groups = store.projectGroups(store.getSnapshot(), cards.getSnapshot().projectOrder)
+    const ordered = orderedProjects(mediaStore.apply(projects, mediaStore.getSnapshot()), groups)
     const tuning = createPortfolioTuning(
       ordered,
       currentAnnotations(),
       readiness,
-      (project) =>
-        projectPanelFields(
-          project,
-          mediaStore,
-          cards,
-          mountEditor,
-          store.getSnapshot,
-        ),
+      controls,
       store.labelSource,
       mountEditor,
     )
     setCatalog({ key: nextCatalogKey, projects, tuning })
     return () => tuning.dispose()
   }, [
+    controls,
     hydrated,
     projects,
     nextCatalogKey,
@@ -192,33 +212,39 @@ export function OnePagerDevelopment({
       ),
     [preferences.projectThemes],
   )
+  const projectGroups = useMemo(
+    () => store.projectGroups(drafts, preferences.projectOrder),
+    [store, drafts, preferences.projectOrder],
+  )
   const editable = useMemo(
     () =>
-      themedProjects.map((project) => {
+      orderedProjects(themedProjects, projectGroups).map((project) => {
         const copy = store.comparisonCopy(project, drafts)
-        const title = drafts[captionKey(project.id, 'title')]
-        return title === undefined
-          ? copy
-          : { ...copy, title: metadataText(title) || project.title }
+        const title = store.projectTitle(project.id, drafts)
+        return title === project.title ? copy : { ...copy, title }
       }),
-    [themedProjects, store, drafts],
+    [themedProjects, projectGroups, store, drafts],
   )
+  useLayoutEffect(() => {
+    tuning?.updateProjects(editable)
+  }, [tuning, editable])
   const headline = drafts[introDraftKey] ?? introHeadline
   const biography = drafts[biographyDraftKey] ?? biographySource
   const panel = {
-    design,
+    controls,
     readiness,
     cards,
+    notes: store,
     tuning,
     changes: {
       ...settingsChanges(
-        preferences,
+        basePreferences,
         mergeMediaChanges(
           store.changes(drafts),
           mediaStore.changes(mediaDrafts),
         ),
       ),
-      ...(Object.keys(overrides).length && { design: overrides }),
+      ...(preview && Object.keys(preview.designChanges).length && { design: preview.designChanges }),
     },
   }
   function renderTools(viewer?: ViewerAuthoring) {
@@ -231,8 +257,8 @@ export function OnePagerDevelopment({
             event.stopPropagation()
         }}
       >
-        <DevPanel {...panel} viewer={Boolean(viewer)} />
         <PageCopyContext.Provider value={null}>
+          <DevPanel {...panel} viewer={Boolean(viewer)} />
           {editorHosts.map((host) => {
             const project =
               viewer?.project ??
@@ -279,7 +305,7 @@ export function OnePagerDevelopment({
         hydrated
           ? {
               tuning,
-              projectGroups: store.projectGroups(drafts),
+              projectGroups,
               text(field, render, editable) {
                 const key = pageCopyKey(field)
                 const value = drafts[key] ?? pageCopy[field]
@@ -302,13 +328,13 @@ export function OnePagerDevelopment({
                 )
               },
               action(key, source, label, render) {
+                const button = tuning?.hasTarget(key) && tuning.buttonLabel(key)
+                if (!button) return render(source)
                 return (
                   <InlineActionLabel
-                    source={source}
+                    source={button}
                     targetId={key}
                     label={label}
-                    value={drafts[key] ?? source}
-                    change={(text) => store.change(key, text)}
                     render={render}
                   />
                 )
@@ -321,6 +347,8 @@ export function OnePagerDevelopment({
         <OnePager
           {...props}
           {...preferences}
+          sectionPadding={overridesPadding || preferences.sectionPadding !== sectionPaddingField.default
+            ? preferences.sectionPadding : undefined}
           panelLoading={isLoading}
           projects={editable}
           themeOverrides={themeOverrides}
@@ -335,12 +363,7 @@ export function OnePagerDevelopment({
           renderCaption={
             hydrated
               ? (project, group) => ({
-                  title: editCaption(
-                    project.id,
-                    'title',
-                    project.title,
-                    `Edit ${project.title} title`,
-                  ),
+                  title: editCaption(project.id, 'title', project.title, `Edit ${project.title} title`),
                   category: editCaption(
                     group.id,
                     'category',

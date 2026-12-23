@@ -1,0 +1,53 @@
+{
+  "schema": 1,
+  "id": "2026-12-23T16-27-29-761Z",
+  "createdAt": "2026-12-23T16:27:29.761Z",
+  "commit": "5a5aa7bd8a17923033a948c56c4e7615395086e9",
+  "sourceHash": "9c9c462e447df394e2041c5e6b130f19900d0fcc7c92286ee3c510f839e5edb7",
+  "configHash": "04e9f7b8dcd4715fc66e4143284f5bdee3c3619ecaf4ff2f00cf3b5eecded34b",
+  "mode": "release",
+  "environment": null,
+  "checks": {
+    "unit": true,
+    "browser": false
+  },
+  "samples": [],
+  "errors": [
+    "QA interrupted"
+  ],
+  "failures": [
+    "Missing production build/environment evidence.",
+    "Unit or cross-browser checks did not pass.",
+    "QA interrupted",
+    "Incomplete sample matrix.",
+    "Missing repetitions: desktop/cold-entry",
+    "Missing repetitions: desktop/open-project",
+    "Missing repetitions: desktop/video-controls",
+    "Missing repetitions: desktop/close-viewer",
+    "Missing repetitions: desktop/read-biography",
+    "Missing repetitions: desktop/inspect-image",
+    "Missing repetitions: small-laptop-slow/cold-entry",
+    "Missing repetitions: small-laptop-slow/open-project",
+    "Missing repetitions: small-laptop-slow/video-controls",
+    "Missing repetitions: small-laptop-slow/close-viewer",
+    "Missing repetitions: small-laptop-slow/read-biography",
+    "Missing repetitions: small-laptop-slow/inspect-image",
+    "Missing repetitions: phone-portrait-slow/cold-entry",
+    "Missing repetitions: phone-portrait-slow/open-project",
+    "Missing repetitions: phone-portrait-slow/video-controls",
+    "Missing repetitions: phone-portrait-slow/close-viewer",
+    "Missing repetitions: phone-portrait-slow/read-biography",
+    "Missing repetitions: phone-portrait-slow/inspect-image",
+    "Missing repetitions: phone-landscape-slow/cold-entry",
+    "Missing repetitions: phone-landscape-slow/open-project",
+    "Missing repetitions: phone-landscape-slow/video-controls",
+    "Missing repetitions: phone-landscape-slow/close-viewer",
+    "Missing repetitions: phone-landscape-slow/read-biography",
+    "Missing repetitions: phone-landscape-slow/inspect-image",
+    "Measurement environment changed. Recalibrate on the same machine/browser before comparing."
+  ],
+  "status": "blocked",
+  "buildId": "D2wpmeQWg8KfzFeCwO1mf",
+  "baseURL": "http://127.0.0.1:61787",
+  "completedAt": "2026-12-23T16:29:39.789Z"
+}

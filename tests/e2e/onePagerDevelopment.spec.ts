@@ -1,4 +1,5 @@
 import { expect, test, type Locator } from '@playwright/test'
+import { introHeadline } from '../../components/one-pager/introCopy'
 import { notesReady, portfolioReady, setDetailsReading, viewerReady } from '../../scripts/qa/tasks.mjs'
 
 test('edit headline Markdown in place and copy only changed fields from the dev panel', async ({
@@ -11,7 +12,7 @@ test('edit headline Markdown in place and copy only changed fields from the dev 
   await expect(page.getByRole('textbox', { name: 'Edit intro headline' })).toHaveCount(0)
   await headline.dblclick()
   const editor = page.getByRole('textbox', { name: 'Edit intro headline' })
-  const original = await editor.innerText()
+  await expect(editor).toHaveText(introHeadline, { useInnerText: true })
   await editor.fill('Some _new copy_')
   await editor.press('Tab')
   await expect(page.locator('#about em', { hasText: 'new copy' })).toHaveCSS(
@@ -49,7 +50,7 @@ test('edit headline Markdown in place and copy only changed fields from the dev 
     .toBe(JSON.stringify({ intro: { headline: 'Some _new copy_' } }, null, 2))
   await page.keyboard.press('Escape')
   await headline.press('Meta+e')
-  await editor.fill(original)
+  await editor.fill(introHeadline)
   await editor.press('Tab')
   await page.getByRole('button', { name: 'Project development tools' }).click()
   await expect(
@@ -69,24 +70,60 @@ test('selects headings on the first click and renames without toggling twice', a
   await expect(slider).toHaveAttribute('aria-valuetext', '100% Before, 0% After')
   await setDetailsReading(page, true)
   await expect(drawer('Midpoint')).toHaveCount(0)
-  await expect(drawer('Before')).toHaveAttribute('aria-expanded', 'true')
-  const unnamed = drawer('Missing field: Title')
-  await unnamed.filter({ hasText: 'Slide Two' }).dblclick()
+  if (await page.evaluate(() => matchMedia('(orientation: portrait), (max-width: 42rem), (max-height: 30rem)').matches)) {
+    const launcher = page.locator('[data-project-launcher]')
+    const title = details.getByRole('heading', { level: 3 }).getByRole('button')
+    const tree = page.locator('[data-project-tree]')
+    const choose = async (name: string) => {
+      await launcher.click()
+      await tree.getByRole('button', { name: 'Expand Loopio', exact: true }).click()
+      if (name === 'The Results') await tree.getByRole('button', { name: 'Expand Before/After', exact: true }).click()
+      await tree.getByRole('button', { name, exact: true }).click()
+    }
+    await choose('Documenting the System')
+    await title.press('Meta+e')
+    await expect(field).toBeFocused()
+    await field.fill('Design patterns')
+    await field.press('Enter')
+    await expect(title).toBeFocused()
+    await expect(title).toContainText('Design patterns')
+    await choose('The Results')
+    const results = drawer('Edit The Results title')
+    await results.press('Meta+e')
+    await field.fill('Discard this')
+    await field.press('Escape')
+    await expect(results).toBeFocused()
+    await results.click()
+    await field.fill('Redesign')
+    await field.press('Tab')
+    await expect(drawer('Edit Redesign title')).toBeVisible()
+    await page.reload()
+    await viewerReady(page)
+    await setDetailsReading(page, true)
+    await launcher.click()
+    await tree.getByRole('button', { name: 'Expand Loopio', exact: true }).click()
+    await expect(tree.getByRole('button', { name: 'Design patterns' })).toBeVisible()
+    await expect(tree.getByRole('button', { name: 'Redesign', exact: true })).toBeVisible()
+    return
+  }
+  await expect(drawer('The Challenge')).toHaveAttribute('aria-expanded', 'true')
+  const comparison = drawer('Before/After')
+  await drawer('Documenting the System').dblclick()
   await expect(field).toBeFocused()
   await field.fill('Design patterns')
   await field.press('Enter')
   await expect(drawer('Design patterns')).toBeFocused()
   await expect(drawer('Design patterns')).toHaveAttribute('aria-expanded', 'true')
-  await unnamed.click()
-  await expect(unnamed).toHaveAttribute('aria-expanded', 'true')
+  await comparison.click()
+  await expect(comparison).toHaveAttribute('aria-expanded', 'true')
 
-  await drawer('After').press('Meta+e')
+  await drawer('The Results').press('Meta+e')
   await field.fill('Discard this')
   await field.press('Escape')
-  await expect(drawer('After')).toBeFocused()
-  await expect(drawer('Before')).toHaveAttribute('aria-expanded', 'true')
+  await expect(drawer('The Results')).toBeFocused()
+  await expect(drawer('The Challenge')).toHaveAttribute('aria-expanded', 'true')
 
-  await drawer('After').dblclick()
+  await drawer('The Results').dblclick()
   await field.fill('Redesign')
   await field.press('Tab')
   await expect(drawer('Redesign')).toHaveAttribute('aria-expanded', 'true')
@@ -102,11 +139,20 @@ test('selects headings on the first click and renames without toggling twice', a
 
 test('keeps the shaded headline and drag handle on the live hero edge', async ({ page, isMobile }) => {
   test.skip(isMobile, 'Exercises the desktop pointer drag.')
-  await page.setViewportSize({ width: 1440, height: 1000 })
+  // Leave room for the padded identity to fit inside the 30vh minimum.
+  await page.setViewportSize({ width: 1800, height: 1600 })
   await page.goto('/')
   const hero = page.locator('[data-portfolio-tuning="intro.hero"]')
-  const handle = page.locator('.dp-tuning-height')
+  const handle = page.getByRole('button', { name: 'Adjust Hero height' })
   const headline = page.getByRole('group', { name: 'Edit intro headline' })
+
+  async function hoverHero() {
+    // The centred name is an independently tunable child of the hero.
+    const position = await hero.evaluate(element => ({
+      x: element.clientWidth / 2, y: element.clientHeight - 24,
+    }))
+    await hero.hover({ position })
+  }
 
   async function expectEdge(y: number) {
     await expect.poll(async () => {
@@ -129,17 +175,18 @@ test('keeps the shaded headline and drag handle on the live hero edge', async ({
     await page.mouse.up()
   }
 
-  await hero.hover()
-  await expectEdge(500)
-  await drag(170, 670)
+  await hoverHero()
+  await expectEdge(672)
+  await drag(400, 1072)
   await page.reload()
-  await hero.hover()
-  await expectEdge(670)
+  await portfolioReady(page)
+  await hoverHero()
+  await expectEdge(1072)
 
-  // The handle saved a 67vh maximum. The 25vh minimum leaves 420px of travel.
+  // The handle saved a 67vh maximum. The 30vh minimum leaves 592px of travel.
   const portrait = hero.locator('img')
   const identity = hero.locator('[data-one-pager-hero-content]')
-  for (const [scroll, height] of [[120, 550], [250, 420], [420, 250], [500, 250], [670, 250], [300, 370], [120, 550], [0, 670]]) {
+  for (const [scroll, height] of [[120, 952], [250, 822], [592, 480], [720, 480], [1072, 480], [300, 772], [120, 952], [0, 1072]]) {
     const centerError = await identity.evaluate((heading, y) => {
       window.scrollTo({ top: y, behavior: 'instant' })
       // Sample before GSAP catches up, including while the compact bar is still exiting.
@@ -147,12 +194,12 @@ test('keeps the shaded headline and drag handle on the live hero edge', async ({
       const height = parseFloat(getComputedStyle(heading).getPropertyValue('--hero-visible-height'))
       return rect.top + rect.height / 2 - height / 2
     }, scroll)
-    if (scroll <= 420) expect(Math.abs(centerError)).toBeLessThan(1)
+    if (scroll <= 592) expect(Math.abs(centerError)).toBeLessThan(1)
     await expect(portrait).toHaveCSS('height', `${height}px`)
-    if (scroll > 420) {
+    if (scroll > 592) {
       await expect(hero).toHaveAttribute('data-stuck', '')
-      await expect(identity).toHaveCSS('opacity', '0')
       await expect(hero).not.toHaveAttribute('data-header-entering', '')
+      await expect(identity).toHaveCSS('opacity', '1')
     } else {
       await expect(hero).not.toHaveAttribute('data-stuck', '')
       await expect.poll(() => identity.evaluate(element => {
@@ -161,10 +208,11 @@ test('keeps the shaded headline and drag handle on the live hero edge', async ({
       })).toBe(height / 2)
     }
   }
-  await hero.hover()
-  await drag(-270, 400)
-  await page.locator('.dp-tuning-toolbar').getByRole('button', { name: 'Reset', exact: true }).click()
-  await expectEdge(500)
+  await hoverHero()
+  await drag(-432, 640)
+  await page.getByRole('region', { name: 'Tune Hero', exact: true })
+    .getByRole('button', { name: 'Reset Maximum height', exact: true }).click()
+  await expectEdge(672)
 })
 
 /** Character boxes catch changed wrap points even when the total height stays the same. */

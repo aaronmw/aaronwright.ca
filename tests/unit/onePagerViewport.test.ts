@@ -12,6 +12,7 @@ it('starts at the section under the viewport centre, including short headings an
     { top: -300, bottom: 475 }, { top: 478, bottom: 525 }, { top: 530, bottom: 1450 },
   ], 1000)).toBe(1)
   expect(visibleSectionIndex([{ top: -400, bottom: 200 }, { top: 600, bottom: 1200 }], 1000)).toBe(1)
+  expect(visibleSectionIndex([{ top: -150, bottom: 500 }, { top: 500, bottom: 1150 }], 956, 86)).toBe(1)
   expect(visibleSectionIndex([], 1000)).toBe(-1)
 })
 
@@ -104,7 +105,7 @@ it('batches scroll reads, reports only changed selection/visibility, and release
   expect(frames.size).toBe(1)
   expect(cards[0].getBoundingClientRect).not.toHaveBeenCalled()
   flush()
-  expect(change).toHaveBeenLastCalledWith({ center: 0, visible: [0, 1] })
+  expect(change).toHaveBeenLastCalledWith({ center: 0, visible: [0, 1], near: new Set([0, 1]) })
   expect(nav.toggleAttribute).toHaveBeenLastCalledWith('data-stuck', false)
   navTop = 57
   events.dispatchEvent(new Event('scroll'))
@@ -116,7 +117,7 @@ it('batches scroll reads, reports only changed selection/visibility, and release
   navTop = 90
   events.dispatchEvent(new Event('scroll'))
   flush()
-  expect(change).toHaveBeenLastCalledWith({ center: 1, visible: [1] })
+  expect(change).toHaveBeenLastCalledWith({ center: 1, visible: [1], near: new Set([0, 1]) })
   expect(nav.toggleAttribute).toHaveBeenLastCalledWith('data-stuck', false)
   events.dispatchEvent(new Event('scroll'))
   cleanup()

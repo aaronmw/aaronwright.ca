@@ -50,11 +50,27 @@ describe('gallery-only comparison media', () => {
         expect(gallery.media[0].segments).toBeUndefined()
         expect(gallery.composition.zoom).toBe(1)
         expect(gallery.comparisonBlurbs?.midpoint).toBe(original.longSummary)
-        expect(gallery.comparisonBlurbs?.before).toMatch(/problem/i)
-        expect(gallery.comparisonBlurbs?.after).toMatch(/solution/i)
+        const loopio = original.id === 'loopio'
+        expect(gallery.comparisonBlurbs?.before).toContain(loopio ? 'RFP response' : 'when I joined in 2012')
+        expect(gallery.comparisonBlurbs?.after).toContain(loopio ? 'Project Workspace' : 'Meta Pane')
       } else if (original.id === 'aarons-toolbox') {
         expect(gallery.media).toHaveLength(6)
         expect(gallery.media[0]).toBe(original.media[0])
+      } else if (original.id === 'radio-app') {
+        // The gallery leads with Modern Radio and preserves the original demo as slide two.
+        expect(original.media.map(slide => slide.id)).toEqual(['radio-app-demo'])
+        expect(gallery).toEqual({
+          ...original,
+          media: [
+            expect.objectContaining({
+              id: 'radio-app-modern',
+              src: '/portfolio/radio-app/modern.mp4',
+              video: true,
+            }),
+            original.media[0],
+          ],
+        })
+        expect(gallery.media[1]).toBe(original.media[0])
       } else expect(gallery).toBe(original)
     }
   })

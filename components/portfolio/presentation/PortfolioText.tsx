@@ -37,13 +37,14 @@ const PORTFOLIO_MARKDOWN_SCHEMA = {
     abbr: [...(defaultSchema.attributes?.abbr ?? []), 'title'],
   },
 }
-const PORTFOLIO_REHYPE_PLUGINS: NonNullable<
-  ComponentProps<typeof ReactMarkdown>['rehypePlugins']
-> = [
-  rehypeRaw,
-  [rehypeSanitize, PORTFOLIO_MARKDOWN_SCHEMA],
-  rehypePortfolioAcronyms,
-]
+export const portfolioMarkdownPlugins = {
+  remarkPlugins: [remarkGfm],
+  rehypePlugins: [
+    rehypeRaw,
+    [rehypeSanitize, PORTFOLIO_MARKDOWN_SCHEMA],
+    rehypePortfolioAcronyms,
+  ],
+} satisfies ComponentProps<typeof ReactMarkdown>
 
 // Captions and the hero inherit their own rhythm. Long-form copy opts into
 // paragraph spacing and link treatments through the rich-text variant.
@@ -246,7 +247,9 @@ function createMarkdownHeading(Tag: MarkdownHeadingTag) {
   return MarkdownHeading
 }
 
-export function PortfolioMarkdown({
+// Opening a viewer or changing the visible cards leaves the copy unchanged.
+// Keep the Markdown and HTML parsing pipeline out of those renders.
+export const PortfolioMarkdown = memo(function PortfolioMarkdown({
   children,
   listVariant = 'bulleted',
 }: {
@@ -255,8 +258,7 @@ export function PortfolioMarkdown({
 }) {
   return (
     <ReactMarkdown
-      remarkPlugins={[remarkGfm]}
-      rehypePlugins={PORTFOLIO_REHYPE_PLUGINS}
+      {...portfolioMarkdownPlugins}
       components={
         listVariant === 'divided'
           ? DIVIDED_MARKDOWN_COMPONENTS
@@ -266,13 +268,12 @@ export function PortfolioMarkdown({
       {children}
     </ReactMarkdown>
   )
-}
+})
 
-export function PortfolioInlineMarkdown({ children }: { children: string }) {
+export const PortfolioInlineMarkdown = memo(function PortfolioInlineMarkdown({ children }: { children: string }) {
   return (
     <ReactMarkdown
-      remarkPlugins={[remarkGfm]}
-      rehypePlugins={PORTFOLIO_REHYPE_PLUGINS}
+      {...portfolioMarkdownPlugins}
       allowedElements={[
         'p',
         'strong',
@@ -289,4 +290,4 @@ export function PortfolioInlineMarkdown({ children }: { children: string }) {
       {children}
     </ReactMarkdown>
   )
-}
+})

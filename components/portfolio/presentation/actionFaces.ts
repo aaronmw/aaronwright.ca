@@ -1,13 +1,14 @@
 import type { ButtonFace, ButtonIcon } from '@aaronmw/dev-panel/element-tuning'
-import type { MosaicProject } from '../../mosaic/types'
 
 const glyphs = {
   up: 'caret-up',
   down: 'caret-down',
+  projects: 'bars',
   left: 'caret-left',
   right: 'caret-right',
   expandNode: 'square-plus',
   collapseNode: 'square-minus',
+  leafNode: 'circle',
   close: 'xmark',
   settings: 'gear',
   collapse: 'minus-large',
@@ -21,6 +22,7 @@ const glyphs = {
   system: 'display',
   light: 'sun',
   dark: 'moon',
+  resume: 'file-pdf',
   linkedin: 'linkedin',
   figma: 'figma',
   email: 'envelope',
@@ -55,6 +57,13 @@ export function drawerFace() {
   return authoredFace(true, 'expandNode')
 }
 
+export const contactFaces = {
+  resume: authoredFace(false, 'resume'),
+  linkedIn: authoredFace(false, 'linkedin'),
+  figma: authoredFace(false, 'figma'),
+  email: authoredFace(false, 'email'),
+}
+
 export const actionDefaults = {
   'mode-system': ['Display mode: system', 'system'],
   'mode-light': ['Display mode: light', 'light'],
@@ -64,11 +73,15 @@ export const actionDefaults = {
   'choose-dark': ['Dark', 'dark'],
   'settings': ['Project development tools', 'settings'],
   'close-image': ['Close fullscreen image', 'close'],
-  'close': ['Close viewer', 'close'],
-  'previous': ['Previous slide', 'left'],
-  'next': ['Next slide', 'right'],
-  'next-detail': ['Next Slide', 'right'],
-  'back-to-start': ['Back to Start', 'left'],
+  'browse-projects': ['Browse projects', 'projects'],
+  'close-projects': ['Close projects', 'close'],
+  'close-details': ['Minimize project details', 'close'],
+  'close': ['Close this Project', 'close'],
+  'previous': ['Previous Slide', 'left'],
+  'next': ['Next Slide', 'right'],
+  'previous-detail': ['Previous', 'left'],
+  'next-detail': ['Next', 'right'],
+  'next-project': ['Next Project', 'right'],
   'play': ['Play video', 'play'],
   'pause': ['Pause video', 'pause'],
   'replay': ['Replay video', 'replay'],
@@ -78,64 +91,31 @@ export const actionDefaults = {
   'retry': ['Retry', undefined],
 } as const satisfies Record<string, readonly [string, PortfolioIconName | undefined]>
 export type ActionId = keyof typeof actionDefaults
-const sharedViewerActions = new Set<ActionId>(['previous', 'next'])
+export const finalProjectLabel = {
+  id: 'slides.next.final',
+  default: 'Back to First Project',
+  label: 'Final button',
+} as const
 
 export function actionFace(action: ActionId) {
   const icon = actionDefaults[action][1]
-  if (action === 'next-detail') return authoredFace(true, undefined, icon)
-  if (action === 'back-to-start') return authoredFace(true, icon)
+  if (action === 'next') return {
+    ...authoredFace(false, undefined, 'right'),
+    hiddenIcons: { left: portfolioGlyph('right') },
+  }
+  if (action === 'next-detail' || action === 'next-project')
+    return authoredFace(true, undefined, icon)
+  if (action === 'previous-detail') return authoredFace(true, icon)
   return authoredFace(!icon, icon)
 }
 
-export function actionKey(action: ActionId, project?: string) {
-  if (project && sharedViewerActions.has(action)) return `viewer/actions/${action}`
-  return project ? `${project}/actions/${action}` : `actions/${action}`
+// Never put a position or destination in the identity of the invoking button.
+export function actionKey(action: ActionId, project?: string, instance?: string) {
+  // The previous FreshBooks Close key now supplies the entire role. Use
+  // a distinct ID for new per-project edits so reload never promotes them.
+  return [project, 'actions', action === 'close' ? 'close-project' : action, instance].filter(Boolean).join('/')
 }
 
-// FreshBooks was the authored source when the two arrows became shared.
-export const legacyFreshBooksArrows = (['previous', 'next'] as const).map(action => ({
-  previousId: `freshbooks/actions/${action}`,
-  sharedId: actionKey(action, 'freshbooks'),
-}))
-
-export function actionTargets(projects: MosaicProject[]) {
-  const common = [
-    'mode-system',
-    'mode-light',
-    'mode-dark',
-    'choose-system',
-    'choose-light',
-    'choose-dark',
-    'settings',
-  ] as const
-  const catalog = new Map<string, { id: string; source: string; face: ButtonFace; label: string }>()
-  function register(actions: readonly ActionId[], project?: MosaicProject) {
-    for (const action of actions) {
-      const id = actionKey(action, project?.id)
-      if (catalog.has(id)) continue
-      const audience = project && sharedViewerActions.has(action) ? 'All project viewers' : project?.title ?? 'Homepage'
-      const [source] = actionDefaults[action]
-      catalog.set(id, {
-        id,
-        source,
-        face: actionFace(action),
-        label: audience + ' · ' + source,
-      })
-    }
-  }
-  register(common)
-  for (const project of projects) {
-    register([
-      ...common,
-      ...(project.media.some(media => !media.video) ? (['close-image'] as const) : []),
-      'close',
-      'back-to-start',
-      ...(project.media.length > 1 || project.media.some(media => media.comparison || media.annotations?.slide?.length)
-        ? (['next-detail'] as const) : []),
-      ...(project.media.length > 1 ? (['previous', 'next'] as const) : []),
-      ...(project.media.some(media => media.video) ? (['play', 'pause', 'replay'] as const) : []),
-      ...(project.media.some(media => media.comparison) ? (['retry'] as const) : []),
-    ], project)
-  }
-  return Array.from(catalog.values())
-}
+export const slideActions = new Set<ActionId>([
+  'next', 'previous', 'play', 'pause', 'replay', 'retry', 'close-image',
+])

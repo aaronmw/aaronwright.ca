@@ -4,9 +4,15 @@ import { comparisonBlurb, type comparisonState } from './comparison'
 import type { ComparisonState, MosaicMedia, MosaicProject } from './types'
 import type { MosaicViewerProps } from './useMosaicViewerTransition'
 
+export type ScrollingImageSlide = {
+  type: 'scrolling-image'
+  image: Pick<MosaicMedia, 'src' | 'alt' | 'width' | 'height'>
+}
+
 declare module 'yet-another-react-lightbox' {
   interface SlideTypes {
     comparison: { type: 'comparison' }
+    'scrolling-image': ScrollingImageSlide
   }
 }
 
@@ -51,39 +57,37 @@ export function projectViewerSlides(
   originPoster?: string | null,
 ): Slide[] {
   return project.media.map((media, mediaIndex) => {
-    // The comparison owns its pointer gestures. Only ordinary images get Zoom.
+    // Custom slides own their gestures. Only ordinary images get Zoom.
     if (media.comparison) return { type: 'comparison' }
-    return media.video
-      ? {
-          type: 'video',
-          width: media.width,
-          height: media.height,
-          poster:
-            mediaIndex === 0 ? (originPoster ?? media.poster) : media.poster,
-          sources:
-            mediaIndex === index
-              ? [
-                  {
-                    src: media.src,
-                    type: /\.webm(?:$|[?#])/i.test(media.src)
-                      ? 'video/webm'
-                      : 'video/mp4',
-                  },
-                ]
-              : [],
-          autoPlay: mediaIndex === index && playing,
-          muted: true,
-          playsInline: true,
-          controls: false,
-          loop: false,
-          preload: 'none',
-        }
-      : {
-          src: media.src,
-          alt: media.alt,
-          width: media.width,
-          height: media.height,
-        }
+    if (!media.video) {
+      const { src, alt, width, height } = media
+      const image = { src, alt, width, height }
+      return media.imageLayout === 'scroll' ? { type: 'scrolling-image', image } : image
+    }
+    return {
+      type: 'video',
+      width: media.width,
+      height: media.height,
+      poster:
+        mediaIndex === 0 ? (originPoster ?? media.poster) : media.poster,
+      sources:
+        mediaIndex === index
+          ? [
+              {
+                src: media.src,
+                type: /\.webm(?:$|[?#])/i.test(media.src)
+                  ? 'video/webm'
+                  : 'video/mp4',
+              },
+            ]
+          : [],
+      autoPlay: mediaIndex === index && playing,
+      muted: true,
+      playsInline: true,
+      controls: false,
+      loop: false,
+      preload: 'none',
+    }
   })
 }
 

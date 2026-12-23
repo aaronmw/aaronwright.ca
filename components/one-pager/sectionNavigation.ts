@@ -6,16 +6,16 @@ export const sectionNavigationProps = {
 } as const
 
 /** Prefer the section at the reading position. In a gap, use the largest visible section. */
-export function visibleSectionIndex(bounds: { top: number; bottom: number }[], height: number) {
-  const centre = height / 2
+export function visibleSectionIndex(bounds: { top: number; bottom: number }[], height: number, inset = 0) {
+  const centre = (height + inset) / 2
   const centered = bounds.findIndex(({ top, bottom }) => top <= centre && bottom >= centre && bottom > top)
   if (centered >= 0) return centered
   let best = -1
   let mostVisible = -1
   let nearest = Infinity
   bounds.forEach(({ top, bottom }, index) => {
-    const visible = Math.max(0, Math.min(bottom, height) - Math.max(top, 0))
-    const distance = Math.abs((top + bottom - height) / 2)
+    const visible = Math.max(0, Math.min(bottom, height) - Math.max(top, inset))
+    const distance = Math.abs((top + bottom) / 2 - centre)
     if (visible > mostVisible || (visible === mostVisible && distance < nearest)) {
       best = index
       mostVisible = visible
@@ -33,28 +33,50 @@ export function observeSectionNavigation(main: HTMLElement) {
   let current: HTMLElement | null = null
   let frame = 0
 
-  function select(section: HTMLElement) {
+  function select(section: HTMLElement, block: ScrollLogicalPosition = 'center') {
     current = section
     win.cancelAnimationFrame(frame)
     frame = win.requestAnimationFrame(() => {
       if (current !== section || !section.contains(doc.activeElement) || main.closest('[inert]')) return
-      const target = section.querySelector<HTMLElement>('[data-gallery-slot]') ?? section
-      target.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'auto' })
+      section.scrollIntoView({ block, inline: 'nearest', behavior: 'auto' })
     })
   }
 
   function forget() {
     current = null
   }
+  function readingInset() {
+    // The category links share the identity row in short landscape windows.
+    const pinned = main.querySelector('[data-project-nav-slot][data-stuck]')
+    return Math.max(
+      pinned?.querySelector('[data-one-pager-compact-bar]')?.getBoundingClientRect().bottom ?? 0,
+      pinned?.querySelector('nav')?.getBoundingClientRect().bottom ?? 0,
+    )
+  }
   main.addEventListener('focusin', event => {
     forget()
     const target = event.target
-    if (!(target instanceof HTMLElement) || !target.matches(':focus-visible')) return
+    if (!(target instanceof HTMLElement)) return
+    // After a modal closes, WebKit can focus the fragment without scrolling.
+    // Its scroll margin already puts the first project below the sticky header.
+    if (target.matches('[data-project-group-anchor]')) return select(target, 'start')
+    if (!target.matches(':focus-visible')) return
     if (target.matches(sectionSelector)) select(target)
     else if (target.matches('button[data-mosaic-project]')) {
       const section = target.closest<HTMLElement>(sectionSelector)
       if (section) select(section)
     }
+  }, { signal })
+  // WebKit can also stop a fragment scroll partway through after a modal
+  // closes. Correct it once, only while the original fragment still has focus.
+  doc.addEventListener('scrollend', () => {
+    const anchor = current
+    if (!anchor?.matches('[data-project-group-anchor]:target') || anchor !== doc.activeElement) return
+    forget()
+    if (main.closest('[inert]')) return
+    const { top } = anchor.getBoundingClientRect()
+    if (top < readingInset() || top >= win.innerHeight)
+      anchor.scrollIntoView({ block: 'start', inline: 'nearest', behavior: 'instant' })
   }, { signal })
   // Manual scrolling can leave DOM focus on a project that's now far offscreen.
   win.addEventListener('wheel', forget, { passive: true, signal })
@@ -73,7 +95,7 @@ export function observeSectionNavigation(main: HTMLElement) {
     const sections = Array.from(main.querySelectorAll<HTMLElement>(sectionSelector))
     const index = current?.contains(target) ? sections.indexOf(current) : -1
     const next = index < 0
-      ? visibleSectionIndex(sections.map(section => section.getBoundingClientRect()), win.innerHeight)
+      ? visibleSectionIndex(sections.map(section => section.getBoundingClientRect()), win.innerHeight, readingInset())
       : index + (event.key === 'ArrowDown' ? 1 : -1)
     event.preventDefault()
     const section = sections[next]

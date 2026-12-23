@@ -28,6 +28,7 @@ export function captureVideoCanvas(
     canvas.height = source === video ? video.videoHeight : source.height
     const context = canvas.getContext('2d')
     if (!context) return null
+    if (video.style.filter) context.filter = video.style.filter
     context.drawImage(source, 0, 0)
     return canvas
   } catch {
@@ -57,7 +58,7 @@ export function captureMosaicOrigin(
       tile: tile.getBoundingClientRect().toJSON(),
       media: (media ?? tile).getBoundingClientRect().toJSON(),
     }),
-    poster: fallback,
+    poster: tile.querySelector<HTMLImageElement>('img[data-media-preview]')?.currentSrc || fallback,
     ...(frame ? { frame } : {}),
     ...(frame && Number.isFinite(videoTime) ? { videoTime } : {}),
   }

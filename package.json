@@ -34,7 +34,7 @@
     "yet-another-react-lightbox": "3.32.2"
   },
   "devDependencies": {
-    "@aaronmw/dev-panel": "file:.local-packages/53d3ec34a9cc/aaronmw-dev-panel-0.10.0.tgz",
+    "@aaronmw/dev-panel": "file:.local-packages/7db996ce3152/aaronmw-dev-panel-0.10.0.tgz",
     "@playwright/test": "^1.64.1",
     "@tailwindcss/forms": "^0.5.11",
     "@tailwindcss/typography": "^0.5.20",
@@ -47,8 +47,12 @@
     "postcss": "^8.5.30",
     "prettier": "^3.9.10",
     "prettier-plugin-tailwindcss": "^0.8.1",
+    "remark-parse": "^11.0.0",
+    "remark-rehype": "^11.1.2",
     "tailwindcss": "^4.3.3",
     "typescript": "^6.0.3",
+    "unified": "^11.0.5",
+    "unist-util-visit": "^5.1.0",
     "vitest": "^4.1.12"
   }
 }

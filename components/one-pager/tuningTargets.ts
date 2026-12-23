@@ -1,7 +1,9 @@
 import { useCallback, useContext } from 'react'
+import { getPanelSurface } from '@aaronmw/dev-panel'
 import { PageCopyContext } from './PageCopy'
 
 export const heroTarget = 'intro.hero'
+export const avatarTarget = 'intro.avatar'
 export const introHeadlineTarget = 'intro.headline'
 export const biographySectionTarget = 'intro.biography'
 export const projectsHeadingTarget = 'projects.heading'
@@ -13,7 +15,7 @@ export const annotationTarget = (project: string, media: string, scope: string, 
 
 /** The package portals the page controls outside the portfolio panel. */
 export function isTuningPopupTarget(target: EventTarget | null) {
-  return target instanceof Element && target.closest('.dp-tuning-overlay') !== null
+  return process.env.NODE_ENV !== 'production' && getPanelSurface(target) === 'tune'
 }
 
 /** The dev package binds to the existing element, including each rendering of a project title. */

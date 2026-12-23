@@ -18,10 +18,14 @@ export type ComparisonHover = {
 }
 
 export type ComparisonImage = {
+  /** The authored screenshot can have a different source URL in a comparison. */
+  id?: string
   src: string
   alt: string
   width: number
   height: number
+  /** Pin this many source pixels to the bottom when the empty band above can span the height difference. */
+  footerHeight?: number
 }
 
 export type ComparisonPair = {
@@ -43,7 +47,25 @@ export function clipComparisonSide(
   ctx.clip()
 }
 
-/** Width-normalized images retain every pixel, with white below the shorter one. */
+/** Mirror the image layer's bottom-aligned backing and top-aligned body on canvas. */
+export function drawComparisonImage(
+  ctx: CanvasRenderingContext2D,
+  image: HTMLImageElement,
+  width: number,
+  height: number,
+  imageHeight = (image.naturalHeight * width) / image.naturalWidth,
+) {
+  const footer = Number(image.dataset?.footerHeight)
+  if (!footer || imageHeight >= height) {
+    ctx.drawImage(image, 0, 0, width, imageHeight)
+    return
+  }
+  const body = image.naturalHeight - footer
+  ctx.drawImage(image, 0, height - imageHeight, width, imageHeight)
+  ctx.drawImage(image, 0, 0, image.naturalWidth, body, 0, 0, width, imageHeight * body / image.naturalHeight)
+}
+
+/** Width-normalized images reserve the full height of the taller side. */
 export function comparisonFrame(pair: ComparisonPair) {
   const width = Math.max(pair.before.width, pair.after.width)
   return {

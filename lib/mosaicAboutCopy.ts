@@ -1,11 +1,15 @@
 import { transformPortfolioMarkdown } from './portfolioMarkdown'
 
 export const biographySource = `
-I’m hooked on turning ideas into working software and building tools that help others do the same. I love a good, candid critique—giving it, getting it, and making the work better together as only a strong team can. At **FreshBooks**, **Loopio**, and **Informal Systems** I worked on product designs and the systems behind them.
+I've been creatively solving problems for as long as I can remember. I was even dabbling in architecture as a preschooler, building countless, ever more elaborate dwellings for Muffin, the family cat.
 
-I’ve built shared React component libraries and taught interaction design for the **York/Sheridan School of Design** in Toronto. I’ve also spent countless hours designing and building my own pet projects, ranging from tools to toys both digital and tangible.
+Later, I monopolized the family PC for hours at a time learning (mostly via trial and error) the ins and outs of HTML, CSS, JavaScript, and then PHP and MySQL. Each new technology was like unlocking a new superpower for building even cooler stuff.
 
-My adoption of AI tools has made me quicker and afforded for much more rapid experimentation. Suffice to say, I’m *very excited* for the future of human-computer interaction design.
+I moved on to React, Next.js, Node.js, Tailwind CSS, and more. I've mentored dozens of designers and developers. I also spent a few years back at my alma mater in Toronto, teaching Interaction Design in the **York/Sheridan Joint Program in Design**.
+
+Today, I delight in turning problems and ideas into working software and building tools that help others do the same. I've spent much of my career helping designers and developers work better together. At **FreshBooks**, **Loopio**, and **Informal Systems**, I led the creation, adoption, and support of their respective design systems.
+
+**I'm currently searching for my next opportunity.** If you're looking for someone to lead a design team, shape a product's design direction, or get hands-on with implementation, please [reach out](mailto:aaron@aaronwright.ca)!
 `.trim()
 
 export const mosaicAboutCopy = {

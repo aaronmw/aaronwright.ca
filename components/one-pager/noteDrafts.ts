@@ -1,5 +1,4 @@
 import type { CopySource } from '@aaronmw/dev-panel/element-tuning'
-import { actionTargets, legacyFreshBooksArrows } from '../portfolio/presentation/actionFaces'
 import type { PanelReadiness } from '@aaronmw/dev-panel'
 import { createCopyDraftStore, type CopyDrafts } from '@aaronmw/dev-panel/editable-copy'
 import { comparisonSides } from '../mosaic/comparison'
@@ -8,16 +7,18 @@ import { projectSlideNotes, slideTitleSource } from '../mosaic/projectSlides'
 import type { ComparisonState, MosaicProject } from '../mosaic/types'
 
 import { introHeadline, joinIntroLines } from './introCopy'
+import mergedCopyDrafts from './mergedCopyDrafts.json'
 import { biographySource } from '@/lib/mosaicAboutCopy'
 import { metadataText } from '@/lib/siteMetadata'
-import { pageCopy, pageCopyKey, projectLinkKey, projectLinkTemplate, type PageCopyField } from './pageCopyFields'
-import { onePagerGroups } from './projects'
+import { pageCopy, pageCopyKey } from './pageCopyFields'
+import { onePagerGroups, type OnePagerGroup, type ProjectOrder } from './projects'
+import { removeSavedOverrides } from './propertyReset'
 
-const prefix = 'portfolio.one-pager.notes-text.v1/'
+export const copyStoragePrefix = 'portfolio.one-pager.notes-text.v1/'
 const legacyKey = 'portfolio.one-pager.comparison-blurbs.v1'
 export const introDraftKey = 'intro/markdown'
 export const biographyDraftKey = 'intro/biography'
-const pageFields = Object.keys(pageCopy) as PageCopyField[]
+const pageFields = ['name', 'role', 'projectsHeading', 'viewed'] as const
 type NoteField = 'markdown' | ComparisonState
 type SlidePatch = Partial<Record<NoteField, string>> & {
   title?: string
@@ -26,14 +27,12 @@ type SlidePatch = Partial<Record<NoteField, string>> & {
 type ProjectPatch = {
   title?: string
   summary?: string
-  linkLabel?: string
   slides?: Record<string, SlidePatch>
 }
 export type NoteChanges = {
-  actions?: Record<string, string>
   intro?: { headline?: string; biography?: string }
-  page?: Partial<typeof pageCopy>
-  groups?: Record<string, { title: string }>
+  page?: Partial<Pick<typeof pageCopy, typeof pageFields[number]>>
+  groups?: Record<string, { title?: string; projectOrder?: string[] }>
   projects?: Record<string, ProjectPatch>
 }
 
@@ -75,13 +74,10 @@ export function createNoteDraftStore(
           media,
           field === 'markdown' ? 'midpoint' : field,
         )
-        const image =
-          field === 'markdown' && media.description
-            ? media.src
-            : field === 'before' || field === 'after'
-              ? media.comparison?.[field].src
-              : undefined
-        const source = (image && descriptions[image]) ?? published
+        const screenshotId = field === 'before' || field === 'after'
+          ? media.comparison?.[field].id
+          : media.id
+        const source = (screenshotId && descriptions[screenshotId]) ?? published
         return {
           projectId: project.id,
           slideId: media.id,
@@ -107,33 +103,33 @@ export function createNoteDraftStore(
     }),
   )
   const byKey = new Map(notes.map(note => [note.key, note]))
-  const sources = new Map(notes.map(note => [note.key, note.source]))
-  for (const title of titles) sources.set(title.key, title.source)
+  // Only Markdown previews use the glossary. Drawer titles and controls are plain text.
+  const publishedMarkdown = new Map(notes.map(note => [note.key, note.published]))
   for (const project of projects) {
-    if (project.url) sources.set(projectLinkKey(project.id), projectLinkTemplate)
-    sources.set(captionKey(project.id, 'title'), project.title)
-    sources.set(captionKey(project.id, 'summary'), project.summary)
+    publishedMarkdown.set(captionKey(project.id, 'title'), project.title)
+    publishedMarkdown.set(captionKey(project.id, 'summary'), project.summary)
   }
   for (const group of onePagerGroups)
-    sources.set(captionKey(group.id, 'category'), group.title)
-  sources.set(introDraftKey, introHeadline)
-  sources.set(biographyDraftKey, biographySource)
+    publishedMarkdown.set(captionKey(group.id, 'category'), group.title)
+  publishedMarkdown.set(introDraftKey, introHeadline)
+  publishedMarkdown.set(biographyDraftKey, biographySource)
+
+  const sources = new Map(publishedMarkdown)
+  for (const note of notes) sources.set(note.key, note.source)
+  for (const title of titles) sources.set(title.key, title.source)
   for (const field of pageFields) sources.set(pageCopyKey(field), pageCopy[field])
-  const actions = actionTargets(projects)
-  for (const { id, source } of actions) sources.set(id, source)
-  const oldHeadlineKey = prefix + 'intro/headline'
-  const oldPurposeKey = prefix + 'intro/purpose'
+  const oldHeadlineKey = copyStoragePrefix + 'intro/headline'
+  const oldPurposeKey = copyStoragePrefix + 'intro/purpose'
+  const legacyStorageKeys = [
+    legacyKey, oldHeadlineKey, oldPurposeKey,
+  ]
   const drafts = createCopyDraftStore({
     readiness,
     sources,
-    storagePrefix: prefix,
-    legacyStorageKeys: [legacyKey, oldHeadlineKey, oldPurposeKey],
+    storagePrefix: copyStoragePrefix,
+    legacyStorageKeys,
     readLegacy() {
       const values: Record<string, string> = {}
-      for (const { previousId, sharedId } of legacyFreshBooksArrows) {
-        const label = storedText(localStorage.getItem(prefix + previousId))
-        if (label !== undefined) values[sharedId] = label
-      }
       const comparisons = readComparisonDrafts(localStorage.getItem(legacyKey))
       for (const note of notes) {
         if (!note.legacyComparison || note.field === 'markdown') continue
@@ -149,11 +145,40 @@ export function createNoteDraftStore(
   })
   return {
     ...drafts,
-    projectGroups(drafts: CopyDrafts) {
-      return onePagerGroups.map(group => {
-        const title = drafts[captionKey(group.id, 'category')]
-        return title === undefined ? group : { ...group, title: metadataText(title) || group.title }
-      })
+    publishedMarkdown,
+    resetAll() {
+      // Remove the old imports first so a reset cannot restore earlier copy.
+      removeSavedOverrides(legacyStorageKeys)
+      drafts.resetAll()
+    },
+    retireMergedDrafts() {
+      // The proofread sources differ from the December export. Archive only
+      // exact matches once, so future edits (even a deliberate revert) win.
+      const archive = 'portfolio.one-pager.merged-copy.2026-12-16'
+      const snapshot = drafts.getSnapshot()
+      const merged = Object.entries(mergedCopyDrafts).filter(([key, text]) => snapshot[key] === text)
+      try {
+        if (localStorage.getItem(archive) !== null) return
+        localStorage.setItem(archive, JSON.stringify(Object.fromEntries(merged)))
+        for (const [key, text] of merged) {
+          // Another tab may have edited this field since the snapshot.
+          if (storedText(localStorage.getItem(copyStoragePrefix + key)) === text)
+            drafts.change(key, sources.get(key)!)
+        }
+      } catch {
+        // Leave drafts alone when the browser cannot save the backup.
+      }
+    },
+    projectGroups(drafts: CopyDrafts, order: ProjectOrder = {}): OnePagerGroup[] {
+      return onePagerGroups.map(group => ({
+        ...group,
+        title: metadataText(drafts[captionKey(group.id, 'category')] ?? '') || group.title,
+        projects: order[group.id] ?? group.projects,
+      }))
+    },
+    projectTitle(id: string, drafts: CopyDrafts) {
+      const key = captionKey(id, 'title')
+      return metadataText(drafts[key] ?? '') || publishedMarkdown.get(key) || id
     },
     labelSource(id: string): CopySource | undefined {
       const authored = sources.get(id)
@@ -170,8 +195,6 @@ export function createNoteDraftStore(
     changes(drafts: CopyDrafts): NoteChanges {
       const changed: Record<string, ProjectPatch> = {}
       for (const { id } of projects) {
-        const linkLabel = drafts[projectLinkKey(id)]
-        if (linkLabel !== undefined) (changed[id] ??= {}).linkLabel = linkLabel
         for (const field of ['title', 'summary'] as const) {
           const value = drafts[captionKey(id, field)]
           if (value !== undefined) (changed[id] ??= {})[field] = value
@@ -193,10 +216,9 @@ export function createNoteDraftStore(
         if (phase) (slide.phaseTitles ??= {})[phase] = title
         else slide.title = title
       }
-      const labels = Object.fromEntries(actions.filter(({ id }) => drafts[id] !== undefined).map(({ id }) => [id, drafts[id]]))
       const headline = drafts[introDraftKey]
       const biography = drafts[biographyDraftKey]
-      const page: Partial<typeof pageCopy> = {}
+      const page: Partial<Pick<typeof pageCopy, typeof pageFields[number]>> = {}
       for (const field of pageFields) {
         const value = drafts[pageCopyKey(field)]
         if (value !== undefined) page[field] = value
@@ -207,7 +229,6 @@ export function createNoteDraftStore(
         if (title !== undefined) groups[id] = { title }
       }
       return {
-        ...(Object.keys(labels).length && { actions: labels }),
         ...((headline !== undefined || biography !== undefined) && {
           intro: {
             ...(headline !== undefined && { headline }),

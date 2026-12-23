@@ -1,5 +1,8 @@
 import { cn } from '@/lib/cn'
+import { createPortal } from 'react-dom'
+import type { PreviewSlot } from './devPanelFields'
 import {
+  useCallback,
   useEffect,
   useEffectEvent,
   useId,
@@ -20,6 +23,7 @@ import gallery from '../gallery/Gallery.module.css'
 import styles from './CardVideoEditor.module.css'
 
 export function CardFramingPreview({
+  previewSlot,
   project,
   preview,
   composition,
@@ -28,6 +32,7 @@ export function CardFramingPreview({
   change,
   loop,
 }: {
+  previewSlot?: PreviewSlot
   project: MosaicProject
   preview: NonNullable<MosaicVideoProps['preview']>
   composition: MosaicComposition
@@ -45,6 +50,11 @@ export function CardFramingPreview({
     composition: MosaicComposition
   } | null>(null)
   const help = useId()
+  const mountSlot = useCallback((node: HTMLDivElement | null) => {
+    if (!node || !previewSlot) return
+    node.append(previewSlot.slot)
+    return () => previewSlot.slot.remove()
+  }, [previewSlot])
   const media = project.media[0]
   const ratio = media.width / media.height
 
@@ -106,9 +116,9 @@ export function CardFramingPreview({
     event.stopPropagation()
   }
 
-  return (
+  const card = (
     <>
-      <div className={`dp-custom ${styles.previewBox} grid justify-items-center`}>
+      <div className={cn(styles.previewBox, 'grid justify-items-center')}>
         <div
           className={cn(gallery.slot, 'relative flex-none snap-center')}
           data-sizing="square"
@@ -168,6 +178,15 @@ export function CardFramingPreview({
       >
         Drag or use the arrow keys to pan. Use plus and minus to zoom.
       </span>
+    </>
+  )
+  return (
+    <>
+      {previewSlot ? (
+        <div className="dp-custom" ref={mountSlot}>
+          {createPortal(card, previewSlot.host)}
+        </div>
+      ) : card}
       <label className="dp-row dp-number">
         Zoom
         <input

@@ -24,8 +24,8 @@ const mediaDimensions: Record<string, { width: number; height: number }> = {
     height: 976,
   },
   '/portfolio/loopio-case-study/loopui-documentation-platform.png': {
-    width: 2560,
-    height: 1800,
+    width: 1400,
+    height: 6670,
   },
   '/portfolio/mosaic/loopio-before-after.mp4': {
     width: 1920,
@@ -100,15 +100,15 @@ const posters: Record<string, string> = {
 const projectSummaries: Record<string, string> = {
   'about-me': 'I design and build interfaces to empower and delight humans.',
   'loopio':
-    'A product redesign and shared component system for teams responding to proposals.',
+    'I led the redesign and internal rollout of the all-new Loopio RFP Response Platform.',
   'freshbooks':
-    'I contributed many of the foundational principles and patterns of the New FreshBooks.',
+    'I was asked to help redesign one of the most popular and well-loved accounting platforms for small businesses.',
   'aarons-toolbox':
-    'My personal toolbox of Figma plugins to help speed up the more tedious parts of design. ',
+    "My Figma plugins have tens of thousands of users. This latest release is a designer's multitool, bringing together much-improved versions of some of my classics alongside a few new tricks.",
   'informal-systems':
-    'I built a small network of Contentful-powered websites for Informal Systems.',
+    'I built a network of Contentful-powered websites for Informal Systems and their many internal project teams.',
   'nextphrase-dot-app':
-    "A game I've built at least five times now, each to learn some new platform or tech.",
+    "I loved a version of this party game so much that I had to build my own so I'd always have it in my pocket.",
 }
 
 const projectLongSummaries: Record<string, string> = {
@@ -117,11 +117,11 @@ const projectLongSummaries: Record<string, string> = {
   'loopio':
     "The Loopio product was in dire need of a re-imagining as its founder-built prototype was starting to show its age and limitations as the company pitched larger and larger organizations. I partnered with Thomas Cheng to re-imagine the product with all we'd learned from years of customer feedback and internal conversations, and we built a prototype that was so well-received, the entire org pivoted to get it production-ready and in the hands of begging customers. Then, I owned the building and socialization of the design system and its rich documentation with examples and live code snippets to help developers ramp-up to the new architecture.",
   'aarons-toolbox':
-    "I've built a handful of FIgma plugins over the years, some with tens of thousands of users. Figma's been my design tool of choice since its beta days, and it's been really satisfying to share my tools with the community of other designers to help others save time and avoid tedium, too.",
+    "I've built a handful of FIgma plugins over the years, some with tens of thousands of users. Figma's been my design tool of choice since its beta days, and it's been really satisfying to share my tools with the community of other designers to help others save time and avoid tedium, too.\n\nSome Toolbox utilities automate repetitive tasks; others simplify workflows that are technically possible but needlessly tedious. Each began with a problem I encountered often enough that solving it once was worth turning into a tool.",
   'informal-systems':
-    'I built numerous web properties for Informal Systems and a number of its internal project teams. All of them consumed the Contentful API, upon which I built a hover-to-edit workflow to enable non-developers across the organization to maintain the content while I retained control over presentation.',
+    "I built numerous web properties for Informal Systems and a number of its internal project teams.\n\nAll of them consumed the Contentful API, upon which I built a hover-to-edit workflow to enable non-developers across the organization to maintain the content while I retained control over presentation.",
   'nextphrase-dot-app':
-    'I’ve built this game at least five times now. I’ve built it with different themes, different mechanics, and on different technologies. Now it’s just a simple PWA because it’s the most accessible: just visit [NextPhrase.app](https://nextphrase.app) and add it to your home screen for the best experience.',
+    "I’ve built and re-built this game at least five times now. I’ve built it with different themes, different mechanics, and on different technologies.\n\nToday, it’s a simple PWA because it’s the most accessible: just visit [NextPhrase.app](https://nextphrase.app) and add it to your home screen for the best experience. Instructions are included.",
 }
 
 const projectUrls: Record<string, string> = {
@@ -318,6 +318,7 @@ export function toMosaicMedia(screenshot: PortfolioScreenshot): MosaicMedia {
     src: screenshot.src,
     alt: screenshot.alt,
     title: screenshot.title,
+    imageLayout: screenshot.imageLayout,
     clip: screenshot.clip,
     ...dimensions,
     video: isVideoScreenshot(screenshot),
@@ -329,15 +330,16 @@ export function toMosaicMedia(screenshot: PortfolioScreenshot): MosaicMedia {
 const cyclesProject: MosaicProject = {
   id: 'cycles-dot-money',
   slug: 'cycles-dot-money',
-  title: 'Cycles',
+  title: 'Cycles.money',
   url: 'https://cycles.money',
   summary:
-    "I worked with Informal's marketing designer to bring this site's scroll-driven animation to life.",
+    'I brought a static illustration to life in this brief, scroll-driven history of clearing houses.',
   longSummary:
-    'The first major challenge we had marketing Cycles was helping people understand what it even is. I suggested we tell a story with scroll-driven animations to guide users through the history of the problem, how it manifests today, and where our solution comes in.',
+    "The first major challenge we had with Cycles' marketing was getting people to understand what it is.\n\nI suggested we tell a story with scroll-driven animations to guide users through the history of the problem, how it manifests today, and where our solution comes in.\n\nIllustrations by Joann Sun. Animated with [GSAP](https://gsap.com).",
   media: [
     {
       id: 'cycles-scrollthrough',
+      title: 'A History of Clearing Houses',
       slug: 'scrollthrough',
       src: '/portfolio/cycles-dot-money/scrollthrough.mp4',
       poster: '/portfolio/cycles-dot-money/poster.png',
@@ -367,15 +369,17 @@ const cyclesProject: MosaicProject = {
 const ageProject: MosaicProject = {
   id: 'age-dot-fund',
   slug: 'age-dot-fund',
-  title: 'AGE',
+  title: 'AGE.fund',
   url: 'https://age.fund',
   summary:
-    'I designed and built the AGE.fund website alongside the founders to communicate their unique value.',
-  longSummary:
-    'The AGE.fund founders approached me with a freelance opportunity to help them communicate and present the unique value of their new digital-asset-specific fund.',
+    'I designed and built the website for AGE: an early stage, digital asset fund.',
+  longSummary: `The AGE.fund founders approached me with an opportunity to help them communicate and present the unique value of their new digital-asset-specific fund.
+
+Built atop Contentful's headless CMS, they were able to edit content and publish directly from their private staging instances of the website where text was editable.`,
   media: [
     {
       id: 'age-scrollthrough',
+      title: 'Digital whatnow?',
       slug: 'scrollthrough',
       src: '/portfolio/age-dot-fund/scrollthrough.mp4',
       poster: '/portfolio/age-dot-fund/poster.webp',
@@ -414,12 +418,21 @@ const radioProject: MosaicProject = {
   slug: 'radio-app',
   title: 'Radio App',
   url: 'https://old-timey-radio-app.netlify.app',
-  summary: 'The radio in my car sounded terrible, so I made my own.',
-  longSummary:
-    'Turns out, radio stations all publish their own streams. And there are free catalogues of those streams. I only wanted local stations, so my radio app geo-locates the user first then loads local stations in the background. Also features a simulated LCD screen with slow-dimming pixels, because why not?',
+  summary: 'The radio reception in my car sounds terrible up here in the mountains. So, I made my own hi-fi Wi-Fi radio app.',
+  longSummary: `In my car, radio broadcast fidelity is no better than you'd expect for a small town nestled in the Canadian Rockies (Canmore, Alberta). We do, however, have satellite internet access.
+
+Turns out, plenty of radio stations publish their own web audio streams. Bonus: [Radio Browser](https://www.radio-browser.info/) maintains a free, community-driven catalogue of them, and [ISED Canada](https://ised-isde.canada.ca/site/spectrum-management-system/en/broadcasting-services/download-broadcasting-data-files) publishes the frequencies and transmitter locations of Canadian radio stations.
+
+With the hard parts already served up on a platter, I built my own interface for surfing the Canadian airwaves from anywhere with Wi-Fi.`,
   media: [
     {
       id: 'radio-app-demo',
+      title: 'Version One: Old-Timey Radio',
+      description: `The first version of the app was shamelessly skeuomorphic, trying to blend old-timey radio dials with an LCD screen for luxuries like knowing the current station, artist, and song title.
+
+The "physical" dials worked nicely for local stations. Though once I expanded to the whole country, I quickly ran out of room around the dial.
+
+I've preserved the silly UI as a separate theme, but the "Modern" presentation has won the default slot for its clarity and utility.`,
       slug: 'demo',
       src: '/portfolio/radio-app/demo.mp4',
       poster: '/portfolio/radio-app/poster.webp',
@@ -470,12 +483,13 @@ const giftExchangesProject: MosaicProject = {
   slug: 'gift-exchanges',
   title: 'Gift Exchanges',
   url: 'https://gift-exchange-parties.netlify.app',
-  summary: 'I built my own "Secret Santa" app to scratch my own itch.',
+  summary: "My friends and family do little gift exchanges several times a year. The service we'd used for years kept getting worse and worse, so I made us our own.",
   longSummary:
     'Every year, both my family and close circle of friends organize a "Secret Santa" gift exchange, and every year we were forced to use less-than-great solutions. So this year, I built my own. It\'s powered by Supabase Realtime connections and authentication, and allows us to build and share wish lists, sends multi-channel notifications for updates and reminders, and more.',
   media: [
     {
       id: 'gift-exchanges-demo',
+      title: 'Overview',
       slug: 'demo',
       src: '/portfolio/gift-exchanges/demo.mp4',
       poster: '/portfolio/gift-exchanges/poster.webp',

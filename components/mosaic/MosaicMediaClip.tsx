@@ -1,7 +1,7 @@
 import { cn } from '@/lib/cn'
 import type { CSSProperties, ReactNode } from 'react'
 import type { MosaicMedia } from './types'
-import { mediaMask } from './mediaClip'
+import { mediaCover, mediaMask } from './mediaClip'
 import treatment from './mediaTreatment.module.css'
 
 /** Clip pixels only; preserve the viewer's layout, controls and hit targets. */
@@ -14,7 +14,7 @@ export function MosaicMediaClip({
 }) {
   return (
     <div
-      className={cn(treatment.clip, 'contents')}
+      className={cn(treatment.clip, mediaCover(clip) && treatment.cover, 'contents')}
       style={{ '--mosaic-media-mask': mediaMask(clip) } as CSSProperties}
     >
       {children}

@@ -6,8 +6,12 @@
     var(--comparison-preview-before, 50%) + var(--comparison-preview-logo-offset, 0) * var(--comparison-control-size)
   );
   --comparison-handle-half: calc(var(--comparison-control-size) / 2);
-  background: white;
   color: #171717;
+}
+/* Keep the backing with the pixels when the viewer lifts out the image.
+   The divider and handle can then fade with the surrounding controls. */
+.surface {
+  background: white;
 }
 .openImage {
   inset: 0 0 auto;
@@ -78,7 +82,7 @@
   --fade: var(--comparison-divider-fade, 0px);
   inset-block: calc(0px - var(--fade));
   left: var(--comparison-before);
-  width: var(--logo-stroke-width, 9px);
+  width: var(--comparison-divider-width, var(--logo-stroke-width, 9px));
   transform: translateX(-50%) skewX(var(--comparison-skew, 0deg));
   mask-image: linear-gradient(
     to bottom,
@@ -184,21 +188,18 @@
 .range:disabled {
   cursor: default;
 }
+/* Keep the divider and its grab area clear of the error message and Retry. */
+.frame[data-comparison-state='error'] > :is(.controls, .divider) {
+  display: none;
+}
 .status button {
   width: auto;
-  --face-label-inset: 16px;
   min-height: var(--input-height);
   padding: 0;
   border: 0;
   color: var(--viewer-action-ink, var(--project-control-ink));
   background: var(--viewer-action-fill, var(--project-control-fill));
   cursor: pointer;
-}
-.loading {
-  width: 40%;
-  height: 12px;
-  border-radius: 6px;
-  background: #eee;
 }
 @media (forced-colors: active) {
   .handle,

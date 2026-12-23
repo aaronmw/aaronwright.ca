@@ -1,4 +1,5 @@
 type Preparation = { signal: AbortSignal; current: () => boolean }
+const visualWaitMs = 1500
 
 export async function prepareMosaicViewerVideo(
   video: HTMLVideoElement,
@@ -19,7 +20,7 @@ export async function prepareMosaicViewerVideo(
       signal?.addEventListener('abort', done, { once: true })
       video.addEventListener('loadedmetadata', done, { once: true })
       video.addEventListener('error', done, { once: true })
-      video.load()
+      if (video.networkState !== video.NETWORK_LOADING) video.load()
     })
   }
   if (!current() || signal.aborted) return
@@ -107,10 +108,17 @@ async function waitForVideoPixels(video: HTMLVideoElement, signal: AbortSignal) 
 
 export async function waitForMosaicViewerVisual(
   viewer: HTMLElement,
-  { signal, current, direct = false }: Preparation & { direct?: boolean },
+  { signal, current, direct = false, switching = false }: Preparation & {
+    direct?: boolean
+    switching?: boolean
+  },
 ) {
   // YARL can report entry before committing its measured slide or loaded-image state.
   if (!current() || signal.aborted) return
+  // Switches need a real image or poster like cold links, but a stalled
+  // download must not hold the outgoing snapshot over the whole document.
+  if (switching) signal = AbortSignal.any([signal, AbortSignal.timeout(visualWaitMs)])
+  const waitForPixels = direct || switching
   const visual = await new Promise<Element | undefined>(resolve => {
     const done = (element?: Element) => {
       clearTimeout(timer)
@@ -121,7 +129,7 @@ export async function waitForMosaicViewerVisual(
     const cancel = () => done()
     const check = () => {
       if (!current() || signal.aborted) return cancel()
-      if (direct && !viewer.querySelector('[data-project-details-dock]')) return
+      if (waitForPixels && !viewer.querySelector('[data-project-details-dock]')) return
       const slide = viewer.querySelector('.yarl__slide_current')
       const element = slide?.querySelector(
         '[data-image-comparison]:not([data-comparison-state="loading"]), img.yarl__slide_image:not(.yarl__slide_image_loading), video, .yarl__slide_error',
@@ -130,10 +138,10 @@ export async function waitForMosaicViewerVisual(
     }
     const observer = new MutationObserver(check)
     // A card transition has a held source to fall back on. A cold URL has none.
-    const timer = direct ? undefined : setTimeout(cancel, 1500)
+    const timer = waitForPixels ? undefined : setTimeout(cancel, visualWaitMs)
     signal.addEventListener('abort', cancel, { once: true })
     observer.observe(viewer, { childList: true, subtree: true, attributes: true })
     check()
   })
-  if (direct && visual instanceof HTMLVideoElement) await waitForVideoPixels(visual, signal)
+  if (waitForPixels && visual instanceof HTMLVideoElement) await waitForVideoPixels(visual, signal)
 }

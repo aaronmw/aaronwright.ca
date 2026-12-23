@@ -3,6 +3,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mosaicProjects } from '@/lib/mosaic'
 import { galleryProject } from '@/components/gallery/projects'
 import { MosaicSlideNavigation } from '@/components/mosaic/MosaicSlideNavigation'
+import { detailReadingOrder } from '@/components/one-pager/detailReadingOrder'
+import { LoadingSlideNavigation } from '@/components/mosaic/SlideNavigationLayout'
+import viewerStyles from '@/components/mosaic/MosaicViewer.module.css'
 import { thumbnailMarkerBox } from '@/components/mosaic/ActiveThumbnailMarker'
 import {
   createSlideClickGuard,
@@ -64,12 +67,16 @@ describe('Gallery project slides', () => {
     expect(list.comparison!.after.hover).toBeUndefined()
     expect(client.comparison!.after.hover).toBeUndefined()
     expect(expense.comparison!.after.hover).toBeUndefined()
-    for (const [slide, height] of [[invoice, 1080], [client, 1335], [expense, 1109]] as const) {
+    for (const [slide, height, subject] of [
+      [invoice, 1080, 'invoice'], [client, 1335, 'Client'], [expense, 1109, 'Expense'],
+    ] as const) {
       expect(slide).toMatchObject({ width: 1440, height })
       expect(slide.comparison!.before).toMatchObject({ width: 1440, height })
       expect(slide.comparison!.after).toMatchObject({ width: 1440, height: 1080 })
+      const preview = renderToStaticMarkup(<ImageComparison comparison={slide.comparison!} />)
+      expect(preview.includes('data-footer-height=')).toBe(slide === client || slide === expense)
       for (const side of ['before', 'after'] as const) {
-        expect(projectSlideNotes(project, slide, side)).toBe('')
+        expect(projectSlideNotes(project, slide, side)).toContain(subject)
       }
     }
     const pair = invoice.comparison!
@@ -139,12 +146,14 @@ describe('Gallery project slides', () => {
     )
     expect(markup).not.toContain('<video')
     expect(markup).not.toContain('<source')
-    expect(markup).toContain(toolbox.media[0].poster)
+    expect(markup).toContain(encodeURIComponent(toolbox.media[0].poster!))
+    expect(markup.match(/<img[^>]+srcSet=/gi)).toHaveLength(toolbox.media.length)
+    expect(markup.match(/data-media-placeholder/g)).toHaveLength(toolbox.media.length)
     expect(markup.match(/aria-label="Slide /g)).toHaveLength(6)
     expect(markup).toContain('aria-current="true"')
     expect(markup.match(/data-active-thumbnail-marker/g)).toHaveLength(1)
-    expect(markup).toMatch(/<button[^>]* disabled=""[^>]*aria-label="Previous slide"/)
-    expect(markup).toContain('aria-label="Next slide"')
+    expect(markup).toMatch(/<button[^>]* disabled=""[^>]*aria-label="Previous Slide"/)
+    expect(markup).toContain('aria-label="Next Slide"')
     expect(markup.match(/<button[^>]* disabled=""/g)).toHaveLength(1)
     const comparison = renderToStaticMarkup(
       <MosaicSlideNavigation
@@ -154,8 +163,8 @@ describe('Gallery project slides', () => {
         select={() => {}}
       />,
     )
-    expect(comparison).toContain('aria-label="Previous slide"')
-    expect(comparison).toMatch(/<button[^>]* disabled=""[^>]*aria-label="Next slide"/)
+    expect(comparison).toContain('aria-label="Previous Slide"')
+    expect(comparison).toMatch(/<button[^>]* disabled=""[^>]*aria-label="Next Slide"/)
     expect(comparison.match(/<button[^>]* disabled=""/g)).toHaveLength(1)
     expect(comparison).toContain('data-comparison-value="50"')
     expect(comparison).not.toContain('type="range"')
@@ -171,6 +180,27 @@ describe('Gallery project slides', () => {
       ),
     ).toBe('')
   })
+  it('uses the first and last reading stops for the filmstrip arrow boundaries', () => {
+    const media = [...loopio.media].reverse()
+    const stops = detailReadingOrder(media)
+    const strip = (position: number) => renderToStaticMarkup(
+      <MosaicSlideNavigation
+        media={media}
+        index={stops[position].slideIndex}
+        disabled={false}
+        reading={{ stops, position, navigate: () => {} }}
+        select={() => {}}
+      />,
+    )
+    const before = strip(stops.length - 2)
+    expect(before).not.toContain('disabled=""')
+    expect(before).toContain('aria-label="Next, The Results"')
+    expect(before).toMatch(/role="tooltip"[^>]*>Next Slide<\/span>/)
+    const after = strip(stops.length - 1)
+    expect(after).toContain('aria-label="Previous, The Challenge"')
+    expect(after).toMatch(/role="tooltip"[^>]*>Previous Slide<\/span>/)
+    expect(after).toMatch(/<button[^>]* disabled=""[^>]*aria-label="Next Slide"/)
+  })
   it('tracks both thumbnail edges through a partial swipe, its handoff, and its reversal', () => {
     const boxes = [{ left: 40, width: 80 }, { left: 140, width: 120 }, { left: 280, width: 60 }]
     const halfway = { left: 90, width: 100 }
@@ -179,6 +209,30 @@ describe('Gallery project slides', () => {
     expect(thumbnailMarkerBox(boxes, 0, -200, 800)).toEqual({ left: 65, width: 90 })
     expect(thumbnailMarkerBox(boxes, 0, 0, 800)).toEqual(boxes[0])
     expect(thumbnailMarkerBox(boxes, 2, 0, 800)).toEqual(boxes[2])
+  })
+  it('keeps the same thumbnail proportions through loading and zoom, with controls only in the live strip', () => {
+    const slides = { media: loopio.media, index: 1 }
+    const [comparison] = slides.media
+    const loading = renderToStaticMarkup(<LoadingSlideNavigation {...slides} />)
+    const renderStrip = (zoomed: boolean) => renderToStaticMarkup(
+      <MosaicSlideNavigation {...slides} disabled={false} zoomed={zoomed} select={() => {}} />,
+    )
+    const live = renderStrip(false)
+    const zoomed = renderStrip(true)
+    for (const markup of [loading, live, zoomed]) {
+      expect(markup).toContain('data-filmstrip=""')
+      expect(markup.match(/--thumbnail-ratio:[\d.]+/g)).toEqual([
+        `--thumbnail-ratio:${comparison.width / comparison.height}`,
+        `--thumbnail-ratio:${4 / 3}`,
+      ])
+      expect(markup.match(/data-cropped="true"/g)).toHaveLength(1)
+      expect(markup.match(/aria-current="true"/g)).toHaveLength(1)
+    }
+    expect(loading).toContain('inert=""')
+    expect(loading).not.toContain('<img')
+    expect(zoomed).toContain('inert=""')
+    expect(live).not.toContain('inert=""')
+    expect(live.split(viewerStyles.ghostButton)).toHaveLength(3)
   })
   it('renders the reusable comparison without Mosaic markup or viewer dependencies', () => {
     const markup = renderToStaticMarkup(
@@ -230,7 +284,9 @@ describe('gesture ownership', () => {
     initialValue = 50,
   ) {
     let captured: number | null = null
+    const page = Object.assign(new EventTarget(), { defaultView: new EventTarget(), hidden: false })
     const input = Object.assign(new EventTarget(), {
+      ownerDocument: page,
       disabled: false,
       min: String(min),
       max: String(max),
@@ -253,6 +309,7 @@ describe('gesture ownership', () => {
       })),
     })
     const change = vi.fn()
+    const onRelease = vi.fn()
     const controls = new EventTarget()
     const destroy = bindComparisonRange(
       input as unknown as HTMLInputElement,
@@ -261,23 +318,28 @@ describe('gesture ownership', () => {
       change,
       tilt,
       controls as unknown as HTMLElement,
+      undefined,
+      onRelease,
     )
     function pointer(
       type: string, x = 100, pointerType = 'touch',
       target = type === 'pointerdown' ? controls : input,
+      buttons = type === 'pointerdown' || type === 'pointermove' ? 1 : 0,
+      button = type === 'pointermove' ? -1 : 0,
     ) {
       const event = Object.assign(new Event(type, { cancelable: true }), {
         pointerId: 1,
         pointerType,
         clientX: x,
         clientY: 140,
-        button: 0,
+        buttons,
+        button,
         isPrimary: true,
       })
       target.dispatchEvent(event)
       return event
     }
-    return { input, frame, change, destroy, pointer }
+    return { input, page, frame, change, onRelease, destroy, pointer }
   }
   it('eases from the current split to a moving mouse, then tracks directly until release', () => {
     vi.useFakeTimers()
@@ -494,15 +556,69 @@ describe('gesture ownership', () => {
       destroy()
     }
   })
-  it.each(['pointercancel', 'lostpointercapture', 'unmount'])(
+  it.each([
+    ['pointerup', 110, 55],
+    ['pointercancel', 0, 81],
+    ['lostpointercapture', 0, 81],
+  ] as const)(
+    'requests a single snap when a mouse drag ends with %s',
+    (reason, x, expected) => {
+      const { pointer, onRelease, destroy } = fixture()
+      pointer('pointerdown', 100, 'mouse')
+      pointer('pointermove', 162, 'mouse')
+      pointer(reason, x, 'mouse')
+      pointer('lostpointercapture', 0, 'mouse')
+      pointer('pointerup', 0, 'mouse')
+      expect(onRelease).toHaveBeenCalledExactlyOnceWith(expected)
+      destroy()
+    },
+  )
+  it('snaps before a two-button drag opens the context menu, without waiting for hover', () => {
+    const { pointer, input, page, change, onRelease, destroy } = fixture()
+    pointer('pointerdown', 100, 'mouse')
+    pointer('pointermove', 162, 'mouse')
+    pointer('pointermove', 162, 'mouse', input, 3, 2)
+    expect(onRelease).toHaveBeenCalledExactlyOnceWith(81)
+    expect(page.dispatchEvent(new Event('contextmenu', { cancelable: true }))).toBe(true)
+    pointer('pointermove', 20, 'mouse', input, 2, 0)
+    pointer('pointerup', 20, 'mouse', input, 0, 2)
+    pointer('lostpointercapture', 20, 'mouse')
+    pointer('pointermove', 20, 'mouse', input, 0)
+    expect(change).toHaveBeenCalledExactlyOnceWith(81)
+    expect(onRelease).toHaveBeenCalledOnce()
+    destroy()
+  })
+  it.each(['contextmenu', 'blur', 'hidden', 'buttons released'])(
+    'settles an interrupted drag on %s even without a pointerup',
+    reason => {
+      const { pointer, input, page, onRelease, destroy } = fixture()
+      pointer('pointerdown', 100, 'mouse')
+      pointer('pointermove', 110, 'mouse')
+      if (reason === 'contextmenu') page.dispatchEvent(new Event('contextmenu'))
+      if (reason === 'blur') page.defaultView.dispatchEvent(new Event('blur'))
+      if (reason === 'hidden') {
+        page.hidden = true
+        page.dispatchEvent(new Event('visibilitychange'))
+      }
+      if (reason === 'buttons released') pointer('pointermove', 180, 'mouse', input, 0)
+      expect(onRelease).toHaveBeenCalledExactlyOnceWith(55)
+      expect(input.releasePointerCapture).toHaveBeenCalledOnce()
+      destroy()
+    },
+  )
+  it.each(['pointercancel', 'lostpointercapture', 'disabled', 'unmount'])(
     'releases ownership on %s without stale writes',
     reason => {
-      const { pointer, input, change, destroy } = fixture()
+      const { pointer, input, change, destroy, onRelease } = fixture()
       pointer('pointerdown')
       if (reason === 'unmount') destroy()
-      else pointer(reason)
+      else if (reason === 'disabled') {
+        input.disabled = true
+        pointer('lostpointercapture')
+      } else pointer(reason)
       pointer('pointermove', 160)
       expect(change).not.toHaveBeenCalled()
+      if (reason === 'unmount' || reason === 'disabled') expect(onRelease).not.toHaveBeenCalled()
       expect(input.releasePointerCapture).toHaveBeenCalledOnce()
       destroy()
     },

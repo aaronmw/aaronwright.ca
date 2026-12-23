@@ -14,11 +14,31 @@ export type MediaChanges = {
 
 /** Published media uses the same project and slide IDs as the panel export. */
 export const publishedMedia: MediaChanges = {
-  projects: { 'aarons-toolbox': { overlayIconTone: 'light' } },
+  projects: {
+    'aarons-toolbox': { overlayIconTone: 'light' },
+    'cycles-dot-money': { overlayIconTone: 'light' },
+    'nextphrase-dot-app': { overlayIconTone: 'light' },
+    'radio-app': { overlayIconTone: 'light' },
+    'gift-exchanges': { overlayIconTone: 'light' },
+    freshbooks: {
+      slideOrder: [
+        'freshbooks-comparison',
+        'freshbooks-shared-patterns',
+        'freshbooks-new-invoice',
+        'freshbooks-new-client',
+        'freshbooks-new-expense',
+      ],
+      slides: {
+        'freshbooks-new-invoice': {
+          cursorDemo: { x: 46, y: 46, delaySeconds: 1, holdSeconds: 1, replaySeconds: 5 },
+        },
+      },
+    },
+  },
 }
 
-/** Keep surviving IDs once and append slides added since the order was saved. */
-export function resolveSlideOrder(ids: string[], order: readonly string[]) {
+/** Keep surviving IDs once and append items added since the order was saved. */
+export function resolveIdOrder(ids: readonly string[], order: readonly string[]) {
   const remaining = new Set(ids)
   return order.filter(id => remaining.delete(id)).concat(Array.from(remaining))
 }
@@ -26,7 +46,7 @@ export function resolveSlideOrder(ids: string[], order: readonly string[]) {
 export function orderedMedia(project: MosaicProject, order?: string[]) {
   if (!order) return project.media
   const byId = new Map(project.media.map(slide => [slide.id, slide]))
-  return resolveSlideOrder(Array.from(byId.keys()), order).map(id => byId.get(id)!)
+  return resolveIdOrder(Array.from(byId.keys()), order).map(id => byId.get(id)!)
 }
 
 export function applyMediaChanges<T extends MosaicProject>(

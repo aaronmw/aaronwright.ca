@@ -1,20 +1,23 @@
-import { actionTargets, authoredFace, drawerFace, legacyFreshBooksArrows } from '../portfolio/presentation/actionFaces'
+import { drawerFace } from '../portfolio/presentation/actionFaces'
 import type { MediaDraftStore } from './mediaDrafts'
-import type { CopySource } from '@aaronmw/dev-panel/element-tuning'
+import type { CopySource, TuningRole } from '@aaronmw/dev-panel/element-tuning'
+import { buttonCatalog, buttonContext } from './buttonCatalog'
 import { buttonFaceControl } from './buttonFaceTuning'
 import type { Field, PanelReadiness } from '@aaronmw/dev-panel'
-import type { MountProjectEditor } from './devPanelFields'
-import { createElementTuning, createTextFormattingControls, type TuningTarget } from '@aaronmw/dev-panel/element-tuning'
-import { heroPortraitMask } from '@/lib/aboutPortrait'
+import type { createPortfolioControls, MountProjectEditor } from './devPanelFields'
+import { createElementTuning, createPanZoomControls, createTextFormattingControls, type TuningTarget } from '@aaronmw/dev-panel/element-tuning'
+import { avatarCrop, heroPortraitMask } from '@/lib/aboutPortrait'
+import { metadataText } from '@/lib/siteMetadata'
+import { portfolioGeometry } from '@/lib/portfolioTokens'
 import styles from './OnePager.module.css'
-import { headerEntranceTiming, heroTextFadeTiming } from './stickyIdentity'
+import { headerEntranceTiming } from './stickyIdentity'
 import type { MosaicProject } from '../mosaic/types'
-import { annotationTarget, biographySectionTarget, heroTarget, introHeadlineTarget, projectHeadingTarget, projectSectionTarget, projectSlidesTarget, projectsHeadingTarget } from './tuningTargets'
+import { annotationTarget, avatarTarget, biographySectionTarget, heroTarget, introHeadlineTarget, projectHeadingTarget, projectSectionTarget, projectSlidesTarget, projectsHeadingTarget } from './tuningTargets'
 import { projectAnnotations, type AnnotationEditorLocation, type AnnotationLocation } from '../mosaic/annotations'
 import { comparisonSides } from '../mosaic/comparison'
 import { projectSlideTitle } from '../mosaic/projectSlides'
-import { biographyDraftKey, captionKey, noteKey, slideTitleKey } from './noteDrafts'
-import { pageCopy, pageCopyKey, projectLinkKey } from './pageCopyFields'
+import { biographyDraftKey, captionKey, copyStoragePrefix, noteKey, slideTitleKey } from './noteDrafts'
+import { pageCopy, pageCopyKey } from './pageCopyFields'
 import { onePagerGroups } from './projects'
 import './copyFormatting.css'
 
@@ -22,21 +25,6 @@ const projectSize = 'var(--one-pager-project-heading-size)'
 const sectionSize = 'var(--one-pager-section-heading-size)'
 const displaySize = 'var(--one-pager-display-heading-size)'
 const sidebarSectionCopy = 'sidebar-section-copy'
-
-function sectionHeight(defaultHeight: number) {
-  return {
-    kind: 'length' as const,
-    id: 'height',
-    label: 'Minimum height',
-    property: 'min-height',
-    default: defaultHeight,
-    unit: 'vh',
-    min: 0,
-    max: 100,
-    step: 1,
-    heightHandle: true,
-  }
-}
 
 function headingSize(authored: string) {
   return {
@@ -91,29 +79,38 @@ export function annotationTuningTargets(projects: MosaicProject[], mediaStore?: 
 }
 
 type LabelSource = (id: string) => CopySource | undefined
-type ProjectFields = (project: MosaicProject) => Field[]
+type TuningControls = Partial<Pick<ReturnType<typeof createPortfolioControls>, 'projectFields' | 'design' | 'responsive'>>
 
 export function portfolioTuningOptions(
   projects: MosaicProject[],
   annotations = annotationTuningTargets(projects),
-  projectFields?: ProjectFields,
+  { projectFields, design, responsive }: TuningControls = {},
   labelSource?: LabelSource,
   mountEditor?: MountProjectEditor,
+  context = buttonContext(projects),
 ) {
+  const buttons = buttonCatalog(projects, context)
+  const sectionHeight = (defaultHeight: number) => ({
+    kind: 'length' as const,
+    responsive: !!responsive,
+    id: 'height',
+    label: 'Minimum height',
+    property: 'min-height',
+    default: defaultHeight,
+    unit: 'vh',
+    min: 0,
+    max: 100,
+    step: 1,
+    heightHandle: true,
+  })
   // Read slide labels when Tune needs them. Rebuilding the catalog on each
   // keystroke would dismiss the popup that owns the title editor.
   const target = (id: string, label: string | (() => string), role: string, subgroup?: string): TuningTarget =>
     ({ id, get label() { return typeof label === 'string' ? label : label() }, role, subgroup })
-  const button = (
-    id: string,
-    label: string | (() => string),
-    face: ReturnType<typeof authoredFace>,
-    role = 'action-labels',
-    source = labelSource?.(id),
-  ): TuningTarget =>
-    Object.assign(target(id, label, role), { controls: [buttonFaceControl(face, source)] })
-  const drawer = (id: string, label: () => string, editor?: ReturnType<typeof annotationEditor>, source?: CopySource) =>
-    Object.assign(button(id, label, drawerFace(), 'drawer-headings', source), editor)
+  // Disclosure headings edit actual slide/annotation content. Their copy
+  // belongs to the underlying document, even in layouts without a drawer.
+  const drawer = (id: string, label: () => string, editor?: ReturnType<typeof annotationEditor>, source = labelSource?.(id)) =>
+    Object.assign(target(id, label, 'drawer-headings'), { controls: [buttonFaceControl(drawerFace(), source)] }, editor)
   function annotationEditor(projectId: string, location: AnnotationEditorLocation) {
     if (!mountEditor) return {}
     const id = annotationTarget(projectId, location.mediaId, location.scope, location.noteId ?? '')
@@ -122,14 +119,20 @@ export function portfolioTuningOptions(
       kind: 'group', id: `${id}/editor-group`, label,
       fields: [{
         kind: 'custom', id: `${id}/editor`, label,
-        mount: (node, signal) => mountEditor(projectId, 'annotation', node, signal, location),
+        mount: (node, signal, context) => mountEditor(projectId, 'annotation', node, signal, context, location),
       }],
     }]
     return { popupFields }
   }
   return {
     storagePrefix: 'portfolio.one-pager.element-tuning.v1/',
+    responsive,
+    buttonMigrations: buttons.buttonMigrations,
     roles: [
+      ...buttons.roles.map(role => ({
+        ...role,
+        controls: [...role.controls, ...formatting('left', 'nowrap')],
+      })),
       { id: 'project-headings', label: 'All project headings', controls: [headingSize(projectSize), ...formatting('left', 'balance')] },
       { id: 'section-headings', label: 'All section headings', controls: formatting('center', 'balance') },
       { id: 'identity', label: 'All identity text', controls: formatting('center', 'balance') },
@@ -142,34 +145,23 @@ export function portfolioTuningOptions(
         subgroups: [{ id: sidebarSectionCopy, label: 'All sidebar section copy', controlIds: ['text-align', 'text-wrap-style'] }],
       },
       { id: 'drawer-headings', label: 'All drawer headings', controls: formatting('left', 'nowrap') },
-      { id: 'action-labels', label: 'All action labels', controls: formatting('left', 'nowrap') },
+      { id: 'contact-labels', label: 'All contact labels', controls: formatting('left', 'nowrap') },
       { id: 'badges', label: 'All badge labels', controls: formatting() },
-    ],
+    ] satisfies TuningRole[],
     targets: [
       {
         id: heroTarget,
         label: 'Hero',
         controls: [{
-          ...sectionHeight(25),
+          ...sectionHeight(portfolioGeometry.introMinHeightVh),
           id: 'min-height',
-          label: 'Minimum height',
           property: '--hero-min-height',
           heightHandle: false,
         }, {
-          ...sectionHeight(50),
+          ...sectionHeight(portfolioGeometry.heroMaxHeightVh),
           id: 'max-height',
           label: 'Maximum height',
           property: '--hero-max-height',
-        }, {
-          kind: 'length',
-          id: 'hero-text-fade-duration',
-          label: 'Hero text fade duration',
-          property: heroTextFadeTiming.property,
-          default: heroTextFadeTiming.seconds,
-          unit: 's',
-          min: 0,
-          max: 5,
-          step: 0.1,
         }, {
           kind: 'length',
           id: 'header-entrance-duration',
@@ -198,10 +190,19 @@ export function portfolioTuningOptions(
         }],
       },
       {
+        id: avatarTarget,
+        label: 'Avatar',
+        popupFields: design?.avatarFields,
+        controls: createPanZoomControls({
+          zoom: { default: avatarCrop.zoom, max: 1000 },
+          x: { default: avatarCrop.panX },
+        }),
+      },
+      {
         id: introHeadlineTarget,
         label: 'Intro headline',
         role: 'section-headings',
-        controls: [headingSize(sectionSize), sectionHeight(25)],
+        controls: [headingSize(displaySize), sectionHeight(portfolioGeometry.introMinHeightVh)],
       },
       {
         id: biographySectionTarget,
@@ -210,7 +211,7 @@ export function portfolioTuningOptions(
       },
       {
         id: projectsHeadingTarget,
-        label: 'Recent Projects',
+        label: pageCopy.projectsHeading,
         role: 'section-headings',
         controls: [headingSize(sectionSize)],
       },
@@ -218,10 +219,12 @@ export function portfolioTuningOptions(
       target(pageCopyKey('role'), 'Professional title', 'identity'),
       target(pageCopyKey('viewed'), 'Viewed badge', 'badges'),
       target(biographyDraftKey, 'Biography', 'body-copy'),
-      ...(['linkedIn', 'figma', 'email'] as const).map(field =>
-        button(pageCopyKey(field), pageCopy[field], authoredFace(true, field === 'linkedIn' ? 'linkedin' : field))),
-      ...actionTargets(projects).map(({ id, label, face }) => button(id, label, face)),
-      ...onePagerGroups.map(group => target(captionKey(group.id, 'category'), group.title, 'categories')),
+      ...buttons.targets,
+      ...onePagerGroups.map(group => {
+        const key = captionKey(group.id, 'category')
+        const source = labelSource?.(key)
+        return target(key, () => metadataText(source?.getSource() ?? '') || group.title, 'categories')
+      }),
       ...projects.flatMap((project): TuningTarget[] => {
         const popupFields = projectFields?.(project)
         const slideOrder = popupFields?.find(field => field.kind === 'sortable-list')
@@ -236,7 +239,6 @@ export function portfolioTuningOptions(
             popupFields: [slideOrder],
           }] : []),
           target(captionKey(project.id, 'summary'), `${project.title} description`, 'summaries'),
-          ...(project.url ? [button(projectLinkKey(project.id), `${project.title} link`, authoredFace(true, undefined, 'external'))] : []),
           ...project.media.flatMap(media => {
             const key = slideTitleKey(project.id, media.id)
             const source = labelSource?.(key)
@@ -269,30 +271,82 @@ export function createPortfolioTuning(
   projects: MosaicProject[],
   annotations = annotationTuningTargets(projects),
   readiness?: PanelReadiness,
-  projectFields?: ProjectFields,
+  controls?: TuningControls,
   labelSource?: LabelSource,
   mountEditor?: MountProjectEditor,
 ) {
-  const options = portfolioTuningOptions(projects, annotations, projectFields, labelSource, mountEditor)
+  const context = buttonContext(projects)
+  const options = portfolioTuningOptions(projects, annotations, controls, labelSource, mountEditor, context)
   const ids = new Set(options.targets.map(target => target.id))
-  if (typeof window !== 'undefined') {
-    for (const { previousId, sharedId } of legacyFreshBooksArrows) {
-      if (!ids.has(sharedId)) continue
-      // Preserve FreshBooks' target overrides when the viewer arrows first
-      // become shared. Moving each record also lets a later reset stay reset.
-      for (const control of ['button-face', 'text-align', 'text-wrap-style']) {
-        const key = (target: string) => options.storagePrefix + JSON.stringify(['target', target, 'base', control])
+  prepareButtonMigrations(options)
+  const tuning = createElementTuning({ ...options, readiness })
+  return {
+    ...tuning,
+    hasTarget: (id: string) => ids.has(id),
+    updateProjects(current: MosaicProject[]) {
+      const next = buttonContext(current)
+      // Ordinary typing and design previews also update the projects array.
+      // Only names and the wrapping position affect button resolution.
+      if (context.finalId === next.finalId &&
+        current.every(({ id }) => context.names.get(id) === next.names.get(id))) return
+      Object.assign(context, next)
+      tuning.refreshButtons()
+    },
+  }
+}
+
+/** Before scoped properties, the two filmstrip arrows and Close moved
+ * from FreshBooks to one viewer-wide key. Preserve the intervening reset
+ * markers too. The package then imports those keys at their original scope. */
+function prepareButtonMigrations(options: ReturnType<typeof portfolioTuningOptions>) {
+  if (typeof window === 'undefined') return
+  try {
+    const storage = window.localStorage
+    if (!storage) return
+    const move = (from: string, ...destinations: string[]) => {
+      const previous = storage.getItem(from)
+      if (previous === null) return
+      for (const to of destinations) {
+        if (storage.getItem(to) === null) storage.setItem(to, previous)
+      }
+      storage.removeItem(from)
+    }
+    const key = (scope: string, id: string, control: string) =>
+      options.storagePrefix + JSON.stringify([scope, id, 'base', control])
+    const formatting = ['text-align', 'text-wrap-style']
+    for (const action of ['previous', 'next', 'close']) {
+      const old = `freshbooks/actions/${action}`
+      const shared = `viewer/actions/${action}`
+      const migration = options.buttonMigrations.find(item => item.faceId === shared)
+      if (!migration) continue
+      const text = storage.getItem(copyStoragePrefix + old)
+      if (text !== null) {
         try {
-          const storage = window.localStorage
-          const oldKey = key(previousId)
-          const previous = storage.getItem(oldKey)
-          if (previous === null) continue
-          const sharedKey = key(sharedId)
-          if (storage.getItem(sharedKey) === null) storage.setItem(sharedKey, previous)
-          storage.removeItem(oldKey)
-        } catch { /* Unavailable storage can retry when the catalog is reopened. */ }
+          const value: unknown = JSON.parse(text)
+          if (typeof value === 'string') migration.copyValue = value
+        } catch { /* Ignore just this malformed legacy label. */ }
+      }
+      for (const property of formatting)
+        move(key('target', old, property), key('target', shared, property))
+    }
+    // The button migration handles face and label properties. Move existing
+    // text formatting into the same groups, leaving newer edits untouched.
+    const groups = options.roles.filter(role =>
+      role.id === 'contact-labels' || role.controls.some(control => control.kind === 'button-face'))
+    for (const property of formatting) {
+      move(key('role', 'action-labels', property), ...groups.map(role => key('role', role.id, property)))
+      for (const { faceId, id, scope } of options.buttonMigrations) {
+        if (!faceId || (scope === 'target' && id === faceId)) continue
+        move(key('target', faceId, property), key(scope, id, property))
       }
     }
-  }
-  return { ...createElementTuning({ ...options, readiness }), hasTarget: (id: string) => ids.has(id) }
+    for (const migration of options.buttonMigrations) {
+      const shared = migration.faceId
+      if (!shared?.startsWith('viewer/actions/')) continue
+      const old = shared.replace('viewer/', 'freshbooks/')
+      if (storage.getItem(key('target', shared, 'button-face')) === null &&
+        storage.getItem(key('target', old, 'button-face')) !== null)
+        migration.faceId = old
+    }
+  } catch { /* Storage may be unavailable. Retry when the catalog is reopened. */ }
 }

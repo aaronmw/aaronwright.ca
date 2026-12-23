@@ -3,6 +3,7 @@
 import { cn } from '@/lib/cn'
 import type { MosaicMedia, MosaicVideoPreview } from './types'
 import { useMosaicVideoPlayback } from './useMosaicVideoPlayback'
+import { coverSizes, PreviewImage } from './PreviewImage'
 import styles from './MosaicVideo.module.css'
 import type { MosaicPlaybackTempo } from './mosaicPlaybackTempo'
 
@@ -39,7 +40,6 @@ export function MosaicVideo(props: MosaicVideoProps) {
         muted
         playsInline
         tabIndex={-1}
-        poster={props.media.poster}
         disablePictureInPicture
       />
       <canvas
@@ -48,25 +48,15 @@ export function MosaicVideo(props: MosaicVideoProps) {
         data-mosaic-video-frame
         hidden
       />
-      <img
+      <PreviewImage
         ref={posterRef}
         className={cn(styles.poster, 'pointer-events-none absolute inset-0 block size-full object-fill')}
-        src={props.media.poster ?? '/portfolio/missing-media.svg'}
-        alt=""
-        draggable={false}
+        src={props.media.poster}
+        sizes={coverSizes(props.media)}
         hidden={props.active === undefined ? showingFrame : false}
-        onLoad={() => {
+        onReady={() => {
           props.onPosterReady?.()
           if (state !== 'loading') props.onReady?.()
-        }}
-        onError={event => {
-          const fallback = '/portfolio/missing-media.svg'
-          if (!event.currentTarget.src.endsWith(fallback))
-            event.currentTarget.src = fallback
-          else {
-            props.onReady?.()
-            props.onPosterReady?.()
-          }
         }}
       />
     </span>

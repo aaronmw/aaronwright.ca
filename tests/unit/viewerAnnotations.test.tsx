@@ -9,6 +9,7 @@ import {
   regionOnVisibleSide,
 } from '@/components/mosaic/ViewerAnnotations'
 import { ProjectDetailsDock } from '@/components/one-pager/ProjectDetailsDock'
+import { activeReadingIndex, projectReading } from '@/components/one-pager/detailReadingOrder'
 import { galleryProject } from '@/components/gallery/projects'
 import { ProjectAnnotationList } from '@/components/one-pager/ProjectAnnotationList'
 import { annotationTuningTargets, portfolioTuningOptions } from '@/components/one-pager/elementTuning'
@@ -41,8 +42,8 @@ it('links each saved annotation to its own slide, side and contextual editor', (
   const open = vi.fn()
   const list = ProjectAnnotationList({ project: annotated, open })
   const markup = renderToStaticMarkup(list)
-  expect(markup).toContain('Before detail · Missing field: Title · Before')
-  expect(markup).toContain('After detail · Missing field: Title · After')
+  expect(markup).toContain('Before detail · Before/After · Before')
+  expect(markup).toContain('After detail · Before/After · After')
   expect(markup).toContain('Before detail · Recording · 5–9s')
   expect(markup).not.toMatch(/Add annotation|<select/)
   for (const row of Children.toArray(list.props.children)) {
@@ -60,6 +61,7 @@ it('links each saved annotation to its own slide, side and contextual editor', (
   expect(open.mock.calls).toEqual(locations.map(location => [annotated, location]))
   const node = {} as HTMLElement
   const { signal } = new AbortController()
+  const context = { surface: 'tune' as const, focusFilter: vi.fn(), createPreviewSlot: vi.fn() }
   for (const location of locations) {
     const fieldFor = (id: string) => {
       const target = targets.find(target => target.id === id)
@@ -68,10 +70,10 @@ it('links each saved annotation to its own slide, side and contextual editor', (
       if (!field || field.kind !== 'custom') throw new Error(`Missing annotation panel for ${id}`)
       return field
     }
-    fieldFor(annotationTarget(project.id, location.mediaId, location.scope, location.noteId) + '/title').mount(node, signal)
-    expect(mount).toHaveBeenLastCalledWith(project.id, 'annotation', node, signal, location)
-    fieldFor(slideTitleKey(project.id, location.mediaId, location.scope === 'slide' ? undefined : location.scope)).mount(node, signal)
-    expect(mount).toHaveBeenLastCalledWith(project.id, 'annotation', node, signal, { mediaId: location.mediaId, scope: location.scope })
+    fieldFor(annotationTarget(project.id, location.mediaId, location.scope, location.noteId) + '/title').mount(node, signal, context)
+    expect(mount).toHaveBeenLastCalledWith(project.id, 'annotation', node, signal, context, location)
+    fieldFor(slideTitleKey(project.id, location.mediaId, location.scope === 'slide' ? undefined : location.scope)).mount(node, signal, context)
+    expect(mount).toHaveBeenLastCalledWith(project.id, 'annotation', node, signal, context, { mediaId: location.mediaId, scope: location.scope })
   }
   expect(renderToStaticMarkup(<ProjectAnnotationList project={project} open={open} />)).toContain('No annotations yet.')
 })
@@ -98,12 +100,16 @@ it('clips hit targets and removes fully covered regions from the tab order', () 
 })
 
 it('keeps the selected note under its own side, even with the same annotation ID', () => {
+  const slides = [{ ...media, annotations: {
+    ...media.annotations, slide: [{ ...before, title: 'Whole comparison' }],
+  } }]
+  const order = projectReading(slides)
+  const annotation = { mediaId: media.id, scope: 'after' as const, id: 'area', fromRegion: true }
   const html = renderToStaticMarkup(
     <ProjectDetailsDock
+      reading={{ ...order, position: activeReadingIndex(order.stops, 0, media, 'after', annotation), navigate: noop, arrival: null }}
       viewer={{
-        project: { ...project, media: [{ ...media, annotations: {
-          ...media.annotations, slide: [{ ...before, title: 'Whole comparison' }],
-        } }] },
+        project: { ...project, media: slides },
         index: 0,
         open: true,
         origin: null,
@@ -116,12 +122,7 @@ it('keeps the selected note under its own side, even with the same annotation ID
       selectPhase={noop}
       disabled={false}
       expanded
-      annotation={{
-        mediaId: media.id,
-        scope: 'after',
-        id: 'area',
-        fromRegion: true,
-      }}
+      annotation={annotation}
       selectAnnotation={noop}
       clearAnnotation={noop}
     />,

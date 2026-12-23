@@ -10,12 +10,13 @@ import {
 } from 'react'
 import {
   getPanelLauncherProps,
+  getPanelSurface,
   mountPanel,
   type Panel,
 } from '@aaronmw/dev-panel'
 import { MosaicViewerButton } from '../mosaic/MosaicViewerButton'
-import { devPanelFields, type PanelProps } from './devPanelFields'
-import { isTuningPopupTarget } from './tuningTargets'
+import { canCopyChanges, type PanelProps } from './devPanelFields'
+import { onePagerGroups } from './projects'
 import styles from './DevPanel.module.css'
 
 export function DevPanel(props: PanelProps) {
@@ -25,7 +26,7 @@ export function DevPanel(props: PanelProps) {
   const surface = useRef<HTMLElement>(null)
   const trigger = useRef<HTMLButtonElement | null>(null)
   const panel = useRef<Panel | null>(null)
-  const disclosures = useRef(new Map<string, boolean>())
+  const [groupState] = useState(() => new Map([['design', false], ['project-order', false]]))
   const [open, setOpen] = useState(false)
   const model = useRef(props)
   useLayoutEffect(() => {
@@ -34,24 +35,27 @@ export function DevPanel(props: PanelProps) {
   useLayoutEffect(() => {
     panel.current?.refresh()
   }, [props.changes, open])
-  const { cards, viewer, tuning, readiness, design } = props
+  const { viewer, tuning, readiness, controls } = props
+  // Sortable list headings are set at mount. Moves only refresh the list rows.
+  const categoryTitles = JSON.stringify(onePagerGroups.map(group => props.changes.groups?.[group.id]?.title))
   useLayoutEffect(() => {
     const root = host.current
-    if (!root) return
+    if (!root || !controls) return
     const popover = surface.current!
     let mounted = true
     const instance = mountPanel(root, {
       title: 'Developer tools',
-      fields: devPanelFields({ cards, design }),
+      groupState,
+      fields: controls.fields,
+      reset: controls.reset,
+      responsive: controls.responsive,
       tuning,
       readiness,
       copyChanges: {
         defaults: () => ({}),
         current: () => model.current.changes,
       },
-      canCopy: () => Boolean(
-        Object.keys(model.current.changes).length || Object.keys(tuning?.getChanges() ?? {}).length,
-      ),
+      canCopy: () => canCopyChanges(model.current),
       onScreenshotChange(hidden) {
         if (!mounted) return
         if (trigger.current) {
@@ -63,18 +67,12 @@ export function DevPanel(props: PanelProps) {
       },
     })
     panel.current = instance
-    const groups = Array.from(root.querySelectorAll<HTMLDetailsElement>('[data-field-id] > details'))
-    for (const group of groups) {
-      const key = group.parentElement!.dataset.fieldId!
-      group.open = disclosures.current.get(key) ?? (key !== 'design' && group.open)
-    }
     return () => {
       mounted = false
-      for (const group of groups) disclosures.current.set(group.parentElement!.dataset.fieldId!, group.open)
       panel.current = null
       instance.dispose()
     }
-  }, [cards, tuning, readiness, design])
+  }, [tuning, readiness, controls, groupState, categoryTitles])
   // The main panel and the portaled tuning controls can be open together.
   useEffect(() => {
     if (!open) return
@@ -83,7 +81,7 @@ export function DevPanel(props: PanelProps) {
       const target = event.target
       if (
         !(target instanceof Element) ||
-        isTuningPopupTarget(target) ||
+        getPanelSurface(target) ||
         surface.current?.contains(target) ||
         trigger.current?.contains(target)
       )
@@ -101,7 +99,7 @@ export function DevPanel(props: PanelProps) {
     }
     const outsideKey = (event: KeyboardEvent) => {
       const target = event.target
-      if (!(target instanceof Node) || popover.contains(target) || isTuningPopupTarget(target)) return
+      if (!(target instanceof Node) || popover.contains(target) || getPanelSurface(target)) return
       if (target instanceof Element && target.closest('[popover], [data-annotation-editor-surface]')) return
       escape(event)
     }
@@ -130,10 +128,9 @@ export function DevPanel(props: PanelProps) {
       <aside
         id={id}
         ref={surface}
-        className={cn(styles.panel, 'dp-panel-host m-0 overflow-auto overscroll-contain p-0')}
+        className={cn(styles.panel, 'dp-panel-host m-0')}
         popover="manual"
         data-dev-panel
-        data-interactive-pop="off"
         aria-label="Developer tools"
         onToggle={event => {
           if (event.target !== event.currentTarget) return
@@ -141,7 +138,7 @@ export function DevPanel(props: PanelProps) {
           setOpen(visible)
         }}
       >
-        <div ref={host} />
+        <div ref={host} className="flex min-h-0 min-w-0 flex-col" />
       </aside>
     </>
   )

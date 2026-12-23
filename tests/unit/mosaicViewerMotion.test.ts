@@ -119,6 +119,8 @@ function videoFixture(readyState = 1) {
   let serial = 0
   const video = Object.assign(new EventTarget(), {
     readyState,
+    NETWORK_LOADING: 2,
+    networkState: 0,
     duration: 30,
     currentTime: 0,
     seeking: false,
@@ -146,6 +148,15 @@ function videoFixture(readyState = 1) {
   }
   return { video, abort, prepare, frame, callbacks }
 }
+
+it('keeps an in-flight video request through the opening handoff', async () => {
+  const { video, prepare, abort } = videoFixture(0)
+  video.networkState = video.NETWORK_LOADING
+  const pending = prepare()
+  expect(video.load).not.toHaveBeenCalled()
+  abort.abort()
+  await pending
+})
 
 it('holds the handoff for metadata and the requested decoded frame, independent of timeline speed', async () => {
   const { video, prepare, frame } = videoFixture(0)

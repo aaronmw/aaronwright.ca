@@ -23,7 +23,7 @@ describe('inline biography', () => {
     )
     const content = markup.replaceAll('\u00a0', ' ')
     expect(content).toContain('Aaron M. Wright')
-    expect(content).toContain('candid critique')
+    expect(content).toContain('building countless')
     expect(content).toContain('<strong>Informal Systems</strong>')
     expect(markup).not.toContain('<li>')
     expect(markup).not.toContain('Working style and strengths')
@@ -36,29 +36,32 @@ describe('inline biography', () => {
     expect(ordinary.every(project => project.about === undefined)).toBe(true)
   })
 
-  it('places the three contact destinations after the biography with matching icons', () => {
+  it('places the resume first among the biography links with matching icons', () => {
     const project = mosaicProjects.find(item => item.slug === 'about-me')!
     const markup = renderToStaticMarkup(
       <OnePagerIntro biography={project.about!.overviewMarkdown} />,
     )
     const footer = markup.slice(markup.lastIndexOf('</p>'))
     const links = footer.match(/<a\b[^>]*>[\s\S]*?<\/a>/g)!
-    expect(links).toHaveLength(3)
+    expect(links).toHaveLength(4)
     for (const [index, href, label, icon] of [
-      [0, 'https://www.linkedin.com/in/aaron-m-wright', 'LinkedIn', 'linkedin'],
-      [1, 'https://www.figma.com/@aaronmw', 'Figma Community', 'figma'],
+      [0, '/resume.pdf', 'Resume', 'fa-sharp fa-solid fa-file-pdf'],
+      [1, 'https://www.linkedin.com/in/aaron-m-wright', 'LinkedIn', 'fa-brands fa-linkedin'],
+      [2, 'https://www.figma.com/@aaronmw', 'Figma Community', 'fa-brands fa-figma'],
     ] as const) {
       expect(links[index]).toContain(`href="${href}"`)
-      expect(links[index]).toContain(label)
-      expect(links[index]).toContain(`fa-brands fa-${icon}`)
+      expect(links[index]).toContain(`aria-label="${label}"`)
+      expect(links[index]).toContain('data-icon-only="true"')
+      expect(links[index]).toContain(icon)
       expect(links[index]).toContain('target="_blank"')
       expect(links[index]).toContain('rel="noopener noreferrer"')
       expect(links[index]).toContain('(opens in a new tab)')
     }
-    expect(links[2]).toContain('href="mailto:aaron@aaronwright.ca"')
-    expect(links[2]).toContain('Email me')
-    expect(links[2]).toContain('fa-sharp fa-solid fa-envelope')
-    expect(links[2]).not.toContain('target=')
-    expect(links[2]).not.toContain('opens in a new tab')
+    expect(links[3]).toContain('href="mailto:aaron@aaronwright.ca"')
+    expect(links[3]).toContain('aria-label="Email me"')
+    expect(links[3]).toContain('data-icon-only="true"')
+    expect(links[3]).toContain('fa-sharp fa-solid fa-envelope')
+    expect(links[3]).not.toContain('target=')
+    expect(links[3]).not.toContain('opens in a new tab')
   })
 })

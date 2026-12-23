@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react'
 import type { OpeningSweep } from '../gallery/openingSweep'
-import type { PortfolioMediaClip, PortfolioProject } from '@/lib/portfolio'
+import type { PortfolioMediaClip, PortfolioProject, PortfolioScreenshot } from '@/lib/portfolio'
 import type { ComparisonImage, ComparisonPair } from '../comparison/types'
 import type { SlideAnnotations } from './annotations'
 
@@ -43,9 +43,12 @@ export type MosaicMedia = {
   width: number
   height: number
   poster?: string
+  imageLayout?: PortfolioScreenshot['imageLayout']
   clip?: PortfolioMediaClip
   video: boolean
   segments?: MosaicSegment[]
+  /** Also use the final card segment's fade when the full video ends. */
+  viewerFadeOut?: boolean
   annotations?: SlideAnnotations
   comparison?: MosaicComparison
   /** Additional comparisons own their notes, including intentionally empty fields. */

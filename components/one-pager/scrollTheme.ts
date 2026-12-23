@@ -23,19 +23,49 @@ export function observeOnePagerTheme(surface: HTMLElement, overrides?: Record<st
   let disposed = false
   let trigger: ScrollTrigger
   let timeline: gsap.core.Timeline
+  let layoutKey = ''
+  // A deep link or a fast scroll can cross every handoff in one frame.
+  // Interpolate in memory so GSAP never reads computed CSS between writes
+  // to successive projects. Publish only the final values for this frame.
+  const writers: (() => void)[] = []
+  function track<T extends Record<string, string | number>>(element: HTMLElement, initial: T) {
+    const state = { ...initial }
+    for (const property of Object.keys(initial)) {
+      const write = gsap.quickSetter(element, property)
+      let last = initial[property]
+      writers.push(() => {
+        if (state[property] === last) return
+        last = state[property]
+        write(last)
+      })
+    }
+    return state
+  }
+  const colors = track(surface, surfaceColors(intro))
+  const spotlights = rows.map(row => track(row, { '--one-pager-spotlight': 0.7 }))
+  const light = glow && track(glow, { opacity: 0 })
+  function paint() {
+    for (const write of writers) write()
+  }
+
   function rebuild() {
     if (disposed) return
-    timeline.pause(0).clear()
     const scroll = window.scrollY
     const height = window.innerHeight
     const viewportOffset = scroll - height / 2
     const bounds = rows.map(row => row.getBoundingClientRect())
     const starts = bounds.map(rect => rect.top + viewportOffset)
-    if (glow && !reduced.matches) {
-      const centres = cards.map(card => {
-        const rect = card.getBoundingClientRect()
-        return rect.top + rect.height / 2 + viewportOffset
-      })
+    const centres = glow && !reduced.matches ? cards.map(card => {
+      const rect = card.getBoundingClientRect()
+      return rect.top + rect.height / 2 + viewportOffset
+    }) : []
+    // Fonts, resize and ScrollTrigger can report the same layout on startup.
+    // Read before writing styles and retain the scrub timeline when it still fits.
+    const key = [height, reduced.matches, ...starts, ...centres, bounds.at(-1)?.height].join('|')
+    if (key === layoutKey) return
+    layoutKey = key
+    timeline.pause(0, true).clear()
+    if (light && !reduced.matches) {
       centres.forEach((centre, index) => {
         const start = index === 0
           ? starts[index]
@@ -43,21 +73,21 @@ export function observeOnePagerTheme(surface: HTMLElement, overrides?: Record<st
         const end = index === centres.length - 1
           ? starts[index] + bounds[index].height
           : (centre + centres[index + 1]) / 2
-        timeline.to(glow, { opacity: 1, duration: centre - start, ease: 'none' }, start)
-        timeline.to(glow, { opacity: 0, duration: end - centre, ease: 'none' }, centre)
+        timeline.to(light, { opacity: 1, duration: centre - start, ease: 'none' }, start)
+        timeline.to(light, { opacity: 0, duration: end - centre, ease: 'none' }, centre)
       })
     }
-    timeline.set(surface, surfaceColors(intro), 0)
-    timeline.set(rows, { '--one-pager-spotlight': 0.7 }, 0)
+    timeline.set(colors, surfaceColors(intro), 0)
+    timeline.set(spotlights, { '--one-pager-spotlight': 0.7 }, 0)
 
-    rows.forEach((row, index) => {
+    spotlights.forEach((row, index) => {
       const theme = themes[index]
       if (reduced.matches) {
         const at = Math.max(0, starts[index])
-        timeline.set(surface, surfaceColors(theme), at)
+        timeline.set(colors, surfaceColors(theme), at)
         timeline.set(row, { '--one-pager-spotlight': 1 }, at)
         if (index > 0)
-          timeline.set(rows[index - 1], { '--one-pager-spotlight': 0.7 }, at)
+          timeline.set(spotlights[index - 1], { '--one-pager-spotlight': 0.7 }, at)
         return
       }
 
@@ -75,7 +105,7 @@ export function observeOnePagerTheme(surface: HTMLElement, overrides?: Record<st
           ? themes[index - 1]
           : intro
       timeline.fromTo(
-        surface,
+        colors,
         surfaceColors(previous),
         { ...surfaceColors(theme), ...motion },
         at,
@@ -88,7 +118,7 @@ export function observeOnePagerTheme(surface: HTMLElement, overrides?: Record<st
       )
       if (index > 0) {
         timeline.fromTo(
-          rows[index - 1],
+          spotlights[index - 1],
           { '--one-pager-spotlight': 1 },
           { '--one-pager-spotlight': 0.7, ...motion },
           at,
@@ -102,7 +132,7 @@ export function observeOnePagerTheme(surface: HTMLElement, overrides?: Record<st
     gsap.set(surface, surfaceColors(intro))
     gsap.set(rows, { '--one-pager-spotlight': 0.7 })
     if (glow) gsap.set(glow, { opacity: 0 })
-    timeline = gsap.timeline({ paused: true })
+    timeline = gsap.timeline({ paused: true, onUpdate: paint })
     rebuild()
     trigger = ScrollTrigger.create({
       trigger: surface,
@@ -115,6 +145,7 @@ export function observeOnePagerTheme(surface: HTMLElement, overrides?: Record<st
         // Seek the same playhead after restored scroll, deep links or new geometry.
         self.update()
         timeline.time(Math.max(0, self.scroll()), true)
+        paint()
       },
     })
   }, surface)

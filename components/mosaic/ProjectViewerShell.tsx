@@ -7,6 +7,7 @@ export type ProjectViewerLayout = {
   sheetFull?: boolean
   details: ReactNode
   controls?: ReactNode
+  filmstrip?: ReactNode
 }
 
 export function ProjectViewerShell({
@@ -14,11 +15,13 @@ export function ProjectViewerShell({
   sheetFull,
   details,
   controls,
+  filmstrip,
   children,
 }: ProjectViewerLayout & { children: ReactNode }) {
   return (
     <div
-      className={cn(styles.shell, 'grid size-full')}
+      className={cn(styles.shell, 'relative grid size-full overflow-clip')}
+      data-project-viewer-shell=""
       data-expanded={expanded}
     >
       <div
@@ -30,6 +33,7 @@ export function ProjectViewerShell({
         {controls}
       </div>
       <div className={cn(styles.details, 'grid min-h-0 min-w-0')}>{details}</div>
+      {filmstrip}
     </div>
   )
 }

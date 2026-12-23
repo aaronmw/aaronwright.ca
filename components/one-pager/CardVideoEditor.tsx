@@ -1,4 +1,3 @@
-import { cn } from '@/lib/cn'
 import { useId, useState } from 'react'
 import {
   validateMosaicLoop,
@@ -9,9 +8,10 @@ import { addSegment } from '../mosaic/segmentEditing'
 import type { MosaicProject, MosaicSegment } from '../mosaic/types'
 import { useMosaicSegmentDrag } from '../mosaic/useMosaicSegmentDrag'
 import { CardFramingPreview } from './CardFramingPreview'
-import styles from './CardVideoEditor.module.css'
+import type { PreviewSlot } from './devPanelFields'
 
 type EditorProps = {
+  previewSlot?: PreviewSlot
   project: MosaicProject
   change: (segments: MosaicSegment[] | undefined) => void
 }
@@ -124,7 +124,7 @@ export function CardVideoEditor(props: EditorProps) {
   ) : null
 }
 
-function VideoEditor({ project, change }: EditorProps) {
+function VideoEditor({ project, change, previewSlot }: EditorProps) {
   const media = project.media[0]
   const [duration, setDuration] = useState(0)
   const [failed, setFailed] = useState(false)
@@ -198,6 +198,7 @@ function VideoEditor({ project, change }: EditorProps) {
       }}
     >
       <CardFramingPreview
+        previewSlot={previewSlot}
         project={project}
         preview={{
           ...selection,
@@ -223,7 +224,7 @@ function VideoEditor({ project, change }: EditorProps) {
       )}
       <fieldset
         disabled={!duration}
-        className="dp-group-fields m-0 border-0 p-0"
+        className="dp-group-fields segment-fields"
         aria-label="Video segments"
       >
         <label className="dp-row">
@@ -242,7 +243,7 @@ function VideoEditor({ project, change }: EditorProps) {
             ))}
           </select>
         </label>
-        <div className={`dp-actions ${styles.actions}`}>
+        <div className="dp-actions segment-actions">
           <button
             type="button"
             className="dp-button"
@@ -289,20 +290,20 @@ function VideoEditor({ project, change }: EditorProps) {
           </button>
         </div>
         <div className="dp-custom">
-          <div className={cn(styles.timeline, 'relative')}>
+          <div className="segment-timeline">
             <span
               id={timelineHelp}
-              className="sr-only"
+              className="segment-help"
             >
               Drag to move a segment. Arrow keys move it by a tenth of a second.
               Hold Shift to move it by a second.
             </span>
-            <div className={cn(styles.track, 'absolute')}>
+            <div className="segment-track">
               {segments.map((item, i) => (
                 <button
                   key={item.id ?? i}
                   type="button"
-                  className={cn(styles.bar, 'absolute cursor-grab touch-none p-0')}
+                  className="segment-bar"
                   aria-pressed={i === index}
                   aria-label={`Move segment ${i + 1}`}
                   aria-describedby={timelineHelp}
@@ -326,7 +327,7 @@ function VideoEditor({ project, change }: EditorProps) {
               <input
                 key={edge}
                 type="range"
-                className={cn(styles.handle, 'pointer-events-none absolute m-0 box-border w-full touch-none appearance-none bg-transparent p-0')}
+                className="segment-handle"
                 data-edge={edge}
                 aria-label={`Drag loop ${edge}`}
                 aria-valuetext={`${clip[edge].toFixed(2)} seconds`}
@@ -346,7 +347,7 @@ function VideoEditor({ project, change }: EditorProps) {
             ))}
           </div>
           <div
-            className={cn(styles.scale, 'flex flex-wrap items-center justify-between gap-[4px] tabular-nums')}
+            className="segment-scale"
             aria-hidden="true"
           >
             <span>0s</span>
@@ -383,7 +384,7 @@ function VideoEditor({ project, change }: EditorProps) {
           segment={clip}
           change={replace}
         />
-        <div className={`dp-actions ${styles.actions}`}>
+        <div className="dp-actions segment-actions">
           <button
             type="button"
             className="dp-button"

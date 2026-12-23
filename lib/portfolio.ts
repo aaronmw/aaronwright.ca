@@ -3,7 +3,9 @@ export { transformPortfolioMarkdown } from './portfolioMarkdown'
 import type { SeoCopy } from './siteMetadata'
 
 export type PortfolioMediaClip =
-  | { kind: 'phone' }
+  // A landscape recording can contain a centred phone. Insets are fractions
+  // of the height remaining above and below the bezel after fitting to cover.
+  | { kind: 'phone'; cover?: { top: number; bottom: number } }
   // Fractions of the source dimensions keep a recorded corner radius in
   // proportion at every carousel, viewer, and zoom size.
   | { kind: 'rounded'; radiusX: number; radiusY: number }
@@ -16,6 +18,8 @@ export type PortfolioScreenshot = {
   title?: string
   width?: number
   height?: number
+  /** Read long screenshots at the available width in the project viewer. */
+  imageLayout?: 'scroll'
   description?: string
   animated?: boolean
   clip?: PortfolioMediaClip
@@ -105,11 +109,13 @@ const rawPortfolioSlides = [
         src: '/portfolio/loopio-case-study/old-app-remake.png',
         alt: 'Loopio project workspace before the redesign',
         description: `
-## The problem: the original prototype had overstayed its welcome
+Have you ever been part of an RFP response? Thousands of questions to parse. Dozens of subject matter experts to corral. Enter: Loopio. Ingest RFPs automatically, distribute to members of your organization, track progress, and even re-assemble all the questions and answers into a polished deliverable.
 
-Loopio had found product-market fit, but its interface had accumulated several generations of frontend tech: jQuery, Backbone, React, Redux, Bootstrap, and one-off controls living side by side.
+When I joined, the product was still a Twitter Bootstrap prototype that had been extended and adapted over the years to support more and more complex organizations.
 
-That inconsistency was expensive: designers and developers had to specialize in arbitrary “zones” and couldn’t easily collaborate across those zones without onboarding. It was also hard to achieve consensus without a real “source of truth”.
+For customers, adopting Loopio meant a lot of training to successfully wield the platform. For our own designers and engineers working to extend it, it was a mixed bag of technologies: some old, some new, some no longer supported. No documented patterns to follow or pre-baked UI for which to reach.
+
+We also had a nimble competitor and knew we couldn't keep pace with the needs of our growing enterprise customers.
 `,
       },
       {
@@ -118,26 +124,28 @@ That inconsistency was expensive: designers and developers had to specialize in 
         src: '/portfolio/loopio-case-study/project workspace.png',
         alt: 'Loopio project redesign with bulk assignment controls',
         description: `
-## The solution: a prototype demonstrating Loopio’s potential
+In August 2018, my good friend Thomas  joined the org as an engineer and quickly echoed the challenges of working on the aging platform. Together we ideated, prototyped, and iterated on a number of improvements to one of the platform’s pillars: the "Project Workspace".
 
-Thomas joined in August 2018 and felt the pain of working on the aging platform. Together, we ideated, prototyped, and iterated on a number of improvements to one of the platform’s core surfaces: the Project Workspace.
+Decidedly the most complex and mission-critical interface in the product, we chose the Project Workspace as a proving ground for a purpose-built design system that leveraged modern design and interaction patterns.
 
-Decidedly the most complex UX in the product, we used it as a proving ground for how a purpose-built design system could make better use of precious screen real-estate, giving users more “questions per screen” while simultaneously surfacing features many users didn’t even know existed.
+In the new Project Workspace, we seized every opportunity to infuse into the UI our knowledge of our users' workflows and "jobs to be done". **I introduced a number of simple but powerful enhancements that better reflected users' mental models of RFPs**, which also meant less need for formal training.
+
+When we demo'd our prototype to the leadership team, they were excited. When we showed customers, it was their excitement that propelled its adoption and further development into what became the all-new Loopio.
 `,
       },
       {
         id: 'loopio-shared-system',
+        title: 'Documenting the System',
         slug: 'shared-system',
         src: '/portfolio/loopio-case-study/loopui-documentation-platform.png',
-        alt: 'Recovered LoopUI Storybook documenting the Anchor component',
+        imageLayout: 'scroll',
+        alt: 'Loopui Checkboxes documentation with code examples, checkbox states and a props table',
         description: `
-## Principal hat: off. Developer hat: on.
+The prototype received unanimous support from customers and our Sales team, which kicked everyone into high gear to convert the rest of the platform. A new problem surfaced: our team of engineers needed onboarding to React and TypeScript.
 
-The prototype received unanimous support from customers and our Sales team, which kicked everyone into high gear to convert the rest of the platform. A new problem surfaced: our team of engineers hadn’t yet mastered React or TypeScript and so couldn’t just immediately get working.
+Here, my focus shifted to building, refining, and documenting the most commonly used and hard-to-build components I knew would be roadblocks. I wrote and built documentation so Engineers had examples with live code snippets and clear guidelines for when and how to employ each.
 
-This is where I pivoted roles from leading the design of the system, to building, refining, and documenting the most commonly used and hard-to-build components so engineers had examples with live code snippets and supporting info like where and when to use which.
-
-“Loopui” survives to this day, though by a new name, and on Storybook. My documentation platform is still live!
+Much of “Loopui” (pronounced \`loo•pwee\`) is used to this day.
 `,
       },
     ],
@@ -168,11 +176,11 @@ This is where I pivoted roles from leading the design of the system, to building
         src: '/portfolio/freshbooks-case-study/classic-ui.png',
         alt: 'An early FreshBooks redesign exploration organized around clients',
         description: `
-## The Problem: A collection of disparate tools is not a platform
+FreshBooks had been growing for seven years when I joined in 2012. Both ours and our customers' needs had evolved considerably in that time, and the web itself was capable of much richer experiences than our old-school, one-page-at-a-time application could deliver.
 
-The FreshBooks application had aged but was still very much loved by our customers. Users weren’t suddenly experiencing major pains, but we — the teams building the product for more and more robust accounting — kept running into challenges extending systems that weren’t actually there.
+I was one of a handful of designers, developers, and product managers chosen to chart a path to a more modern FreshBooks.
 
-Furthermore, the web had matured in a big way with “Web 2.0” showing users that web apps can feel like apps and not websites, but ours was more “website” than “app” with every click requiring a full reload and context reset.
+“Looking old” wasn’t the root problem at all. Instead, we came to see our _problem_ as an opportunity to deliver a version of our platform informed by everything we’d learned about our customers and their businesses over the past seven years.
 `,
       },
       {
@@ -181,26 +189,24 @@ Furthermore, the web had matured in a big way with “Web 2.0” showing users t
         src: '/portfolio/freshbooks-case-study/modern-ui.png',
         alt: 'An early FreshBooks redesign exploration combining client activity',
         description: `
-## The solution: a platform of tools that share context and work together
+I helped design and systematize the new FreshBooks interface, contributing ideas that became app-wide patterns that boosted adoption and helped users make sense of each tool’s role in their small business accounting.
 
-I helped design and systematize the new FreshBooks, contributing ideas that became app-wide patterns that boosted engagement and helped users make sense of each tool’s role in their small business accounting.
+The WYSIWYG entity-creation screens, for example, turned long and complex forms into simple recognizable documents that only asked users to fill in the blanks.
 
-The WYSIWYG entity-creation screens, for example, turned long and complex forms into simple, recognizable documents that simply required users to “fill in the blanks”.
+I also contributed the “Meta Pane”: each entity had its own set of tools and related settings which, in the old world, cluttered the UI. The Meta Pane rolled that functionality into tidy self-summarizing drawers, simplifying the UI while greatly boosting visibility of oft overlooked tools.
 
-I also contributed the “Meta Pane”: each entity had its own set of tools and related settings which, in the old world, cluttered the UI. The Meta Pane rolled that functionality into neat little self-summarizing drawers of functionality on the right side of every entity. Users were also able to more clearly see valuable features and functionality they might have missed in the old app.
 `,
       },
       {
         id: 'freshbooks-shared-patterns',
+        title: 'The Design System',
         slug: 'shared-patterns',
         src: '/portfolio/freshbooks-case-study/sketch-design-system-library.png',
         alt: 'Current FreshBooks project creation flow using shared form and settings patterns',
         description: `
-## Long-term support
+Using Sketch at the time, I built the supporting materials to help the other designers and developers more quickly experiment and prototype without sweating the details.
 
-With a design system in place, I set to work on building supporting materials to help the other designers easily build new screens “like LEGO”, using patterns and tokens encoded into the components themselves (I was using Sketch at the time).
-
-I also led the writing and building of documentation so developers and designers had access to real, working examples of our components, from “atoms” to “organisms”, complete with guidance on when to use each and where to find good examples of them in the living product.
+I also led the writing and building of documentation so developers and designers had access to real, working examples of our components from “atoms” to “organisms”, complete with guidance on when to use each and where to find good examples of them in the live product.
 `,
       },
     ],
@@ -277,6 +283,7 @@ There are few things from which I derive more satisfaction than my Figma plugins
     screenshots: [
       {
         id: 'aarons-toolbox-overview',
+        title: 'Tedium-Tackling Tools',
         slug: 'overview',
         src: '/portfolio/aarons-toolbox/aarons-toolbox-community-preview.mp4',
         width: 1920,
@@ -285,14 +292,11 @@ There are few things from which I derive more satisfaction than my Figma plugins
       },
       {
         id: 'normalizer',
+        title: 'Tool 1: Normalizer',
         slug: 'normalizer',
         src: '/portfolio/aarons-toolbox/store-images--normalizer.png',
         alt: '2 of 6: Normalizer',
         description: `
-# Small tools for repeated friction
-
-Some Toolbox utilities automate repetitive tasks; others simplify workflows that are technically possible but needlessly tedious. Each began with a problem I encountered often enough that solving it once was worth turning into a tool.
-
 The Normalizer helps designers identify “stray tokens” in their selections and fix them all in one swoop. It highlights the differences between your selected nodes and allows you to coerce them towards your design system.
 
 One example use case: a designer can select a frame with dozens of font sizes throughout and, in a few clicks, “redesign” with only a few, forcing each node to choose its closest allowed size. Instant, effortless conformity!
@@ -300,27 +304,25 @@ One example use case: a designer can select a frame with dozens of font sizes th
       },
       {
         id: 'randomizer',
+        title: 'Tool 2: Randomizer',
         slug: 'randomizer',
         src: '/portfolio/aarons-toolbox/store-images--randomizer.png',
         alt: '3 of 6: Randomizer',
         description: `
-# Make sample data feel believable
-
 **Property Randomizer** began with a dashboard project. I wanted charts and data to look realistic enough that placeholder content would not distract from the design decisions being tested.
 
-It began as an ugly form with \`min\` and \`max\` inputs for randomizing only the \`height\` property of selected nodes and quickly evolved into a whole lot more.
+It began as an ugly form with \`min\` and \`max\` inputs for randomizing only the \`height\` property of selected nodes. It then quickly evolved into a whole lot more.
 
 The latest Randomizer will write to just about any Figma node data type there is, including document variables, component properties, and individual colour channels.
 `,
       },
       {
         id: 'componentizer',
+        title: 'Tool 3: Componentizer',
         slug: 'componentizer',
         src: '/portfolio/aarons-toolbox/store-images--componentizer.png',
         alt: '4 of 6: Componentizer',
         description: `
-# Create components from disparate instances
-
 I realized that most of the components I make in Figma are created AFTER I’ve already hand-crafted (copy-pasted...) a few instances of the same thing. Starting with a component from the very beginning isn’t always feasible, but this reverse flow meant not only creating the component itself but also configuring variants, overrides, and interactions.
 
 The Componentizer works backwards from your already-built instances. It surfaces differences and lets you decide whether they’re part of a variant or just a plain ol’ override. Once you’ve assigned traits to their variants, one click creates the component, its variants, and any interactions you chose, and replaces your selected originals with instances of the new component. Bam! So much time and tedium saved.
@@ -328,23 +330,21 @@ The Componentizer works backwards from your already-built instances. It surfaces
       },
       {
         id: 'distributor',
+        title: 'Tool 4: Distributor',
         slug: 'distributor',
         src: '/portfolio/aarons-toolbox/store-images--distributor.png',
         alt: '5 of 6: Distributor',
         description: `
-# Useful for work AND play
-
 The Distributor is helpful for laying out large numbers of nodes, and it’s also wildly amusing to just mess around with the power of instantly and perfectly placing oodles of objects on an arbitrary path.
 `,
       },
       {
         id: 'selection-saver',
+        title: 'Tool 5: Selection Saver',
         slug: 'selection-saver',
         src: '/portfolio/aarons-toolbox/store-images--selection-saver.png',
         alt: '6 of 6: Selection Saver',
         description: `
-# A missing feature became a shared tool
-
 **Selection Saver** revived a feature I missed from Adobe Illustrator. It and Property Randomizer grew into tools used by tens of thousands of people in the Figma Community—the most satisfying proof that I don’t suffer this tedium alone.
 `,
       },
@@ -387,6 +387,7 @@ I built a \`ContentfulSpotCopy\` component that accepts a \`path\` and a \`rende
     screenshots: [
       {
         id: 'informal-systems-walkthrough',
+        title: 'The Front-End Handyman',
         slug: 'walkthrough',
         src: '/portfolio/informal-systems/walkthrough.mp4',
         width: 1544,
@@ -419,6 +420,7 @@ I’ve learned a LOT building this game over and over, including the architectur
     screenshots: [
       {
         id: 'nextphrase-intro',
+        title: 'A simple game to explore new tech',
         slug: 'intro',
         src: '/portfolio/nextphrase/intro-video.webm',
         width: 442,
@@ -453,7 +455,8 @@ export function authoredScreenshotDescriptions(): Record<string, string> {
   const projects: PortfolioProject[] = rawPortfolioSlides
   return Object.fromEntries(projects.flatMap(project =>
     project.screenshots.flatMap(image =>
-      image.description ? [[image.src, image.description.trim()]] : [],
+      // Remove the template's framing lines while preserving authored whitespace.
+      image.description ? [[image.id, image.description.replace(/^\n|\n$/g, '')]] : [],
     ),
   ))
 }

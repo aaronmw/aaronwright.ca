@@ -4,6 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { mosaicProjects, toMosaicMedia } from '@/lib/mosaic'
 import { authoredScreenshotDescriptions } from '@/lib/portfolio'
 import { onePagerProjects } from '@/components/one-pager/projects'
+import mergedCopyDrafts from '@/components/one-pager/mergedCopyDrafts.json'
 import {
   biographyDraftKey,
   captionKey,
@@ -11,16 +12,20 @@ import {
   introDraftKey,
   slideTitleKey,
 } from '@/components/one-pager/noteDrafts'
+import { ActionScope, ActionSlideScope } from '@/components/one-pager/ActionScope'
+import { MosaicViewerButton } from '@/components/mosaic/MosaicViewerButton'
+import { MosaicProjectLink } from '@/components/mosaic/MosaicProjectLink'
+import { nextProjectAction } from '@/components/one-pager/ProjectSlideNote'
 import { projectSlideTitle } from '@/components/mosaic/projectSlides'
 import { biographySource } from '@/lib/mosaicAboutCopy'
 import { pageCopy, pageCopyKey, projectLinkKey, projectLinkTemplate } from '@/components/one-pager/pageCopyFields'
 import { introHeadline } from '@/components/one-pager/introCopy'
 import { copyCaretAtClick, copyNoWrapRanges } from '@/components/one-pager/copyCaret'
 import { InlineActionLabel } from '@/components/one-pager/InlineActionLabel'
-import type { RenderCopyAction } from '@/components/one-pager/PageCopy'
+import { PageCopyContext, type RenderCopyAction } from '@/components/one-pager/PageCopy'
 import { InlineNote, InlineCopyEditor } from '@/components/one-pager/InlineNote'
-import { actionKey } from '@/components/portfolio/presentation/actionFaces'
-import { portfolioTuningOptions } from '@/components/one-pager/elementTuning'
+import { actionKey, authoredFace, finalProjectLabel } from '@/components/portfolio/presentation/actionFaces'
+import { createPortfolioTuning, portfolioTuningOptions } from '@/components/one-pager/elementTuning'
 
 const projects = onePagerProjects(mosaicProjects)
 const descriptions = authoredScreenshotDescriptions()
@@ -31,48 +36,167 @@ const loopio = projects.find(project => project.id === 'loopio')!
 
 function storage() {
   const saved = new Map<string, string>()
-  vi.stubGlobal('localStorage', {
+  const localStorage = {
     getItem: (key: string) => saved.get(key) ?? null,
     setItem: (key: string, value: string) => saved.set(key, value),
-  })
-  vi.stubGlobal('window', new EventTarget())
+    removeItem: (key: string) => saved.delete(key),
+  }
+  vi.stubGlobal('localStorage', localStorage)
+  vi.stubGlobal('window', Object.assign(new EventTarget(), { localStorage }))
   return saved
 }
 afterEach(() => vi.unstubAllGlobals())
 
-it('shares each viewer arrow label between project editors and the face Label field', () => {
+it('treats the desktop Radio App copy as authored defaults on both slides', () => {
+  const saved = storage()
+  const store = create()
+  for (const [id, phrase] of [
+    ['radio-app-modern', 'surfing the Canadian airwaves'],
+    ['radio-app-demo', 'ran out of room around the dial'],
+  ]) {
+    const note = store.note('radio-app', id, 'markdown')
+    expect(note.published).toContain(phrase)
+    expect(note.source).toBe(note.published)
+    saved.set('portfolio.one-pager.notes-text.v1/' + note.key, JSON.stringify(note.published))
+  }
+  const restored = create()
+  expect(restored.changes(restored.getSnapshot())).toEqual({})
+})
+
+it('retires the seven exported drafts once and keeps later edits, including intentional reversions', () => {
+  const saved = storage()
+  const store = create()
+  for (const [key, text] of Object.entries(mergedCopyDrafts)) store.change(key, text)
+  expect(store.getSnapshot()).toEqual(mergedCopyDrafts)
+  store.change(introDraftKey, 'New headline')
+  store.retireMergedDrafts()
+  expect(store.changes(store.getSnapshot())).toEqual({ intro: { headline: 'New headline' } })
+  expect(JSON.parse(saved.get('portfolio.one-pager.merged-copy.2026-12-16')!)).toEqual(mergedCopyDrafts)
+  expect(store.note('radio-app', 'radio-app-modern', 'markdown').published).toContain('transmitter locations')
+  expect(projects.find(project => project.id === 'gift-exchanges')?.overlayIconTone).toBe('light')
+  const key = 'radio-app/summary'
+  store.change(key, mergedCopyDrafts[key])
+  const restored = create()
+  restored.retireMergedDrafts()
+  expect(restored.getSnapshot()[key]).toBe(mergedCopyDrafts[key])
+})
+
+it('keeps newer edits to exported fields, including an edit from another tab during restoration', () => {
+  const saved = storage()
+  const store = create()
+  store.change(biographyDraftKey, 'Revised biography')
+  store.change('radio-app/summary', mergedCopyDrafts['radio-app/summary'])
+  store.change('gift-exchanges/summary', mergedCopyDrafts['gift-exchanges/summary'])
+  saved.set('portfolio.one-pager.notes-text.v1/radio-app/summary', JSON.stringify('New radio copy'))
+  store.retireMergedDrafts()
+  expect(create().getSnapshot()).toEqual({
+    [biographyDraftKey]: 'Revised biography',
+    'radio-app/summary': 'New radio copy',
+  })
+})
+
+it('moves old shared labels once and keeps subsequent edits in tuning only', () => {
   const saved = storage()
   const prefix = 'portfolio.one-pager.notes-text.v1/'
   saved.set(prefix + 'freshbooks/actions/next', '"Next"')
   saved.set(prefix + 'freshbooks/actions/previous', '"Back"')
-  const store = create()
-  const next = actionKey('next', loopio.id)
-  const previous = actionKey('previous', freshbooks.id)
-  expect(next).toBe(actionKey('next', freshbooks.id))
-  expect(previous).toBe(actionKey('previous', loopio.id))
-  expect(actionKey('next-detail', loopio.id)).toBe('loopio/actions/next-detail')
-  const { targets } = portfolioTuningOptions(projects, [], undefined, store.labelSource)
-  const arrow = targets.find(target => target.id === next)
-  const face = arrow?.controls?.find(control => control.kind === 'button-face')
-  if (face?.kind !== 'button-face' || !face.labelSource) throw new Error('Missing editable viewer arrow')
-  expect(arrow?.label).toBe('All project viewers · Next slide')
-  expect(targets.filter(target => target.id.endsWith('/actions/previous'))).toHaveLength(1)
-  expect(targets.filter(target => target.id.endsWith('/actions/next'))).toHaveLength(1)
-  expect(face.labelSource.getSource()).toBe('Next')
-  store.change(next, 'Continue')
-  expect(face.labelSource.getSource()).toBe('Continue')
-  face.labelSource.change('Forward')
-  expect(create().getSnapshot()).toMatchObject({ [next]: 'Forward', [previous]: 'Back' })
-  face.labelSource.change('Next slide')
-  const restored = create()
-  expect(restored.changes(restored.getSnapshot())).toEqual({ actions: { [previous]: 'Back' } })
+  saved.set(prefix + 'viewer/actions/previous', 'null')
+  saved.set(prefix + 'freshbooks/actions/close', '"Close this Project"')
+  const notes = create()
+  const tuning = createPortfolioTuning(projects)
+  const next = actionKey('next', loopio.id, loopio.media[0].id)
+  expect(tuning.buttonLabel(next).getText()).toBe('Next')
+  expect(tuning.buttonLabel(actionKey('previous', loopio.id, loopio.media[1].id)).getText()).toBe('Previous Slide')
+  expect(tuning.buttonLabel(actionKey('close', freshbooks.id)).getText()).toBe('Close this Project')
+  expect(tuning.buttonLabel(actionKey('close', loopio.id))).not.toBe(tuning.buttonLabel(actionKey('close', freshbooks.id)))
+  expect(Object.keys(tuning.getChanges().subgroups!)).toEqual(['slides.next.filmstrip'])
+  expect(notes.changes(notes.getSnapshot())).toEqual({})
+  expect(tuning.getChanges().targets).toBeUndefined()
+  tuning.resetAll()
+  tuning.dispose()
+  const reopened = createPortfolioTuning(projects)
+  expect(reopened.getChanges()).toEqual({})
+  expect(reopened.buttonLabel(next).getSource()).toBe('Next Slide')
+  reopened.dispose()
+})
+
+it('keeps a pinned final edit with the last position and the actual project action with its project', () => {
+  storage()
+  const tuning = createPortfolioTuning(projects)
+  const age = tuning.buttonLabel(actionKey('next-project', 'age-dot-fund'))
+  const second = tuning.buttonLabel(actionKey('next-project', 'loopio'))
+  const arrow = tuning.buttonLabel(actionKey('next', 'loopio', loopio.media[0].id))
+  expect(age.getText()).toBe('Back to First Project')
+  expect(second.getText()).toBe('Next Project')
+  expect(arrow.getText()).toBe('Next Slide')
+  const session = age.beginEdit()
+  expect(session.source).toBe('Back to First Project')
+  const reordered = [...projects.filter(project => project.id !== 'loopio'), loopio]
+  tuning.updateProjects(reordered)
+  session.change('Start over')
+  expect(second.getText()).toBe('Start over')
+  expect(age.getText()).toBe('Next Project')
+  expect(tuning.getChanges()).toEqual({
+    targets: { [finalProjectLabel.id]: { base: { 'button-label': 'Start over' } } },
+  })
+  const cancel = second.beginEdit()
+  cancel.cancel()
+  expect(second.getText()).toBe('Start over')
+  tuning.updateProjects(projects)
+  expect(age.getText()).toBe('Start over')
+  expect(second.getText()).toBe('Next Project')
+  tuning.resetAll()
+  expect(age.getText()).toBe(finalProjectLabel.default)
+  tuning.dispose()
+})
+
+it('renders current labels through the same IDs used by Tune, including the final destination', () => {
+  const saved = storage()
+  const age = projects.find(project => project.id === 'age-dot-fund')!
+  saved.set('portfolio.one-pager.notes-text.v1/age-dot-fund/actions/first-project', '"Start over"')
+  const tuning = createPortfolioTuning(projects)
+  const select = vi.fn()
+  const render = (order: typeof projects) => {
+    const last = order.at(-1)!
+    const action = nextProjectAction({
+      project: last, projectNavigation: { projects: order, select }, open: true,
+      index: 0, origin: null, onIndexChange: vi.fn(), onRequestClose: vi.fn(), onExited: vi.fn(),
+    }, false)!
+    const html = renderToStaticMarkup(
+      <PageCopyContext.Provider value={{
+        text: (field, render) => render(pageCopy[field]),
+        action: (id, _source, _label, render) => render(tuning.buttonLabel(id).getText()),
+      }}>
+        <ActionScope.Provider value={last.id}>{action}</ActionScope.Provider>
+        <ActionScope.Provider value={loopio.id}>
+          <ActionSlideScope.Provider value={loopio.media[0].id}>
+            <MosaicViewerButton action="next" />
+          </ActionSlideScope.Provider>
+        </ActionScope.Provider>
+        <MosaicProjectLink projectId={age.id} title={age.title} href={age.url!} />
+      </PageCopyContext.Provider>,
+    )
+    expect(html).toContain('>Start over<')
+    expect(html).toContain('aria-label="Next Slide"')
+    expect(html).toMatch(/role="tooltip">Next Slide</)
+    expect(html).toContain('>Visit AGE.fund<')
+    expect(html).toContain('href="https://age.fund"')
+    action.props.onClick({ detail: 0 })
+    expect(select).toHaveBeenLastCalledWith(order[0], expect.objectContaining({ mediaId: order[0].media[0].id }), true)
+  }
+  render(projects)
+  const reversed = [...projects].reverse()
+  tuning.updateProjects(reversed)
+  render(reversed)
+  expect(tuning.buttonLabel(actionKey('next-project', age.id)).getText()).toBe('Next Project')
+  tuning.dispose()
 })
 
 it('shows a missing title after a sort without writing the placeholder into the editor or changes', () => {
   storage()
-  const store = create()
   const [first, second, ...rest] = freshbooks.media
-  const ordered = { ...freshbooks, media: [second, first, ...rest] }
+  const ordered = { ...freshbooks, media: [{ ...second, title: undefined }, first, ...rest] }
+  const store = createNoteDraftStore([ordered], descriptions)
   const { targets } = portfolioTuningOptions([ordered], [], undefined, store.labelSource)
   const key = slideTitleKey(freshbooks.id, second.id)
   const face = targets.find(target => target.id === key)?.controls?.find(control => control.kind === 'button-face')
@@ -97,7 +221,7 @@ it('round-trips exact text across projects and exports only changed slide fields
   const before = store.note(loopio.id, 'loopio-comparison', 'before')
   const after = store.note(loopio.id, 'loopio-comparison', 'after')
   const text = '## Revised\n\n- **Bold**  \n- [Link](https://example.org)\n'
-  expect(ordinary.source).toContain('## Long-term support')
+  expect(ordinary.source).toContain('Using Sketch at the time')
   expect(ordinary.source).not.toContain('&nbsp;')
   expect(ordinary.published).toContain('&nbsp;')
   expect(store.changes(store.getSnapshot())).toEqual({})
@@ -144,10 +268,12 @@ it('restores slide and phase titles by stable ID and exports only changed rows',
   const comparisonTitle = slideTitleKey(project.id, comparisonMedia.id)
   const beforeTitle = slideTitleKey(project.id, comparisonMedia.id, 'before')
   const after = store.note(project.id, 'freshbooks-comparison', 'after')
+  expect(after.source).not.toContain('&nbsp;')
+  expect(after.source).toMatch(/oft overlooked tools\.\n$/)
   expect(projectSlideTitle(ordinaryMedia)).toBe('Shared patterns')
   expect(projectSlideTitle(comparisonMedia, 'before')).toBe('Classic invoice')
   expect(projectSlideTitle(comparisonMedia, 'after')).toBe('After')
-  expect(projectSlideTitle(freshbooks.media[1])).toBe('Missing field: Title')
+  expect(projectSlideTitle(freshbooks.media[1])).toBe('The Design System')
   expect(projectSlideTitle(ordinaryMedia, undefined, '   ')).toBe('Missing field: Title')
   store.change(slideTitle, 'Design patterns')
   store.change(comparisonTitle, 'Invoicing redesign')
@@ -169,7 +295,7 @@ it('restores slide and phase titles by stable ID and exports only changed rows',
     },
   })
   restored.change(slideTitle, 'Shared patterns')
-  restored.change(comparisonTitle, '')
+  restored.change(comparisonTitle, 'Modernizing a Classic')
   restored.change(beforeTitle, 'Classic invoice')
   restored.change(after.key, after.source)
   expect(restored.changes(restored.getSnapshot())).toEqual({})
@@ -209,11 +335,11 @@ it('reads older comparison drafts and never resurrects a reverted field', () => 
   const after = store.note(freshbooks.id, 'freshbooks-comparison', 'after')
   expect(store.getSnapshot()).toEqual({ [after.key]: 'Old draft' })
   const invoice = store.note(freshbooks.id, 'freshbooks-new-invoice', 'after')
-  expect(invoice.source).toBe('')
+  expect(invoice.source).toContain('full-fidelity preview')
   store.change(invoice.key, 'New invoice notes')
   store.change(after.key, after.source)
   expect(create().getSnapshot()).toEqual({ [invoice.key]: 'New invoice notes' })
-  store.change(invoice.key, '')
+  store.change(invoice.key, invoice.source)
   expect(create().getSnapshot()).toEqual({})
 })
 
@@ -250,7 +376,7 @@ it('compares against updated authored content and keeps other slides independent
   store.change(note.key, 'New source')
   const next = createNoteDraftStore(projects, {
     ...descriptions,
-    [freshbooks.media.find(media => media.id === note.slideId)!.src]: 'New source',
+    [note.slideId]: 'New source',
   })
   expect(next.changes(next.getSnapshot())).toEqual({})
   const video = store.note(
@@ -301,7 +427,7 @@ it('persists caption Markdown by project and exports a shared category only once
   })
   restored.change(name, loopio.title)
   restored.change(description, loopio.summary)
-  restored.change(category, 'Product redesigns')
+  restored.change(category, 'Product Redesigns')
   expect(create().getSnapshot()).toEqual({})
 })
 
@@ -355,25 +481,93 @@ it('combines older headline drafts and exports one Markdown string alongside pro
   expect(create().getSnapshot()[introDraftKey]).toBeUndefined()
 })
 
-it('restores biography Markdown and shared labels and drops each override on reversion', () => {
-  storage()
+it('keeps ordinary biography edits separate from scoped Visit and contact labels', () => {
+  const saved = storage()
+  const prefix = 'portfolio.one-pager.notes-text.v1/'
+  const ageId = projectLinkKey('age-dot-fund')
+  saved.set(prefix + ageId, '"View the fund"')
+  saved.set(prefix + pageCopyKey('email'), '"Get in touch"')
   const draft = 'I design **tools** for AI teams.\n\n[Contact](mailto:me@example.org)'
   const store = create()
   expect(biographySource).toContain('**FreshBooks**')
   expect(biographySource).not.toMatch(/<abbr|&nbsp;/)
   store.change(biographyDraftKey, draft)
-  store.change(pageCopyKey('email'), 'Get in touch')
-  store.change(projectLinkKey('loopio'), 'Explore {project}')
-  const restored = create()
-  expect(restored.changes(restored.getSnapshot())).toEqual({
-    intro: { biography: draft },
-    page: { email: 'Get in touch' },
-    projects: { loopio: { linkLabel: 'Explore {project}' } },
+  const tuning = createPortfolioTuning(projects)
+  const age = tuning.buttonLabel(ageId)
+  const visit = tuning.buttonLabel(projectLinkKey('loopio'))
+  expect(visit.getSource()).toBe(projectLinkTemplate)
+  expect(visit.getText()).toBe('Visit Loopio')
+  expect(age.getText()).toBe('View the fund')
+  const session = visit.beginEdit()
+  expect(session.source).toBe('Visit {project}')
+  expect(session.scopeLabel).toContain('All Visit buttons')
+  expect(session.validate('Explore {missing}')).toContain('{missing}')
+  session.change('Explore {missing}')
+  expect(visit.getText()).toBe('Visit Loopio')
+  session.change('Explore {project}')
+  expect(visit.getText()).toBe('Explore Loopio')
+  expect(age.getText()).toBe('View the fund')
+  age.beginEdit().change('Visit AGE.fund')
+  tuning.updateProjects(projects.map(project => project === loopio ? { ...project, title: 'A {project} title' } : project))
+  expect(visit.getText()).toBe('Explore A {project} title')
+  tuning.dispose()
+  const restored = createPortfolioTuning(projects)
+  expect(restored.buttonLabel(ageId).getText()).toBe('Visit AGE.fund')
+  expect(restored.getChanges()).toEqual({
+    roles: { visit: { base: { 'button-label': 'Explore {project}' } } },
+    targets: {
+      [ageId]: { base: { 'button-label': 'Visit AGE.fund' } },
+      'page/email': { base: { 'button-label': 'Get in touch' } },
+    },
   })
-  restored.change(biographyDraftKey, biographySource)
-  restored.change(pageCopyKey('email'), pageCopy.email)
-  restored.change(projectLinkKey('loopio'), projectLinkTemplate)
-  expect(create().getSnapshot()).toEqual({})
+  expect(store.changes(store.getSnapshot())).toEqual({ intro: { biography: draft } })
+  restored.resetAll()
+  expect(restored.buttonLabel(ageId).getText()).toBe('Visit AGE.fund')
+  expect(restored.buttonLabel('page/email').getText()).toBe(pageCopy.email)
+  expect(create().getSnapshot()).toEqual({ [biographyDraftKey]: draft })
+  restored.dispose()
+})
+
+it('imports only changed Visit properties and keeps wrap styling on its project after a reorder', () => {
+  const saved = storage()
+  const key = (scope: string, id: string, property = 'button-face') =>
+    'portfolio.one-pager.element-tuning.v1/' + JSON.stringify([scope, id, 'base', property])
+  const age = projectLinkKey('age-dot-fund')
+  const advance = actionKey('next-project', 'age-dot-fund')
+  const authored = authoredFace(true, undefined, 'external')
+  const globe = { ...authored, right: { ...authored.right!, name: 'globe' } }
+  saved.set(key('target', age), JSON.stringify({ authored, value: globe }))
+  saved.set(key('target', projectLinkKey('loopio')), JSON.stringify({ value: globe }))
+  saved.set(key('role', 'visit', 'right-icon-weight'), JSON.stringify({ value: 'regular' }))
+  saved.set(key('target', 'age-dot-fund/actions/first-project'), JSON.stringify({
+    value: authoredFace(true, undefined, 'external'),
+  }))
+  saved.set('portfolio.one-pager.notes-text.v1/age-dot-fund/actions/first-project', '"Start over"')
+  const tuning = createPortfolioTuning(projects)
+  const expected = {
+    roles: { visit: { base: { 'right-icon-weight': 'regular' } } },
+    targets: {
+      [age]: { base: { 'right-icon-name': 'globe' } },
+      [projectLinkKey('loopio')]: { base: { 'right-icon-name': 'globe' } },
+      [advance]: { base: { 'right-icon-name': 'arrow-up-right-from-square' } },
+      [finalProjectLabel.id]: { base: { 'button-label': 'Start over' } },
+    },
+  }
+  expect(tuning.getChanges()).toEqual(expected)
+  const reordered = [...projects].reverse()
+  tuning.updateProjects(reordered)
+  expect(tuning.buttonLabel(advance).getText()).toBe('Next Project')
+  expect(tuning.buttonLabel(actionKey('next-project', reordered.at(-1)!.id)).getText()).toBe('Start over')
+  expect(tuning.getChanges()).toEqual(expected)
+  tuning.dispose()
+  const reopened = createPortfolioTuning(reordered)
+  expect(reopened.getChanges()).toEqual(expected)
+  reopened.resetAll()
+  reopened.dispose()
+  expect(JSON.parse(saved.get(key('target', age))!)).toEqual({ authored, value: globe })
+  const clean = createPortfolioTuning(projects)
+  expect(clean.getChanges()).toEqual({})
+  clean.dispose()
 })
 
 it('maps the clicked character boundary back into formatted copy and link templates', () => {
@@ -427,8 +621,12 @@ it('follows a single click once and cancels navigation for a double-click on a l
       preventDefault: vi.fn(),
     } as unknown as MouseEvent<HTMLAnchorElement>)
     let events!: NonNullable<Parameters<RenderCopyAction>[1]>
+    const beginEdit = vi.fn(() => ({ source: 'Email me', validate: () => undefined, change: vi.fn(), cancel: vi.fn(), scopeLabel: 'Email me' }))
     renderToStaticMarkup(
-      <InlineActionLabel targetId="page/email" source="Email me" label="Edit Email me label" value="Email me" change={() => {}} render={(label, props) => {
+      <InlineActionLabel targetId="page/email" label="Edit Email me label" source={{
+        getText: () => 'Email me', getSource: () => 'Email me', getScopeLabel: () => 'Email me', subscribe: () => () => {},
+        change: vi.fn(), beginEdit,
+      }} render={(label, props) => {
         events = props!
         return <a href="mailto:me@example.org">{label}</a>
       }} />,
@@ -455,6 +653,12 @@ it('follows a single click once and cancels navigation for a double-click on a l
       expect(native.preventDefault).not.toHaveBeenCalled()
     }
     expect(vi.getTimerCount()).toBe(0)
+    expect(beginEdit).toHaveBeenCalledTimes(1)
+    expect(events['aria-keyshortcuts']).toContain('F2')
+    events.onKeyDown!({
+      key: 'F2', nativeEvent: {}, preventDefault: vi.fn(), stopPropagation: vi.fn(),
+    } as unknown as React.KeyboardEvent<HTMLElement>)
+    expect(beginEdit).toHaveBeenCalledTimes(2)
   } finally {
     vi.useRealTimers()
   }

@@ -4,6 +4,7 @@ import { cn } from '@/lib/cn'
 import Image from 'next/image'
 import { preload } from 'react-dom'
 import { PortfolioButton } from '../portfolio/presentation/PortfolioControls'
+import { MediaPlaceholder } from '../portfolio/presentation/MediaPlaceholder'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faArrowsLeftRight } from '@fortawesome/free-solid-svg-icons'
 import {
@@ -33,6 +34,8 @@ import styles from './ImageComparison.module.css'
 export type ImageComparisonProps = {
   ref?: Ref<HTMLDivElement>
   comparison: ComparisonPair
+  /** Previews only. Zoom and fullscreen comparisons retain the original pixels. */
+  sizes?: string
   interactive?: boolean
   viewportControls?: boolean
   dividerFade?: number
@@ -46,7 +49,7 @@ export type ImageComparisonProps = {
   onChange?: (value: number) => void
   onGrab?: () => void
   onRelease?: (value: number) => void
-  onOpenImage?: (image: ImageData) => void
+  onOpenImage?: (image: ImageData, opener: HTMLButtonElement) => void
   disabled?: boolean
   effectEnabled?: boolean
   hoverPaused?: boolean
@@ -62,11 +65,13 @@ type LoadState = 'loading' | 'ready' | 'error'
 
 function ComparisonImage({
   image,
+  sizes,
   interactive,
   onStatus,
   imageRef,
 }: {
   image: ImageData
+  sizes?: string
   imageRef: RefObject<HTMLImageElement | null>
   interactive: boolean
   onStatus: (state: LoadState) => void
@@ -78,11 +83,19 @@ function ComparisonImage({
       alt={interactive ? image.alt : ''}
       width={image.width}
       height={image.height}
-      unoptimized
+      data-footer-height={image.footerHeight}
+      style={image.footerHeight ? {
+        clipPath: `inset(0 0 ${100 * image.footerHeight / image.height}% 0)`,
+      } : undefined}
+      sizes={sizes}
+      unoptimized={!sizes}
       loading="eager"
       draggable={false}
       onLoad={event => {
         const element = event.currentTarget
+        // The pinned footer must reuse the selected preview, never fetch the original.
+        if (sizes && image.footerHeight && element.parentElement)
+          element.parentElement.style.backgroundImage = `url("${element.currentSrc}")`
         void element.decode().then(
           () => {
             if (element.isConnected) onStatus('ready')
@@ -164,6 +177,7 @@ function ComparisonControls({
   }, [bounds.min, bounds.max, sizes.imageWidth, disabled, viewport])
   useEffect(() => {
     if (disabled || !input.current || !frame.current || !controls.current) return
+    // Each grab reads fresh bounds. Rebinding on resize would drop an active drag.
     return bindComparisonRange(
       input.current,
       frame.current,
@@ -174,7 +188,7 @@ function ComparisonControls({
       () => latest.current.onGrab?.(),
       value => latest.current.onRelease?.(value),
     )
-  }, [frame, bounds.min, bounds.max, sizes.imageWidth, disabled, maxTilt, onTilt])
+  }, [frame, disabled, maxTilt, onTilt])
   const revealed = Math.round(geometry.revealed)
   return (
     <div
@@ -224,24 +238,15 @@ function ComparisonStatus({
   interactive: boolean
   retry: () => void
 }) {
+  if (!failed) return <MediaPlaceholder />
+  if (!interactive) return <Image src="/portfolio/missing-media.svg" alt="" fill unoptimized />
   return (
     <div
       className={cn(styles.status, 'absolute inset-0 flex flex-col items-center justify-center gap-[12px] bg-white text-[14px]')}
-      role={interactive ? 'status' : undefined}
+      role="status"
     >
-      {failed ? (
-        <>
-          <span>Images couldn’t load.</span>
-          {interactive ? (
-            <PortfolioButton action="retry" aria-label="Retry comparison images" onClick={retry} />
-          ) : null}
-        </>
-      ) : (
-        <span
-          className={styles.loading}
-          aria-label="Loading comparison"
-        />
-      )}
+      <span>Images couldn’t load.</span>
+      <PortfolioButton action="retry" aria-label="Retry comparison images" onClick={retry} />
     </div>
   )
 }
@@ -260,6 +265,7 @@ export function ImageComparison(props: Props) {
 
 function ComparisonSurface({
   comparison,
+  sizes,
   interactive = false,
   viewportControls = false,
   hitboxWidth = defaultDividerHitboxWidth,
@@ -306,6 +312,9 @@ function ComparisonSurface({
     openingSkew,
   )
   const { revealedSide } = geometry
+  const openImageSize = revealedSide && !comparison[revealedSide].footerHeight
+    ? comparison[revealedSide]
+    : frame
   const { after } = comparison
   const hover = revealedSide === 'after' && effectEnabled ? after.hover : undefined
   // Close locks input one render before the viewer takes its return snapshot.
@@ -364,10 +373,18 @@ function ComparisonSurface({
         {(['after', 'before'] as const).map(side => (
           <div
             key={side}
-            className={cn(styles.imageLayer, 'absolute inset-0 bg-white')}
+            className={cn(
+              styles.imageLayer,
+              'absolute inset-0 bg-white',
+              comparison[side].footerHeight && 'bg-size-[100%_auto] bg-bottom bg-no-repeat',
+            )}
             data-comparison-side={side}
+            style={!sizes && comparison[side].footerHeight ? {
+              backgroundImage: `url("${comparison[side].src}")`,
+            } : undefined}
           >
             <ComparisonImage
+              sizes={sizes}
               imageRef={side === 'before' ? beforeImage : afterImage}
               image={comparison[side]}
               interactive={interactive}
@@ -397,11 +414,11 @@ function ComparisonSurface({
             type="button"
             disabled={disabled}
             className={cn(styles.openImage, 'absolute w-full cursor-zoom-in border-0 bg-transparent p-0')}
-            style={{ aspectRatio: `${comparison[revealedSide].width} / ${comparison[revealedSide].height}` }}
+            style={{ aspectRatio: `${openImageSize.width} / ${openImageSize.height}` }}
             aria-label={`Open ${revealedSide} image fullscreen`}
             onClick={event => {
               event.currentTarget.focus({ preventScroll: true })
-              onOpenImage(comparison[revealedSide])
+              onOpenImage(comparison[revealedSide], event.currentTarget)
             }}
           >
             {hover && (
@@ -412,8 +429,7 @@ function ComparisonSurface({
       </div>
       {frameOverlay && state === 'ready' && <div className={cn(styles.overlayMask, 'pointer-events-none absolute inset-0 z-5')}>{frameOverlay}</div>}
       {renderSideOverlay && state === 'ready' && (['before', 'after'] as const).map(side => {
-        // The images share a top edge and width. A shorter source leaves blank
-        // space below it, outside that side's authorable rectangle.
+        // Annotation coordinates stay relative to the original top-aligned source.
         const source = comparison[side]
         const heightFraction = (source.height / source.width) * ratio
         const top = (geometry.center - geometry.edgeOffset) / 100
@@ -442,7 +458,7 @@ function ComparisonSurface({
         />
       ) : null}
       <span
-        className={cn(styles.divider, 'pointer-events-none absolute z-2')}
+        className={cn(styles.divider, 'pointer-events-none absolute z-2', state !== 'ready' && 'invisible')}
         data-comparison-divider
         aria-hidden="true"
       />

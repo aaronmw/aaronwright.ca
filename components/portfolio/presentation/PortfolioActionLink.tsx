@@ -16,7 +16,6 @@ type PortfolioActionLinkProps = Omit<ComponentProps<'a'>, 'target' | 'rel'> & {
   trailingIcon?: PortfolioIconName
   external?: boolean
   compact?: boolean
-  count?: number
 }
 
 /** Navigation actions share geometry; their destinations own the tone. */
@@ -27,7 +26,6 @@ export function PortfolioActionLink({
   trailingIcon,
   external = false,
   compact = false,
-  count,
   children,
   face,
   labelEditor,
@@ -43,10 +41,7 @@ export function PortfolioActionLink({
   ))
   const content = (
     <PortfolioButtonFace face={current} label={children} labelEditor={labelEditor}
-      leftName={leadingIcon} rightName={trailingIcon}>
-      {children}
-      {count !== undefined && <> <span className={cn(styles.countBadge, 'grid place-items-center leading-normal tabular-nums')}>{count}</span></>}
-    </PortfolioButtonFace>
+      leftName={leadingIcon} rightName={trailingIcon} />
   )
   if (labelEditor) {
     return <span {...props} {...appearance} data-tone={tone}>{content}</span>

@@ -14,7 +14,7 @@ const phasePosition = {
   after: { value: 0, logoOffset: -1 },
 }
 const centerSnapWidthPercent = 25
-type Split = { value: number; state: ComparisonState; skew?: number; logoOffset: number }
+type Split = { value: number; state: ComparisonState; skew?: number; logoOffset: number; readingSide?: 'before' | 'after' }
 
 /** Comparison edits last for this viewer session, including trips to other slides. */
 export function useMosaicViewerComparison({
@@ -23,14 +23,20 @@ export function useMosaicViewerComparison({
   open,
   phaseTransitionSeconds = defaultPhaseTransitionSeconds,
   initialComparisonValue = 50,
+  initialDestination,
   projectSlides,
   dockedDetails,
   openingRevealSeconds = defaultOpeningRevealSeconds,
 }: MosaicViewerProps) {
   const classify = dockedDetails ? comparisonSide : comparisonState
-  const introduced = useRef(new Set<string>())
+  // A direct tree choice owns the initial side, including the first reveal.
+  const side = initialDestination?.scope
+  const target = initialDestination && (side === 'before' || side === 'after')
+    ? { id: initialDestination.mediaId, phase: side } as const : undefined
+  const introduced = useRef(new Set(target ? [target.id] : []))
   const mediaId = project.media[index].id
   function initialSplit(id: string): Split {
+    if (target?.id === id) return { ...phasePosition[target.phase], state: target.phase }
     const value = id === project.media[0].id ? initialComparisonValue : 50
     return { value, logoOffset: 0, state: dockedDetails ? 'before' : comparisonState(value) }
   }
@@ -39,10 +45,16 @@ export function useMosaicViewerComparison({
   const split = splitFor(mediaId)
   // Animation callbacks retain their originating slide even during a carousel change.
   function setSplit(next: Split | ((previous: Split) => Split)) {
-    setSplits(previous => ({
-      ...previous,
-      [mediaId]: typeof next === 'function' ? next(previous[mediaId] ?? initialSplit(mediaId)) : next,
-    }))
+    setSplits(previous => {
+      const last = previous[mediaId] ?? initialSplit(mediaId)
+      const position = typeof next === 'function' ? next(last) : next
+      // A centered divider has no note of its own. Remember the last side per slide.
+      const readingSide = last.state === 'midpoint' ? last.readingSide : last.state
+      return {
+        ...previous,
+        [mediaId]: position.state === 'midpoint' ? { ...position, readingSide } : position,
+      }
+    })
   }
   const travel = useRef<gsap.core.Tween | null>(null)
   useLayoutEffect(() => {

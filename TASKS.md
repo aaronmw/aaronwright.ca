@@ -38,88 +38,45 @@ QA retains the October 1 port-zero fix: `next start --hostname 127.0.0.1 --port 
 lets the OS bind an available port atomically, then the runner reads its reported
 address. See [Node's port-zero behavior](https://nodejs.org/api/net.html#serverlistenport-host-backlog-callback).
 
-## One-pager cutover — November 27, 2026
+## Current release suite
 
-The homepage now contains the biography and nine project cards. Project links
-keep their `/work/<slug>` URLs. The grid, shelf, packing/crop editors and modal
-biography are retired. The public appearance control follows System or a saved
-Light/Dark override. Development uses the shared settings panel and inline
-Markdown editors. The older cutover notes below describe historical contracts.
+The one-page portfolio replaces the grid, standalone About viewer and fixed
+appearance. Version 5 measures the inline biography and fullscreen inspection.
+Project details stay in the viewer, so the old show/hide Notes task no longer
+describes a visitor action. The timing includes the hero portrait on entry and
+the usable details panel when opening a project. The FreshBooks reveal happens
+before image inspection starts, so its animation cannot skew the zoom timing.
 
-Project details now dock to the left in landscape and below the slide in portrait.
-In portrait, the lower 40% previews the details. Tap the preview or tug it up
-to read and use its links. Tap the handle, tug the header down, or press Escape
-to return to the media. Scrolling the open details keeps the sheet open.
-Notes stay in the dock while visitors browse. Slide and comparison-phase drawers
-follow the active media and can also select it. A still image opens fullscreen
-with the whole image in view on every device. A second click or tap zooms in
-at that point so visitors can choose a detail after seeing the whole image.
-A comparison side opens once fully revealed, and closing the image returns the
-visitor to the same divider position.
+Use all six tasks, four profiles and three repetitions (72 samples). Keep the
+existing budgets. The October grid reports and baseline are historical. Review
+a complete one-page run before accepting a matching baseline.
 
-Version 5 replaces the retired toggle-notes journey with fullscreen image
-inspection because Notes no longer have a separate show/hide control. It also
-measures homepage entry, opening a project, video controls, returning to the
-list and reading the inline biography. Existing profiles, repetitions and budgets still apply.
-Historical receipts and the accepted baseline retain their original fingerprint.
-A new browser run and reviewed measurements are required before release.
+The production runner uses these suites in Chromium desktop, WebKit desktop,
+and WebKit iPhone portrait and landscape.
 
-## Grid cutover — October 29, 2026
+| Suite | What to check |
+| --- | --- |
+| `onePager.spec.ts` | Introduction, biography, contact links, category navigation, keyboard and caption activation, fullscreen project tree, display mode |
+| `mosaicTransition.spec.ts` | One visible owner of the selected media during open, reverse and close, including reduced motion |
+| `mosaicRoutes.spec.ts` | Direct URLs, history, focus, redirects, 404s, canonical metadata and sitemap |
+| `mosaicRelease.spec.ts` | Published content, video, details sheet, comparisons, scrolling documents and fullscreen images |
 
-The approved release replaces the carousel portfolio with the ten-project grid
-at `/work`; `/` continues to redirect there. The old theme selector and carousel
-are retired. The grid retains its dark appearance, current media, biography,
-Notes typography and motion, shared presentation components, and development-only
-editors. There is no database connection in this portfolio.
+The development-only checks for saved overrides, the panel and inline editors
+run against a development build separately. Keep those controls out of production.
 
-This is an intentional **version 3 task-contract change**. The former menu,
-horizontal/vertical carousel, enlarged-image and appearance journeys do not
-represent the shipped interface. Their browser suites and published-portfolio
-isolation comparison are retired. Historical receipts remain evidence of their
-original contracts; they cannot serve as the grid's performance baseline.
+### Readiness and transition checks
 
-Establish a fresh baseline only after the complete grid browser suite, unit
-checks and all 72 performance samples pass and their measurements are reviewed.
-The existing `qa/baseline.json` stays untouched until that explicit acceptance.
-All four profiles, three repetitions, measured metrics and 30%/absolute relative
-budgets below remain unchanged. A new interface is the reason for the new task
-fingerprint; it is not an exception for a failed or incomplete run.
-
-The production browser matrix runs `mosaic.spec.ts`, `mosaicTransition.spec.ts`,
-`mosaicRoutes.spec.ts`, and `mosaicRelease.spec.ts` in Chromium desktop, WebKit
-desktop, and WebKit iPhone portrait/landscape. These cover packing and focus,
-single-owner image/video transitions, native history and direct links, redirects,
-metadata, Notes choreography and reversals, playback, About, and absence of editor
-controls. Pointer-hover assertions run only where the device supports hover;
-keyboard and touch-capable interactions retain coverage on every profile.
-Development adjustment/video-editor tests remain available via
-`pnpm test:e2e` against a development build, outside the production gate.
-The removed `/copy-editor`, `/case-study-intake`, and `/case-study-brochures`
-routes return 404 in development and production.
-
-## Fixed light appearance and authoring-page removal — October 30, 2026
-
-The portfolio always uses light appearance without a selector or saved theme
-preference. Surfaces are pure white across the grid, viewer, Notes, About, loading
-indicators, and inline development tools. Media, authored video fades, and
-white-on-red controls retain their colors. Native controls, browser theme color,
-and the favicon remain light regardless of System appearance or live OS changes.
-This supersedes the grid cutover's fixed-dark contract and the unshipped System
-appearance proposal, following Aaron's explicit fixed-light release instruction.
-
-Appearance cases in the existing release suite cover both OS modes, a conflicting
-legacy dark preference, live changes with Notes open, paused playback continuity,
-focus restoration, the fixed favicon, and About. Development cases cover the
-inline tools and removed routes. The three standalone authoring pages and their
-exclusive UI are removed; the Markdown export script and copy data remain.
-
-Layout and loading geometry are unchanged and share the same surface tokens.
-Performance profiles retain dark OS emulation for comparable conditions; the site
-now renders light under those conditions. The existing performance baseline and
-budgets remain unchanged. Gift Exchanges now uses its authored 1.16–8.89 second
-excerpt with black fades; its export assertion verifies that range instead of
-the former full-length contract. Fresh release QA is required before publishing; record
-its outcome and any remaining visual acceptance in the release evidence.
+- Cold entry includes the first client viewport measurement. Before then a
+  server-rendered card cannot respond. Confirm the nine sections become tabbable
+  and the buttons enabled. Poll viewer readiness synchronously before decoding a
+  reduced-motion poster. See the [slow-load investigation](docs/qa/2026-12-22-one-page-readiness.md).
+- Require exactly one absolute canonical URL per page. Parse the URL to compare
+  the site root, which Next can serialize without the trailing slash.
+- The FreshBooks reveal animates a live comparison with two loaded images and
+  a divider. Video still transfers a canvas frame. Count both crossfading
+  children of the single return overlay as one owner and verify each painted
+  frame. Include the card's outer transform when waiting for stable focus
+  geometry, which the one-page design animates on the parent.
 
 ## Routes and visitor behavior
 
@@ -131,17 +88,99 @@ its outcome and any remaining visual acceptance in the release evidence.
 - Redirects retain unrelated query values, including repeated keys. Viewer
   navigation uses native history. Back, Forward, refresh, close and direct
   entry preserve the project URL and restore the triggering card when applicable.
-- All nine cards are reachable by scrolling and keyboard. The viewer supports
-  slide navigation, before/after comparisons, Notes and video playback.
-  A background video plays only when eligible and pauses behind the viewer.
-  Reduced motion shows static previews and opens videos paused.
-- FreshBooks compares the invoice list and invoice creation independently.
-  On slide two, fully revealing After demonstrates the invoice's editing controls.
+- Every project uses the same “Close this Project” button label so the action
+  is clear alongside controls for closing an image or minimizing details.
+- Scroll past the hero to reveal the compact identity. The full hero always
+  shows the role. Hide the compact role in mobile portrait (up to 42rem).
+  In short landscape (up to 30rem high), let the category links take its place
+  when pinned. Keep the usual link padding and show the name only when at least
+  10rem remains for it beside the mark, category links and controls.
+  Show copy alongside artwork and land below the bar to save vertical space.
+- Show category names without counts at every width. Use the links to reach
+  Product Redesigns, Apps & Tools and Websites, in that order. Open a project
+  from its caption, surrounding space or artwork. Arrow Up and Down navigate
+  sections. Enter or Space opens the focused project.
+- In landscape, read the details on the left. In portrait, details start in a
+  preview 40% of the viewport high. Drag down to leave only the accent handle
+  above the filmstrip and give the artwork more room. Tug up from the bar to
+  restore the preview. A pull past the preview's top edge opens the full panel.
+  Arrow Up and Down move the focused handle one stop at a time.
+  From the collapsed bar, tap the handle once to read the preview and again
+  to open the full panel. Tapping the title or copy and scrolling the text
+  leave the panel at its current height.
+  From full height the X, handle, short downward tug or Escape restores the
+  preview. A longer pull below the preview collapses to the bar.
+- Open the fullscreen project tree with the bars button to the right of display
+  mode on the homepage, in the sticky header and in project viewers, including
+  expanded portrait details. Each category is a plain heading above its own
+  project tree so the branches stop between groups. On the homepage no project
+  starts selected. Choosing a project adds a viewer entry to history. Compact
+  slide headings show the title and slide count as plain text. The tree
+  follows the homepage categories and project order. All projects start
+  collapsed so every project is easy to find. The current project is highlighted
+  and focused. Expanding it reveals the current slide or note. The menu and
+  project details trees use titles alone to identify slides. Only comparison
+  rows have extra labels (Before and After).
+  Escape returns focus to the menu button and preserves
+  image zoom. Choosing a reading stop reveals the details again.
+  Use the logo-sized plus and minus targets to browse branches without leaving
+  the menu. Category jumps remain in the homepage navigation. Choosing a project
+  label loads its first slide behind the menu. Keep the menu visible until
+  the new viewer is ready, then slide it up without flashing the old project.
+  Respect reduced motion on entry and exit. Comparison
+  titles open on Before. A phase or annotation opens that exact reading stop.
+  Choose a slide, comparison side or annotation in another project.
+  The viewer opens that destination and replaces its history entry. One Back
+  returns to the original page when the visitor started on the homepage.
+- Use the filmstrip, arrows or details to change slides. The active slide and
+  its notes stay in sync. Larger landscape views keep the inline tree.
+  Portrait and phone landscape show one active note to leave room for reading.
+  In portrait the reading buttons work in the preview. Phones
+  keep them below a clipped excerpt and show the summary and Visit link on
+  expansion. In wider portrait, swipe the right column to read the note and
+  reach the buttons below it. Check that the fades follow the scroll position
+  and the left column stays put. Pull up from the handle or left column to
+  expand the drawer.
+- On projects with multiple slides, the filmstrip sits below the artwork in
+  landscape. In portrait it stays at the bottom of the screen below the
+  bar, preview or expanded details. Tapping any thumbnail, including the current
+  one, reduces full details to the preview and leaves a collapsed bar in place.
+  Arrows keep the drawer size and follow each
+  reading stop, including comparison sides and annotations. Hide unavailable
+  arrows at the ends without shifting the thumbnails. Both arrows are unfilled
+  and use the same contrasting project colour as inline links so they remain
+  legible on the strip. Reserve the lighter tint for the full-height selection.
+  Keep the toolbar clear of the artwork in landscape. On short
+  screens the thumbnails scale down. Very tall pages like Loopio’s design system
+  show a top crop with a faded bottom edge in the filmstrip. The full slide
+  stays intact. On narrow screens scroll the thumbnails
+  between the fixed arrows. Pinch to zoom and check that the bar disappears
+  and leaves the image unobstructed. Zoom out to see the same slide selected.
+- Move through Before, After and annotations with Previous and Next in the compact
+  view. Only a slide change advances the counter. At the last note, keep Previous
+  when there is an earlier stop and replace Next with Next Project. On the
+  last project, the button reads Back to First Project. Both actions follow
+  homepage order and keep the current panel size. Single-note projects show
+  only the project navigation button.
+- Open a still image or a fully revealed comparison side. Check the whole image
+  fits, zoom at a chosen point, then return to the same control and divider
+  position. Loopio's second slide is a long document. Scroll it vertically,
+  open it fullscreen and return at the same reading position. Revisiting the
+  slide from another slide starts at the top.
+- Background videos pause behind the viewer. Reduced motion shows static
+  previews and opens videos paused. With normal motion, Radio App starts
+  with Modern Radio, muted and framed to the phone, and fades to black at
+  the end. Check the ISED expansion inside the link. The original old-timey
+  demo is slide two.
+- FreshBooks opens with the invoice list comparison. The authored order puts
+  the design system image second, before the invoice, client and expense examples.
+  On slide three, fully revealing After demonstrates the invoice's editing controls.
   Hovering the invoice sheet also reveals them, including in fullscreen. Touch
   devices repeat the demo every five seconds or show the editing state with
-  reduced motion. The design system image now opens from slide three.
+  reduced motion.
 - System follows the OS. Explicit Light and Dark choices persist across reloads
-  and apply to both the page and its viewer. The gear and editable Markdown are
+  and apply to both the page and its viewer. Return focus to the trigger
+  without leaving a tooltip over the content. The gear and editable Markdown are
   development features. Production shows the published copy.
 
 ## Conditions
@@ -161,14 +200,17 @@ physical phone's GPU, thermal state, browser chrome, or ergonomics.
 
 ## Required tasks
 
-| ID             | Visitor action                            | Required outcome                                                                                                                              |
-| -------------- | ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| cold-entry     | Open `/` with an empty cache. | Fonts are ready, the introduction is visible, and all nine project controls have layout. |
-| open-project   | Open Informal Systems. | The viewer opens on `/work/informal-systems` with ready media and visible Notes. |
-| inspect-image  | Open the fully revealed FreshBooks Before image. Click or tap the fitted image to zoom in. Activate the magnified image to return. | The whole image fits fullscreen before zooming. Returning restores focus to the same comparison. |
-| video-controls | Pause, seek to the midpoint, then resume. | Playback pauses and resumes at the requested position. |
-| close-viewer   | Close Informal Systems. | The viewer exits and the homepage becomes interactive again. |
-| read-biography | Scroll to the biography. | The biography and contact link are visible on the homepage. |
+Run these tasks in order in each fresh context. The cross-browser checks above
+exercise other paths without changing the timed sample set.
+
+| ID | Visitor action | Required outcome |
+| --- | --- | --- |
+| cold-entry | Open `/` with an empty cache. | Fonts and portrait are ready, the hero name is in view and all nine project sections have usable controls. |
+| open-project | Open Informal Systems from its media. | `/work/informal-systems` has a ready muted video and a usable sidebar or expandable preview. |
+| video-controls | Pause, seek to the midpoint and resume. | The muted video pauses, reaches the requested position and resumes. |
+| close-viewer | Close Informal Systems. | The viewer exits and the homepage is interactive again at `/`. |
+| read-biography | Scroll to Email me in the inline biography. | Biography text, compact header and contact link are in view. The link targets Aaron's email address. |
+| inspect-image | Start on `/work/freshbooks` with Before fully revealed. Open it fullscreen, zoom and return. | The whole image fits before zooming. Focus returns to the same comparison and the project URL stays put. |
 
 Readiness uses frame samples of the actual controls, media and Notes. Each
 task observes page, viewer and panel geometry for 200 ms. Video playback and
@@ -179,10 +221,10 @@ Functional assertions after the sample still block the receipt if they fail.
 JavaScript exceptions, console errors, and same-origin HTTP errors fail a measured
 journey. Failures retain profile, repetition, task, error and screenshot. If the
 prior task leaves the wrong route, recovery loads the next starting route outside
-the measurement window and waits for its appropriate grid or viewer readiness.
+the measurement window and waits for its appropriate homepage or viewer readiness.
 Recovery never makes a failed run eligible for release or baseline acceptance.
 
-`pnpm qa:run --tasks-only` omits the browser suite for bounded diagnostics. It
+`pnpm qa:run --tasks-only` runs the measured Chromium journeys without the cross-browser suite. It
 always records a **blocked diagnostic** report and cannot establish a baseline or
 authorize release. Follow it with a complete run before shipping.
 
@@ -190,8 +232,8 @@ authorize release. Follow it with a complete run before shipping.
 build and verify both checkouts, then alternate reference/candidate order for
 each complete six-task journey. Both receive every profile and repetition, one
 context at a time, and both fingerprints/build IDs are rechecked. They must use
-the same task/configuration code and Playwright version. A pre-grid portfolio
-cannot be a matching reference for these grid tasks. This mode records evidence;
+the same task/configuration code and Playwright version. A grid release cannot
+serve as a reference for the one-page journeys. This mode records evidence;
 it neither accepts a baseline nor bypasses `qa:check`.
 
 ## Measurements and comparison
@@ -253,12 +295,22 @@ Useful references: [Lighthouse variability](https://github.com/GoogleChrome/ligh
 [Chrome content-visibility guidance](https://web.dev/articles/content-visibility).
 Use the source appropriate to the finding rather than treating these as a checklist.
 
-## Historical evidence and exploratory checks
+## Exploratory checks
 
-Current cutover verification and release disposition are recorded in
-[the main grid release record](docs/qa/2026-10-29-main-grid-release.md).
+Supplement the fixed suite with short windows and the layout boundaries at
+42rem, 60rem and orientation changes. Check the sticky header, centered phone
+captions, category links, switching projects with details open, scrolling long
+notes and artwork, rapid close/reopen, reload, reduced motion and video replay.
+Record viewport, input, observed behavior and reproduction in `docs/qa/` with
+evidence. Add the smallest deterministic check for a repeatable defect. Keep
+failures and document intentional contract changes and their reasons.
 
-Earlier protocol evidence remains in
+## Historical evidence
+
+The sections below describe past releases only. Use the current suite above
+for the one-page site. Previous reports remain evidence of their own contracts.
+
+See [the main grid release record](docs/qa/2026-10-29-main-grid-release.md),
 [October 1 video triage](docs/qa/2026-10-01-video-release-triage.md),
 [October 2 release triage](docs/qa/2026-10-02-release-triage.md),
 [October 28 staged-grid release](docs/qa/2026-10-28-grid-release.md), and
@@ -266,14 +318,64 @@ Earlier protocol evidence remains in
 The October 2 one-release exception is not reused. The October 29 startup observer
 fix is retained conceptually: functional readiness sampled on animation frames
 avoids retry-backoff idle frames diluting startup p95. Version 1/2 timing samples
-remain historical; they do not calibrate the new grid interaction contract.
+remain historical; they do not calibrate the one-page interaction contract.
 
-Exploration supplements the fixed suite: breakpoint edges, short windows, rapid
-Notes reversals, close/reopen history, text scroll handoff, resize mid-transition,
-reduced motion and video restart. Record viewport, input, observed behavior and
-reproduction in `docs/qa/` with evidence. Add the smallest deterministic check for
-a repeatable defect. Do not auto-heal assertions, skip failures, change budgets or
-replace a baseline to get green. Record intentional contract changes and reasons.
+### Grid cutover — October 29, 2026
+
+The approved release replaces the carousel portfolio with the ten-project grid
+at `/work`; `/` continues to redirect there. The old theme selector and carousel
+are retired. The grid retains its dark appearance, current media, biography,
+Notes typography and motion, shared presentation components, and development-only
+editors. There is no database connection in this portfolio.
+
+This is an intentional **version 3 task-contract change**. The former menu,
+horizontal/vertical carousel, enlarged-image and appearance journeys do not
+represent the shipped interface. Their browser suites and published-portfolio
+isolation comparison are retired. Historical receipts remain evidence of their
+original contracts; they cannot serve as the grid's performance baseline.
+
+Establish a fresh baseline only after the complete grid browser suite, unit
+checks and all 72 performance samples pass and their measurements are reviewed.
+The existing `qa/baseline.json` stays untouched until that explicit acceptance.
+All four profiles, three repetitions, measured metrics and 30%/absolute relative
+budgets below remain unchanged. A new interface is the reason for the new task
+fingerprint; it is not an exception for a failed or incomplete run.
+
+The production browser matrix runs `mosaic.spec.ts`, `mosaicTransition.spec.ts`,
+`mosaicRoutes.spec.ts`, and `mosaicRelease.spec.ts` in Chromium desktop, WebKit
+desktop, and WebKit iPhone portrait/landscape. These cover packing and focus,
+single-owner image/video transitions, native history and direct links, redirects,
+metadata, Notes choreography and reversals, playback, About, and absence of editor
+controls. Pointer-hover assertions run only where the device supports hover;
+keyboard and touch-capable interactions retain coverage on every profile.
+Development adjustment/video-editor tests remain available via
+`pnpm test:e2e` against a development build, outside the production gate.
+The removed `/copy-editor`, `/case-study-intake`, and `/case-study-brochures`
+routes return 404 in development and production.
+
+### Fixed light appearance and authoring-page removal — October 30, 2026
+
+The portfolio always uses light appearance without a selector or saved theme
+preference. Surfaces are pure white across the grid, viewer, Notes, About, loading
+indicators, and inline development tools. Media, authored video fades, and
+white-on-red controls retain their colors. Native controls, browser theme color,
+and the favicon remain light regardless of System appearance or live OS changes.
+This supersedes the grid cutover's fixed-dark contract and the unshipped System
+appearance proposal, following Aaron's explicit fixed-light release instruction.
+
+Appearance cases in the existing release suite cover both OS modes, a conflicting
+legacy dark preference, live changes with Notes open, paused playback continuity,
+focus restoration, the fixed favicon, and About. Development cases cover the
+inline tools and removed routes. The three standalone authoring pages and their
+exclusive UI are removed; the Markdown export script and copy data remain.
+
+Layout and loading geometry are unchanged and share the same surface tokens.
+Performance profiles retain dark OS emulation for comparable conditions; the site
+now renders light under those conditions. The existing performance baseline and
+budgets remain unchanged. Gift Exchanges now uses its authored 1.16–8.89 second
+excerpt with black fades; its export assertion verifies that range instead of
+the former full-length contract. Fresh release QA is required before publishing; record
+its outcome and any remaining visual acceptance in the release evidence.
 
 ### Grid cold-load investigation for the replacement
 

@@ -1,9 +1,8 @@
 'use client'
 
-import { DisplayModeControl } from '../one-pager/DisplayModeControl'
+import { ProjectToolbar } from '../one-pager/DisplayModeControl'
 import { MosaicViewerButton } from './MosaicViewerButton'
 import { MosaicProjectBlurb } from './MosaicProjectBlurb'
-import { MosaicSlideNavigation } from './MosaicSlideNavigation'
 import { projectSlideNotes } from './projectSlides'
 import type { ComparisonState } from './types'
 import type { MosaicViewerProps } from './useMosaicViewerTransition'
@@ -11,11 +10,15 @@ import type { ReactNode, Ref } from 'react'
 import type { NotesExitHandle } from './notesPresentation'
 
 /** Toolbar siblings lay out together even when a face shows a longer label. */
-export function MosaicViewerToolbar({ ready, close }: { ready: boolean; close: () => void }) {
-  return <>
-    {ready && <DisplayModeControl viewer />}
-    <MosaicViewerButton action="close" data-viewer-chrome onClick={close} />
-  </>
+export function MosaicViewerToolbar({ ready, close, browse, action = 'close' }: {
+  ready: boolean
+  close: () => void
+  browse?: (button: HTMLButtonElement) => void
+  action?: 'close' | 'close-details'
+}) {
+  return <ProjectToolbar viewer ready={ready} browse={browse}>
+    <MosaicViewerButton action={action} data-viewer-chrome onClick={close} />
+  </ProjectToolbar>
 }
 
 /** Notes stay mounted as slides change; navigation and editors share their input boundary. */
@@ -23,7 +26,6 @@ export function MosaicViewerChrome({
   viewer,
   split,
   disabled,
-  select,
   notesRef,
   notesVisible,
   tools,
@@ -31,7 +33,6 @@ export function MosaicViewerChrome({
   viewer: MosaicViewerProps
   split: { value: number; state: ComparisonState }
   disabled: boolean
-  select: (index: number) => void
   notesRef?: Ref<NotesExitHandle>
   notesVisible?: boolean
   tools?: ReactNode
@@ -64,12 +65,6 @@ export function MosaicViewerChrome({
         closing={viewer.notesPresentation === 'gallery' && !viewer.open}
         exitRef={notesRef}
       />}
-      <MosaicSlideNavigation
-        media={projectSlides ? project.media : []}
-        index={index}
-        disabled={disabled}
-        select={select}
-      />
       {!disabled && tools}
     </>
   )

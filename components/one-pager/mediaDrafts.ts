@@ -3,7 +3,8 @@ import type { CursorDemo } from '../comparison/types'
 import { validateSegmentSpeed } from '../mosaic/composition'
 import type { MosaicProject, MosaicSegment, OverlayIconTone } from '../mosaic/types'
 import type { NoteChanges } from './noteDrafts'
-import { applyMediaChanges, orderedMedia, resolveSlideOrder, type MediaChanges, type SlideMediaPatch } from './publishedMedia'
+import { removeSavedOverrides } from './propertyReset'
+import { applyMediaChanges, orderedMedia, resolveIdOrder, type MediaChanges, type SlideMediaPatch } from './publishedMedia'
 
 const prefix = 'portfolio.one-pager.slide-media.v1/'
 type SlideField = 'segments' | 'cursorDemo' | AnnotationScope
@@ -182,7 +183,7 @@ export function createMediaDraftStore(projects: MosaicProject[]) {
         const patch = fieldPatch(source.field, value)
         if (!patch) return
         if (source.field === 'slideOrder' && patch.slideOrder) {
-          patch.slideOrder = resolveSlideOrder(source.value, patch.slideOrder)
+          patch.slideOrder = resolveIdOrder(source.value, patch.slideOrder)
           value = patch.slideOrder
         }
         if (!equal(source.value, value)) next[key] = patch
@@ -263,6 +264,11 @@ export function createMediaDraftStore(projects: MosaicProject[]) {
     getAnnotations,
     getSnapshot,
     getServerSnapshot: () => empty,
+    resetAll() {
+      removeSavedOverrides(Array.from(sources.keys(), id => prefix + id))
+      memoryOnly.clear()
+      publish(empty)
+    },
     subscribe(listener: () => void) {
       listeners.add(listener)
       if (listeners.size === 1) {
@@ -292,7 +298,7 @@ export function createMediaDraftStore(projects: MosaicProject[]) {
       const source = sources.get(key)
       if (source?.field !== 'slideOrder') return
       // A live save must include every slide exactly once.
-      if (!equal(order, resolveSlideOrder(source.value, order))) return
+      if (!equal(order, resolveIdOrder(source.value, order))) return
       change(key, [...order])
     },
     changeSegments(projectId: string, mediaId: string, segments: MosaicSegment[] | undefined) {

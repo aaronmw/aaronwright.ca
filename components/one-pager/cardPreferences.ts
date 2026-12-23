@@ -1,4 +1,6 @@
 import { normalizePalettes, type PaletteDrafts } from './projectPalette'
+import { normalizeProjectOrder, type ProjectOrder } from './projects'
+import { removeSavedOverrides } from './propertyReset'
 import {
   defaultCardSettings,
   defaultPhaseTransitionSeconds,
@@ -137,14 +139,14 @@ export const sectionPaddingField = {
   max: 240,
   step: 1,
   unit: 'px',
-  default: 32,
+  default: 120,
 } as const
 
-export const defaultElasticSlideGap = false
+export const defaultElasticSlideGap = true
 
 export const sidebarBranchFields = [
-  { id: 'weight', label: 'Line weight', min: 1, max: 6, step: 1, unit: 'px', default: 1 },
-  { id: 'opacity', label: 'Line opacity', min: 0, max: 100, step: 1, unit: '%', default: 10 },
+  { id: 'weight', label: 'Line weight', min: 1, max: 6, step: 1, unit: 'px', default: 2 },
+  { id: 'opacity', label: 'Line opacity', min: 0, max: 100, step: 1, unit: '%', default: 30 },
   { id: 'length', label: 'Horizontal length', min: 0, max: 200, step: 1, unit: '%', default: 100 },
   { id: 'iconGap', label: 'Icon to content gap', min: 0, max: 200, step: 1, unit: '%', default: 100 },
 ] as const
@@ -162,9 +164,12 @@ function normalizeBranches(input?: Partial<SidebarBranches>): SidebarBranches {
   return branches
 }
 
+export const defaultSidebarBranches = normalizeBranches()
+
 export type CardPreferences = {
   sectionPadding: number
   projectThemes: PaletteDrafts
+  projectOrder: ProjectOrder
   mode: GalleryMediaMode
   settings: GallerySettings
   dividerAngle: number
@@ -177,8 +182,9 @@ export type CardPreferences = {
 const defaults: CardPreferences = {
   sectionPadding: sectionPaddingField.default,
   projectThemes: {},
+  projectOrder: {},
   elasticSlideGap: defaultElasticSlideGap,
-  sidebarBranches: normalizeBranches(),
+  sidebarBranches: defaultSidebarBranches,
   dividerAngle: defaultDividerAngle,
   dividerHitboxWidth: defaultDividerHitboxWidth,
   mode: 'stills',
@@ -198,6 +204,7 @@ function normalizePreferences(
   projectThemes?: unknown,
   sectionPadding?: unknown,
   elasticSlideGap?: unknown,
+  projectOrder?: unknown,
 ): CardPreferences {
   const settings = { ...defaultCardSettings }
   for (const field of storedCardFields) {
@@ -213,6 +220,7 @@ function normalizePreferences(
       ? Math.max(sectionPaddingField.min, Math.min(sectionPaddingField.max, Math.round(sectionPadding)))
       : sectionPaddingField.default,
     projectThemes: normalizePalettes(projectThemes),
+    projectOrder: normalizeProjectOrder(projectOrder),
     elasticSlideGap: typeof elasticSlideGap === 'boolean' ? elasticSlideGap : defaultElasticSlideGap,
     sidebarBranches: normalizeBranches(sidebarBranches),
     mode: mode === 'segments' ? mode : defaults.mode,
@@ -268,6 +276,7 @@ export function createCardStore() {
         saved?.projectThemes,
         saved?.sectionPadding,
         saved?.elasticSlideGap,
+        saved?.projectOrder,
       )
     } catch {
       return defaults
@@ -284,6 +293,11 @@ export function createCardStore() {
   return {
     getServerSnapshot: () => defaults,
     getSnapshot: () => (snapshot ??= read()),
+    resetAll() {
+      removeSavedOverrides([key])
+      snapshot = defaults
+      notify()
+    },
     subscribe(listener: () => void) {
       listeners.add(listener)
       if (listeners.size === 1) window.addEventListener('storage', refresh)
@@ -304,6 +318,7 @@ export function createCardStore() {
         next.projectThemes,
         next.sectionPadding,
         next.elasticSlideGap,
+        next.projectOrder,
       )
       try {
         localStorage.setItem(
@@ -317,6 +332,7 @@ export function createCardStore() {
             elasticSlideGap: snapshot.elasticSlideGap,
             sidebarBranches: snapshot.sidebarBranches,
             projectThemes: snapshot.projectThemes,
+            projectOrder: snapshot.projectOrder,
             sectionPadding: snapshot.sectionPadding,
             settings: { straight: snapshot.settings },
           }),

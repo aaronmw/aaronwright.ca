@@ -22,6 +22,12 @@
   z-index: var(--portfolio-layer-viewer, 9999);
 }
 
+/* Keep the homepage covered while a replacement viewer mounts, including
+   browsers that use the ordinary viewer fade instead of a snapshot. */
+.switchBackdrop {
+  z-index: calc(var(--portfolio-layer-viewer) - 1);
+}
+
 .initialLoader {
   z-index: calc(var(--portfolio-layer-viewer, 9999) + 1);
   background-color: light-dark(var(--one-pager-light-surface, var(--portfolio-surface-light)), var(--one-pager-dark-surface, var(--portfolio-intro-dark)));

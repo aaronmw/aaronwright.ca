@@ -1,4 +1,4 @@
-import { clipComparisonSide } from './types'
+import { clipComparisonSide, drawComparisonImage } from './types'
 
 /** Keep the static card's divider treatment when its preview leaves the gallery. */
 export function cloneComparisonPreview(card: HTMLElement) {
@@ -55,13 +55,7 @@ export function captureComparisonSurface(
       canvas.height,
     )
     if (image?.complete && image.naturalWidth)
-      context.drawImage(
-        image,
-        0,
-        0,
-        canvas.width,
-        (image.naturalHeight * canvas.width) / image.naturalWidth,
-      )
+      drawComparisonImage(context, image, canvas.width, canvas.height)
     context.restore()
   }
   // Keep the invoice's visible editing state during a return, without the demo hand.

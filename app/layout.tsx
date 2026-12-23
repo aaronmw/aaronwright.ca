@@ -2,7 +2,6 @@ import '@/styles/globals.css'
 import '@fortawesome/fontawesome-svg-core/styles.css'
 import { DisplayModeScript } from '@/components/DisplayModeScript'
 import { FaviconSync } from '@/components/FaviconSync'
-import { InteractivePopEffects } from '@/components/InteractivePopEffects'
 import { config } from '@fortawesome/fontawesome-svg-core'
 import type { Metadata, Viewport } from 'next'
 import { HOME_SEO, SITE_URL } from '@/lib/siteMetadata'
@@ -55,16 +54,17 @@ export default function RootLayout({
           rel="stylesheet"
           href="https://fonts.googleapis.com/css2?family=Ubuntu+Sans:ital,wght@0,100..800;1,100..800&display=swap"
         />
+      </head>
+      <body>
+        {children}
+        <FaviconSync />
+        {/* Icon slots reserve their size. Let the intro paint while the kit
+            resolves its nested stylesheets, even before hydration. */}
         <link
           rel="stylesheet"
           href="https://kit.fontawesome.com/44d855bf5c.css"
           crossOrigin="anonymous"
         />
-      </head>
-      <body>
-        {children}
-        <FaviconSync />
-        <InteractivePopEffects />
       </body>
     </html>
   )

@@ -2,6 +2,7 @@ import type { ComponentProps, CSSProperties } from 'react'
 import { mosaicCompositionProperties } from '../mosaic/composition'
 import { mediaMask } from '../mosaic/mediaClip'
 import { MosaicCoverMedia } from '../mosaic/MosaicCoverMedia'
+import { MediaPlaceholder } from '../portfolio/presentation/MediaPlaceholder'
 import { cn } from '@/lib/cn'
 import type { MosaicProject } from '../mosaic/types'
 import mosaic from '../mosaic/Mosaic.module.css'
@@ -11,11 +12,15 @@ import styles from './Gallery.module.css'
 export function GalleryCardFace({
   project,
   playback,
+  loadMedia = true,
+  pending = false,
   className,
   children,
   ...button
 }: ComponentProps<'button'> & {
   project: MosaicProject
+  loadMedia?: boolean
+  pending?: boolean
   playback: Omit<ComponentProps<typeof MosaicCoverMedia>, 'media'>
 }) {
   const media = project.media[0]
@@ -41,12 +46,11 @@ export function GalleryCardFace({
         className={cn(mosaic.media, 'pointer-events-none absolute block', !media.clip && !media.comparison && styles.rectangularMedia)}
         data-mosaic-media
       >
-        <MosaicCoverMedia
-          key={media.id}
-          media={media}
-          {...playback}
-        />
+        {loadMedia && (
+          <MosaicCoverMedia key={media.id} media={media} {...playback} />
+        )}
       </span>
+      {(!loadMedia || (pending && !media.comparison)) && <MediaPlaceholder active={loadMedia} />}
       {children}
     </button>
   )

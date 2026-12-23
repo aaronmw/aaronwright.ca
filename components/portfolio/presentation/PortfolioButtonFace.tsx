@@ -6,6 +6,19 @@ import { PortfolioIcon } from './PortfolioIcon'
 import { portfolioGlyph, type PortfolioIconName } from './actionFaces'
 import styles from './PortfolioButtonFace.module.css'
 
+// WebKit can set :focus-visible when returning from a touch-opened dialog.
+// Preserve the focus ring without treating this as a new request for a hint.
+const returningFocus = new WeakSet<HTMLElement>()
+export function restoreButtonFocus(button: HTMLElement | null) {
+  if (!button) return
+  returningFocus.add(button)
+  try {
+    button.focus({ preventScroll: true })
+  } finally {
+    returningFocus.delete(button)
+  }
+}
+
 /** The tooltip participates in the top layer so scrolling drawers cannot clip it. */
 function FaceTooltip({ label }: { label: string }) {
   const bind = useCallback((tip: HTMLSpanElement | null) => {
@@ -13,9 +26,12 @@ function FaceTooltip({ label }: { label: string }) {
     if (!tip || !action) return
     const controller = new AbortController()
     const options = { signal: controller.signal }
+    let frame = 0
     function show() {
-      if (!tip || !action || !tip.isConnected) return
-      tip.showPopover()
+      frame = 0
+      if (!tip || !action || !tip.isConnected || !action.matches(':hover, :focus-visible')) return
+      if (action instanceof HTMLButtonElement && action.popoverTargetElement?.matches(':popover-open')) return
+      if (!tip.matches(':popover-open')) tip.showPopover()
       const box = action.getBoundingClientRect()
       const size = tip.getBoundingClientRect()
       tip.style.left =
@@ -26,9 +42,29 @@ function FaceTooltip({ label }: { label: string }) {
           ? box.bottom + 4
           : Math.max(4, box.top - size.height - 4)) + 'px'
     }
-    const hide = () => tip.hidePopover()
-    action.addEventListener('pointerenter', show, options)
-    action.addEventListener('focus', show, options)
+    // A picker can restore focus inside its native popover operation. Let that
+    // finish before opening a tooltip, and cancel if focus has already moved.
+    function schedule() {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(show)
+    }
+    function hide() {
+      cancelAnimationFrame(frame)
+      frame = 0
+      if (tip?.matches(':popover-open')) tip.hidePopover()
+    }
+    // Closing a popover can fire pointerenter on the control underneath a
+    // stationary cursor. Wait for actual pointer movement before showing it.
+    action.addEventListener('pointermove', event => {
+      if (frame || event.pointerType === 'touch' || tip.matches(':popover-open')) return
+      if (matchMedia('(any-hover: hover)').matches) schedule()
+    }, options)
+    action.addEventListener('focus', event => {
+      if (returningFocus.has(action) || !action.matches(':focus-visible')) return
+      if (action instanceof HTMLButtonElement && event.relatedTarget instanceof Node &&
+          action.popoverTargetElement?.contains(event.relatedTarget)) return
+      schedule()
+    }, options)
     action.addEventListener(
       'pointerleave',
       () => {
@@ -47,7 +83,10 @@ function FaceTooltip({ label }: { label: string }) {
     )
     window.addEventListener('scroll', hide, { ...options, capture: true })
     window.addEventListener('resize', hide, options)
-    return () => controller.abort()
+    return () => {
+      controller.abort()
+      cancelAnimationFrame(frame)
+    }
   }, [])
   return (
     <span

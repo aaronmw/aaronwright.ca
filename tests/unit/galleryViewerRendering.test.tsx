@@ -7,6 +7,7 @@ import type { LightboxExternalProps } from 'yet-another-react-lightbox'
 import Zoom from 'yet-another-react-lightbox/plugins/zoom'
 import Video from 'yet-another-react-lightbox/plugins/video'
 import { MosaicZoomImage } from '@/components/mosaic/MosaicZoomImage'
+import { MosaicScrollingImage } from '@/components/mosaic/MosaicScrollingImage'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { mosaicProjects } from '@/lib/mosaic'
 import { galleryProject } from '@/components/gallery/projects'
@@ -43,7 +44,8 @@ vi.mock('yet-another-react-lightbox', async importOriginal => ({
   ...(await importOriginal<typeof import('yet-another-react-lightbox')>()),
   default: function MockLightbox(props: LightboxExternalProps) {
     observed.props = props
-    return useContext(ProjectViewerLayoutContext)?.controls ?? null
+    const layout = useContext(ProjectViewerLayoutContext)
+    return <>{layout?.controls}{layout?.filmstrip}</>
   },
 }))
 import { MosaicViewer } from '@/components/mosaic/MosaicViewer'
@@ -130,7 +132,7 @@ it.each([
 )
 
 it.each([0, 1])(
-  'renders comparisons by slide identity with slide %i active',
+  'keeps the Loopio comparison and scrolling documentation distinct with slide %i active',
   index => {
     const props = viewer(index)
     const pair = props.render!.slide!({
@@ -146,14 +148,45 @@ it.each([0, 1])(
     expect(renderToStaticMarkup(pair)).toContain('data-image-comparison')
     expect(props.slides![0].type).toBe('comparison')
     expect(props.plugins).toEqual([Zoom, Video])
-    if (!isValidElement<React.ComponentProps<typeof MosaicZoomImage>>(image)) throw new Error('Expected a zoomable image')
-    expect(image.type).toBe(MosaicZoomImage)
+    expect(props.slides![1].type).toBe('scrolling-image')
+    if (!isValidElement<React.ComponentProps<typeof MosaicScrollingImage>>(image)) throw new Error('Expected a scrolling image')
+    expect(image.type).toBe(MosaicScrollingImage)
+    expect(image.props.image).toMatchObject({ width: 1400, height: 6670, src: loopio.media[1].src })
+    expect(image.props.offset).toBe(1 - index)
     expect(image.props.disabled).toBe(index !== 1)
+    expect(props.controller?.touchAction).toBe(index === 1 ? 'pan-y' : 'none')
     expect(props.carousel?.preload).toBe(1)
     expect(props.controller?.disableSwipeNavigation).toBe(false)
     expect(observed.prepareClose).toBeUndefined() // Snapshot the visible split, with no midpoint pre-animation.
   },
 )
+
+it('keeps fullscreen available on the scrolling slide in the docked Loopio viewer', () => {
+  const { project } = readMosaicLocation('/work/loopio', onePagerProjects(mosaicProjects))!
+  renderToStaticMarkup(
+    <MosaicViewer project={project} index={1} open origin={null} dockedDetails projectSlides
+      onIndexChange={() => {}} onRequestClose={() => {}} onExited={() => {}} />,
+  )
+  const props = observed.props!
+  const image = props.render!.slide!({
+    slide: props.slides![1], offset: 0, rect: { width: 1000, height: 700 },
+  })
+  if (!isValidElement<React.ComponentProps<typeof MosaicScrollingImage>>(image)) throw new Error('Expected a scrolling image')
+  expect(image.type).toBe(MosaicScrollingImage)
+  expect(image.props.onOpen).toBeTypeOf('function')
+  expect(image.props.open).toBe(true)
+})
+
+it('keeps ordinary image zoom unless the author opts into scrolling', () => {
+  const project = { ...loopio, media: [{ ...loopio.media[1], imageLayout: undefined }] }
+  const props = viewer(0, true, true, 'gallery', project)
+  const image = props.render!.slide!({
+    slide: props.slides![0], offset: 0, rect: { width: 1000, height: 700 },
+  })
+  if (!isValidElement<React.ComponentProps<typeof MosaicZoomImage>>(image)) throw new Error('Expected a zoomable image')
+  expect(image.type).toBe(MosaicZoomImage)
+  expect(image.props.disabled).toBe(false)
+})
 
 it('keeps the cover split and hover preload scoped to their own FreshBooks slides', () => {
   const project = galleryProject(mosaicProjects.find(item => item.id === 'freshbooks')!)

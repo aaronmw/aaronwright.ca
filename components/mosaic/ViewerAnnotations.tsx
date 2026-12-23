@@ -20,6 +20,7 @@ import {
   type SlideAnnotation,
 } from './annotations'
 import type { MosaicMedia, MosaicProject } from './types'
+import { mediaCover } from './mediaClip'
 import type { ImageComparisonProps } from '../comparison/ImageComparison'
 import styles from './ViewerAnnotations.module.css'
 
@@ -94,7 +95,8 @@ export function useViewerAnnotations({
   }
   const select: SelectAnnotation = (scope, note, fromRegion) => {
     if (request) finishRequest?.(request)
-    openDock()
+    // Reading controls can select a note without covering the media.
+    if (fromRegion) openDock()
     setSelected({ mediaId: media.id, scope, id: note.id, fromRegion })
     if (scope !== 'slide') reveal(scope)
     if (media.video) {
@@ -151,7 +153,7 @@ export function useViewerAnnotations({
   )
   const frame = visible && !media.comparison && (
     media.video ? (
-      <VideoAnnotationFrame key={media.id} bindVideo={bindVideo}>
+      <VideoAnnotationFrame key={media.id} bindVideo={bindVideo} cover={!!mediaCover(media.clip)}>
         {slideRegions}
       </VideoAnnotationFrame>
     ) : slideRegions(null)
@@ -385,9 +387,11 @@ export function containedPixels(
 /** Anchor to the decoded video pixels throughout dock and carousel resizes. */
 function VideoAnnotationFrame({
   bindVideo,
+  cover,
   children,
 }: {
   bindVideo: (video: HTMLVideoElement | null) => void
+  cover: boolean
   children: (video: HTMLVideoElement | null) => ReactNode
 }) {
   const frame = useRef<HTMLDivElement>(null)
@@ -401,7 +405,9 @@ function VideoAnnotationFrame({
       if (!visual || !layer || !container) return
       const rect = visual.getBoundingClientRect()
       const parent = container.getBoundingClientRect()
-      const pixels = containedPixels(rect, visual.videoWidth, visual.videoHeight)
+      const pixels = cover
+        ? { x: 0, y: 0, width: rect.width, height: rect.height }
+        : containedPixels(rect, visual.videoWidth, visual.videoHeight)
       layer.style.left = `${rect.left - parent.left + pixels.x}px`
       layer.style.top = `${rect.top - parent.top + pixels.y}px`
       layer.style.width = `${pixels.width}px`
@@ -429,7 +435,7 @@ function VideoAnnotationFrame({
       resize.disconnect()
       bindVideo(null)
     }
-  }, [bindVideo])
+  }, [bindVideo, cover])
   return (
     <div
       className="pointer-events-none absolute z-1 overflow-clip"

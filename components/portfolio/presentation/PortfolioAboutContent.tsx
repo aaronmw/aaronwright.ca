@@ -3,6 +3,7 @@ import { pageCopy, pageCopyKey } from '../../one-pager/pageCopyFields'
 import { PageText, PageAction } from '../../one-pager/PageCopy'
 import { useTuningTarget } from '../../one-pager/tuningTargets'
 import { PortfolioActionLink } from './PortfolioActionLink'
+import { contactFaces } from './actionFaces'
 import { ProjectNarrative } from './PortfolioText'
 
 import { portfolioIdentity } from '@/lib/portfolioIdentity'
@@ -115,7 +116,7 @@ export function PortfolioAboutLinks({
   compact?: boolean
 }) {
   return (
-    <div className={cn(styles.links, 'mx-auto grid grid-cols-3')}>
+    <div className={cn(styles.links, 'mx-auto grid auto-cols-fr grid-flow-col')}>
       {contactLinks.map(({ field, ...link }) => (
         <PageAction
           key={field}
@@ -124,7 +125,7 @@ export function PortfolioAboutLinks({
         >
           {(label, events, face, labelEditor) => (
             <PortfolioActionLink
-              face={face}
+              face={face ?? contactFaces[field]}
               labelEditor={labelEditor}
               {...link}
               {...events}
@@ -141,6 +142,7 @@ export function PortfolioAboutLinks({
 }
 
 const contactLinks = [
+  { field: 'resume', href: '/resume.pdf', leadingIcon: 'resume', external: true },
   {
     field: 'linkedIn',
     href: 'https://www.linkedin.com/in/aaron-m-wright',

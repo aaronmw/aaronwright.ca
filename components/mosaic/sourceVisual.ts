@@ -3,6 +3,7 @@ type HeldSource = {
   style: string | null
   opacity: string
   slot: HTMLElement | null
+  fitted?: boolean
 }
 const heldSources = new WeakMap<HTMLElement, HeldSource>()
 type ReturnFrameReceiver = (frame: HTMLCanvasElement, time: number) => boolean
@@ -63,7 +64,6 @@ export function holdMosaicSource(tile: HTMLElement, transform?: string) {
   const media = tile.querySelector<HTMLElement>('[data-mosaic-media]')
   if (!media) return
   const slot = transform ? tile.closest<HTMLElement>('[data-gallery-slot]') : null
-  if (slot && transform) slot.style.setProperty('--gallery-held-transform', transform)
   heldSources.set(tile, {
     media,
     slot,
@@ -74,29 +74,31 @@ export function holdMosaicSource(tile: HTMLElement, transform?: string) {
     tile.closest(':focus-visible, [data-mosaic-return-focus]:focus') !== null ||
     (matchMedia('(hover: hover) and (pointer: fine)').matches &&
       tile.matches(':hover'))
+  // Capture the current pose together, before any hold styles invalidate it.
+  const opacity = getComputedStyle(tile).opacity
+  freezeMedia(media)
+  if (slot && transform) slot.style.setProperty('--gallery-held-transform', transform)
   tile.dataset.mosaicSource = 'held'
   if (fit) tile.dataset.mosaicSourceFit = 'true'
-  tile.style.opacity = getComputedStyle(tile).opacity
-  freezeMedia(media)
+  tile.style.opacity = opacity
 }
 
 export function hideMosaicSource(tile: HTMLElement | null) {
   if (tile) tile.dataset.mosaicSourceHidden = 'true'
 }
 
-/** The return destination is the focus-restored cell, measured before animating. */
+/** Let the hidden card settle into its responsive, fitted return pose. */
 export function prepareMosaicReturn(tile: HTMLElement) {
-  const held = heldSources.get(tile)
-  if (!held) holdMosaicSource(tile)
+  if (!heldSources.has(tile)) holdMosaicSource(tile)
   const source = heldSources.get(tile)
-  if (!source) return
+  if (!source || source.fitted) return
+  source.fitted = true
   source.slot?.style.removeProperty('--gallery-held-transform')
   if (source.style === null) source.media.removeAttribute('style')
   else source.media.setAttribute('style', source.style)
   source.media.style.transition = 'none'
   tile.dataset.mosaicSourceFit = 'true'
   tile.style.opacity = '1'
-  freezeMedia(source.media)
 }
 
 export function releaseMosaicSource(tile: HTMLElement | null) {

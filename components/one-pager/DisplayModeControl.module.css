@@ -1,25 +1,31 @@
-.control {
-  --mode-right: var(--one-pager-mode-inset, var(--mosaic-viewer-right));
-  --mode-top: var(--one-pager-mode-inset, var(--mosaic-viewer-top));
+.toolbar {
+  --toolbar-step: calc(var(--input-height) + var(--logo-stroke-width));
+  --mode-right: var(--one-pager-mode-right, var(--mosaic-viewer-right));
+  --mode-top: var(--one-pager-mode-top, var(--mosaic-viewer-top));
+}
+.toolbar:not([data-viewer]) {
+  anchor-name: --homepage-toolbar;
   top: var(--mode-top);
   right: var(--mode-right);
 }
-.control[data-viewer] {
-  --mode-right: calc(var(--mosaic-viewer-right) + var(--input-height));
-  position: static;
+.toolbar[data-viewer] {
+  --mode-right: calc(var(--mosaic-viewer-right) + var(--toolbar-step));
 }
-.control[data-viewer] > [data-button-face] {
-  anchor-name: --viewer-mode-trigger;
+.control:has(+ [data-project-launcher]) {
+  --project-menu-width: var(--toolbar-step);
+}
+.control > [data-button-face] {
+  anchor-name: --mode-trigger;
 }
 @supports (right: anchor(right)) {
-  .control[data-viewer] .segments {
-    position-anchor: --viewer-mode-trigger;
+  .control .segments {
+    position-anchor: --mode-trigger;
     right: anchor(right);
     top: anchor(top);
   }
 }
 .segments {
-  inset: var(--mode-top) var(--mode-right) auto auto;
+  inset: var(--mode-top) calc(var(--mode-right) + var(--project-menu-width, 0px)) auto auto;
   background: var(--viewer-action-fill, var(--portfolio-surface));
   color: var(--viewer-action-ink, var(--portfolio-text));
   box-shadow: 0 0 0 1px var(--portfolio-border);
@@ -32,7 +38,7 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  :global([data-one-pager-hero]) :is(.control, .segments) {
+  :global([data-one-pager-hero]) :is(.toolbar, .segments) {
     transition: top var(--portfolio-motion-appearance-position) ease-out, right var(--portfolio-motion-appearance-position) ease-out;
   }
 }

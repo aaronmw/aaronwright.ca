@@ -20,7 +20,7 @@
 .links {
   inline-size: fit-content;
   margin-block-start: var(--about-section-gap);
-  gap: 9px;
+  gap: var(--logo-stroke-width);
 }
 .links > [data-icon-only] {
   inline-size: auto;

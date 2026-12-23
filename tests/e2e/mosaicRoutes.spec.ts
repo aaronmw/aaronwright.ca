@@ -70,7 +70,7 @@ test('NextPhrase direct links use the public slug and reduced motion keeps media
   await expect
     .poll(() => video.evaluate(element => (element as HTMLVideoElement).paused))
     .toBe(true)
-  await page.getByRole('button', { name: 'Close viewer', exact: true }).click()
+  await page.getByRole('button', { name: 'Close this Project', exact: true }).click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(page).toHaveURL('/?ref=direct')
   await expect(
@@ -153,9 +153,11 @@ test('the homepage and all nine project pages have indexable canonical metadata'
     const response = await request.get(path)
     expect(response.status(), path).toBe(200)
     const html = await response.text()
-    expect(html, path).toContain(
-      `rel="canonical" href="https://aaronwright.ca${path}"`,
+    const canonicals = Array.from(
+      html.matchAll(/<link rel="canonical" href="([^"]+)"/g),
+      ([, href]) => new URL(href).href,
     )
+    expect(canonicals, path).toEqual([`https://aaronwright.ca${path}`])
     expect(html, path).not.toMatch(/name="robots"[^>]*content="[^"]*noindex/)
   }
   expect(xml).not.toMatch(/grid-version|\/v2|nextphrase-dot-app/)

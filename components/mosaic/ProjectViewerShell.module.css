@@ -6,20 +6,54 @@
   grid-template-columns: var(--project-dock-size) minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
 }
+.shell > [data-filmstrip] {
+  position: absolute;
+  grid-area: stage;
+}
+
+/* Split the shared controls fade into two halves. Closing runs it in reverse. */
+.shell:has(> [data-filmstrip]) {
+  --project-reveal: calc(2 * var(--mosaic-chrome-opacity));
+
+  > [data-filmstrip] {
+    --mosaic-chrome-opacity: min(1, var(--project-reveal));
+  }
+  > .details {
+    opacity: max(0, var(--project-reveal) - 1);
+  }
+}
 
 @media (orientation: portrait) {
   .shell {
     --project-dock-expanded-width: 100%;
-    --project-dock-size: 40dvh;
-    --project-dock-bottom: var(--project-dock-size);
-    grid-template-areas: 'stage' 'details';
+    --sheet-preview-height: 40dvh;
+    --sheet-bar-height: calc(var(--input-height) + var(--sheet-safe-bottom, env(safe-area-inset-bottom)));
+    /* Pulling above the preview covers the stage. Pulling below it releases
+       that space to the artwork, with the filmstrip anchored at the bottom. */
+    --project-dock-size: clamp(
+      var(--sheet-bar-height),
+      var(--sheet-drag-height, var(--sheet-rest-height, var(--sheet-preview-height))),
+      var(--sheet-preview-height)
+    );
+    --project-dock-bottom: calc(var(--project-dock-size) + var(--slide-strip-space, 0px));
+    grid-template-areas: 'stage' 'details' 'filmstrip';
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr) var(--project-dock-size);
+    grid-template-rows: minmax(0, 1fr) var(--project-dock-size) var(--slide-strip-space, 0px);
+  }
+  .shell:has(> .details > [data-sheet='collapsed']) {
+    --sheet-rest-height: var(--sheet-bar-height);
+  }
+  .shell > [data-filmstrip] {
+    grid-area: filmstrip;
+  }
+  .stage {
+    /* The grid has already reserved the strip below the drawer. */
+    --slide-strip-space: 0px;
   }
 
   /* Reserve the media row even while the details sheet covers it. */
   .shell > .details {
-    grid-row: 1 / -1;
+    grid-row: 1 / -2;
     align-items: end;
     z-index: 1;
     pointer-events: none;
@@ -31,7 +65,7 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .shell {
+  .shell:not([data-dragging]) {
     transition-property: grid-template-columns, grid-template-rows;
     transition-duration: var(--portfolio-motion-viewer-chrome);
     transition-timing-function: ease;
@@ -41,6 +75,9 @@
 .stage {
   --viewer-stage-width: 100cqw;
   --viewer-stage-height: 100cqh;
+  /* The toolbar floats over this stage, including while the viewer loads. */
+  --viewer-artwork-top: calc(var(--mosaic-viewer-top) + var(--input-height) + var(--logo-stroke-width));
+  --viewer-comparison-top: var(--viewer-artwork-top);
   grid-area: stage;
   container-type: size;
 }

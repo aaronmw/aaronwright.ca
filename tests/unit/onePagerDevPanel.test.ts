@@ -1,17 +1,18 @@
 import { createPortfolioDesign, designGroups } from '@/components/one-pager/designControls'
 import { motionMs, portfolioTokenStyle } from '@/lib/portfolioTokens'
 import { afterEach, expect, it, vi } from 'vitest'
-import type { Field } from '@aaronmw/dev-panel'
+import { createResponsiveControls, type Field } from '@aaronmw/dev-panel'
+import { portfolioBreakpoints } from '@/components/one-pager/responsivePreview'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { DisplayModeScript } from '@/components/DisplayModeScript'
 import { createMediaDraftStore } from '@/components/one-pager/mediaDrafts'
-import { slideTitleKey } from '@/components/one-pager/noteDrafts'
+import { captionKey, createNoteDraftStore, slideTitleKey } from '@/components/one-pager/noteDrafts'
 import { createCardStore } from '@/components/one-pager/cardPreferences'
 import { createPortfolioTuning, portfolioTuningOptions } from '@/components/one-pager/elementTuning'
 import { onePagerProjects } from '@/components/one-pager/projects'
 import { mosaicProjects } from '@/lib/mosaic'
-import { authoredFace } from '@/components/portfolio/presentation/actionFaces'
+import { actionKey, authoredFace } from '@/components/portfolio/presentation/actionFaces'
 import { DevPanel } from '@/components/one-pager/DevPanel'
 import { redesignHoverRamp } from '@/components/gallery/settings'
 import {
@@ -29,7 +30,7 @@ import {
 
 afterEach(() => vi.unstubAllGlobals())
 
-it('restores FreshBooks arrow faces once and preserves existing shared overrides', () => {
+it('restores shared viewer button faces from FreshBooks once and preserves existing shared overrides', () => {
   const projects = onePagerProjects(mosaicProjects)
   const key = (id: string) => 'portfolio.one-pager.element-tuning.v1/' + JSON.stringify(['target', id, 'base', 'button-face'])
   const next = authoredFace(true, undefined, 'right')
@@ -46,16 +47,18 @@ it('restores FreshBooks arrow faces once and preserves existing shared overrides
     removeItem: (id: string) => saved.delete(id),
   } }))
   const tuning = createPortfolioTuning(projects)
-  expect(tuning.getChanges().targets).toMatchObject({
-    'viewer/actions/next': { base: { 'button-face': next } },
-    'viewer/actions/previous': { base: { 'button-face': previous } },
-    'freshbooks/actions/close': { base: { 'button-face': { showLabel: true } } },
-  })
+  const changes = tuning.getChanges()
+  expect(Object.keys(changes.subgroups!).sort()).toEqual(['slides.next.filmstrip', 'slides.previous.filmstrip'])
+  expect(Object.keys(changes.roles!)).toEqual(['buttons.close'])
+  expect(changes.targets).toBeUndefined()
   tuning.dispose()
-  saved.delete(key('viewer/actions/next')) // A face reset removes its target override.
   const reopened = createPortfolioTuning(projects)
-  expect(reopened.getChanges().targets).not.toHaveProperty('viewer/actions/next')
+  expect(reopened.getChanges()).toEqual(changes)
+  reopened.resetAll()
   reopened.dispose()
+  const reset = createPortfolioTuning(projects)
+  expect(reset.getChanges()).toEqual({})
+  reset.dispose()
 })
 
 function resetFor(fields: readonly Field[], id: string) {
@@ -71,7 +74,7 @@ it('assigns each editable piece a stable target and both controls from its named
   expect(byId.size).toBe(targets.length)
   for (const [id, role] of Object.entries({
     'intro.headline': 'section-headings', 'projects.heading': 'section-headings',
-    'page/name': 'identity', 'page/role': 'identity', 'page/email': 'action-labels',
+    'page/name': 'identity', 'page/role': 'identity', 'page/email': 'contact-labels',
     'page/viewed': 'badges', 'intro/biography': 'body-copy',
     'projects.loopio.heading': 'project-headings', 'projects.freshbooks.heading': 'project-headings',
     'product-redesigns/category': 'categories', 'loopio/summary': 'summaries',
@@ -83,9 +86,32 @@ it('assigns each editable piece a stable target and both controls from its named
   for (const role of roles) {
     expect(role.controls.map(control => control.id)).toEqual(expect.arrayContaining(['text-align', 'text-wrap-style']))
     const wrapping = role.controls.find(control => control.id === 'text-wrap-style')
-    expect(wrapping?.choices).toContainEqual({ value: 'nowrap', label: "Don't wrap" })
-    expect(wrapping?.default === 'nowrap').toBe(['action-labels', 'drawer-headings'].includes(role.id))
+    if (!wrapping || !('choices' in wrapping)) throw new Error('Missing wrapping choices')
+    expect(wrapping.choices).toContainEqual({ value: 'nowrap', label: "Don't wrap" })
+    const buttons = role.controls.some(control => control.kind === 'button-face')
+    expect(wrapping.default === 'nowrap').toBe(buttons || ['contact-labels', 'drawer-headings'].includes(role.id))
   }
+})
+
+it('keeps one forward role with independent project, slide and note IDs across reorders', () => {
+  const projects = onePagerProjects(mosaicProjects)
+  const { targets } = portfolioTuningOptions(projects)
+  const changed = portfolioTuningOptions([...projects].reverse().map(project => ({
+    ...project, media: [...project.media].reverse(),
+  })))
+  const ids = (catalog: typeof targets) => catalog
+    .filter(target => target.role === 'slides.next')
+    .map(target => target.id).sort()
+  expect(ids(targets)).toEqual(ids(changed.targets))
+  const project = projects.find(item => item.id === 'loopio')!
+  const slide = project.media[0].id
+  expect(ids(targets)).toEqual(expect.arrayContaining([
+    actionKey('next', project.id, slide),
+    actionKey('next-detail', project.id, slide + '/before'),
+    actionKey('next-detail', project.id, slide + '/after'),
+    ...projects.map(item => actionKey('next-project', item.id)),
+  ]))
+  expect(targets.some(target => target.id.endsWith('/first-project'))).toBe(false)
 })
 
 it.each([false, true])('keeps the main panel open for interactions in a sibling tuning popup (viewer=%s)', viewer => {
@@ -93,7 +119,6 @@ it.each([false, true])('keeps the main panel open for interactions in a sibling 
   // Native auto popovers light-dismiss when the user clicks the portaled popup.
   expect(markup).toMatch(/<aside\b[^>]*popover="manual"/)
   expect(markup).toMatch(/<aside\b[^>]*class="[^"]*\bdp-panel-host\b/)
-  expect(markup).toMatch(/<aside\b[^>]*data-interactive-pop="off"/)
   expect(markup).toContain('aria-keyshortcuts="Meta+K"')
 })
 
@@ -102,7 +127,8 @@ it('offers the sidebar formatting scope on slide, comparison and annotation bodi
   const annotations = [{ id: 'example/annotation', label: 'Annotation' }]
   const { targets, roles } = portfolioTuningOptions(projects, annotations)
   const subgroup = 'sidebar-section-copy'
-  expect(roles.find(role => role.id === 'body-copy')?.subgroups).toEqual([
+  const body = roles.find(role => role.id === 'body-copy')
+  expect(body && 'subgroups' in body && body.subgroups).toEqual([
     { id: subgroup, label: 'All sidebar section copy', controlIds: ['text-align', 'text-wrap-style'] },
   ])
   const members = targets.filter(target => 'subgroup' in target && target.subgroup === subgroup)
@@ -114,16 +140,19 @@ it('offers the sidebar formatting scope on slide, comparison and annotation bodi
   expect(members.every(target => target.role === 'body-copy')).toBe(true)
 })
 
-it('restores hero, headline and biography section settings independently for Copy changes', () => {
+it('restores hero, avatar, headline and biography settings independently for Copy changes', () => {
   const prefix = 'portfolio.one-pager.element-tuning.v1/'
   const key = (target: string, field: string) => prefix + JSON.stringify(['target', target, 'base', field])
-  const fontSize = 'var(--one-pager-display-heading-size)'
+  const fontSize = 'var(--one-pager-section-heading-size)'
   const saved = new Map([
     [key('intro.hero', 'min-height'), JSON.stringify({ value: 67, unit: 'vh' })],
     [key('intro.hero', 'max-height'), JSON.stringify({ value: 80, unit: 'vh' })],
     [key('intro.hero', 'header-entrance-duration'), JSON.stringify({ value: 1.2, unit: 's' })],
     [key('intro.hero', 'hero-text-fade-duration'), JSON.stringify({ value: 0.8, unit: 's' })],
     [key('intro.hero', 'portrait-mask'), JSON.stringify({ value: 'radial-gradient(circle at 70% 30%, black 20%, transparent 90%)' })],
+    [key('intro.avatar', 'zoom'), JSON.stringify({ value: 175, unit: '%' })],
+    [key('intro.avatar', 'pan-x'), JSON.stringify({ value: 61, unit: '%' })],
+    [key('intro.avatar', 'pan-y'), JSON.stringify({ value: 32, unit: '%' })],
     [key('intro.headline', 'font-size'), JSON.stringify({ value: fontSize })],
     [key('intro.headline', 'height'), JSON.stringify({ value: 32, unit: 'vh' })],
     [key('intro.biography', 'height'), JSON.stringify({ value: 75, unit: 'vh' })],
@@ -143,9 +172,9 @@ it('restores hero, headline and biography section settings independently for Cop
       'min-height': '67vh',
       'max-height': '80vh',
       'header-entrance-duration': '1.2s',
-      'hero-text-fade-duration': '0.8s',
       'portrait-mask': expect.stringMatching(/^radial-gradient\(circle at 70% 30%,/),
-    } }, 'intro.headline': { base: { 'font-size': fontSize, height: '32vh' } },
+    } }, 'intro.avatar': { base: { zoom: '175%', 'pan-x': '61%', 'pan-y': '32%' } },
+    'intro.headline': { base: { 'font-size': fontSize, height: '32vh' } },
     'intro.biography': { base: { height: '75vh' } } },
   })
   tuning.dispose()
@@ -172,7 +201,7 @@ it('restores hover defaults for older cards and persists a disabled animation wi
   if (group?.kind !== 'group') throw new Error('Expected Cards group')
   const restingTilt = group.fields.find(field => field.id === 'dividerRestingTilt')
   if (restingTilt?.kind !== 'number') throw new Error('Expected resting divider tilt control')
-  expect(restingTilt.get()).toBe(0)
+  expect(restingTilt.get()).toBe(-10)
   const toggle = group.fields.find(
     field => field.id === 'redesignHoverAnimation',
   )
@@ -199,7 +228,7 @@ it('restores hover defaults for older cards and persists a disabled animation wi
     tilt.get(),
   ]
   expect(cards.getSnapshot().phaseTransitionSeconds).toBe(1)
-  expect(values()).toEqual([true, 20, 2, 1, 0.32, 6])
+  expect(values()).toEqual([true, 20, 2, 0.2, 1, 6])
   travel.set(15)
   cycle.set(4)
   tilt.set(0)
@@ -229,8 +258,8 @@ it('restores hover defaults for older cards and persists a disabled animation wi
     hoverCycle: 2, hoverTravel: 15, dividerRestingTilt: -18,
   })
   group.actions?.find(action => action.id === 'reset-cards')?.run()
-  expect(restingTilt.get()).toBe(0)
-  expect(values()).toEqual([true, 20, 2, 1, 0.32, 6])
+  expect(restingTilt.get()).toBe(-10)
+  expect(values()).toEqual([true, 20, 2, 0.2, 1, 6])
   expect(createCardStore().getSnapshot().phaseTransitionSeconds).toBe(0)
 })
 
@@ -263,14 +292,14 @@ it('restores sidebar branch controls and exports only the values that changed', 
   const [weight, opacity, length, iconGap] = group.fields
   if (weight.kind !== 'number' || opacity.kind !== 'number' || length.kind !== 'number') throw new Error('Expected numeric controls')
   if (iconGap.kind !== 'number') throw new Error('Expected numeric icon gap control')
-  expect([weight.get(), opacity.get(), length.get(), iconGap.get()]).toEqual([1, 10, 100, 100])
-  weight.set(2)
+  expect([weight.get(), opacity.get(), length.get(), iconGap.get()]).toEqual([2, 30, 100, 100])
+  weight.set(3)
   opacity.set(0)
   length.set(150)
   iconGap.set(50)
-  expect(createCardStore().getSnapshot().sidebarBranches).toEqual({ weight: 2, opacity: 0, length: 150, iconGap: 50 })
-  opacity.set(10)
-  expect(settingsChanges(cards.getSnapshot(), {})).toEqual({ viewer: { sidebarBranches: { weight: 2, length: 150, iconGap: 50 } } })
+  expect(createCardStore().getSnapshot().sidebarBranches).toEqual({ weight: 3, opacity: 0, length: 150, iconGap: 50 })
+  opacity.set(30)
+  expect(settingsChanges(cards.getSnapshot(), {})).toEqual({ viewer: { sidebarBranches: { weight: 3, length: 150, iconGap: 50 } } })
 })
 
 it('remembers the global slide info alignment and exports the override', () => {
@@ -283,10 +312,10 @@ it('remembers the global slide info alignment and exports the override', () => {
   const viewer = devPanelFields({ cards }).find(field => field.id === 'viewer')
   const toggle = viewer?.kind === 'group' && viewer.fields.find(field => field.id === 'elasticSlideGap')
   if (!toggle || toggle.kind !== 'toggle') throw new Error('Expected slide info alignment toggle')
-  expect(toggle.get()).toBe(false)
-  toggle.set(true)
-  expect(settingsChanges(createCardStore().getSnapshot(), {})).toEqual({ viewer: { elasticSlideGap: true } })
+  expect(toggle.get()).toBe(true)
   toggle.set(false)
+  expect(settingsChanges(createCardStore().getSnapshot(), {})).toEqual({ viewer: { elasticSlideGap: false } })
+  toggle.set(true)
   expect(settingsChanges(createCardStore().getSnapshot(), {})).toEqual({})
 })
 
@@ -317,7 +346,7 @@ it('offers card controls on the homepage and exports changed settings with inlin
   if (sections.kind !== 'group') throw new Error('Expected Page sections group')
   const [padding] = sections.fields
   if (padding.kind !== 'number') throw new Error('Expected vertical padding control')
-  expect(padding.get()).toBe(32)
+  expect(padding.get()).toBe(120)
   padding.set(0)
   expect(settingsChanges(cards.getSnapshot(), {})).toEqual({ sectionPadding: 0 })
   resetFor(sections.fields, padding.id).run()
@@ -432,13 +461,61 @@ it('previews, persists, exports and resets the invoice cursor settings by slide 
   const changes = restored.changes(restored.getSnapshot())
   const cursorDemo = { x: 35, y: 46, delaySeconds: 0.8, holdSeconds: 1.5, replaySeconds: 5 }
   expect(changes).toEqual({ projects: { freshbooks: { slides: { 'freshbooks-new-invoice': { cursorDemo } } } } })
-  const [list, invoice] = restored.apply([project], restored.getSnapshot())[0].media
+  const [list, designSystem, invoice] = restored.apply([project], restored.getSnapshot())[0].media
   expect(list).toBe(project.media[0])
+  expect(designSystem.id).toBe('freshbooks-shared-patterns')
+  expect(invoice.id).toBe('freshbooks-new-invoice')
   expect(invoice.comparison!.after.hover!.cursor).toEqual(cursorDemo)
   resetFor(group.fields, fields[2].id).run()
-  expect(fields.map(field => field.get())).toEqual([35, 46, 0, 1.5, 5])
+  expect(fields.map(field => field.get())).toEqual([35, 46, 1, 1.5, 5])
   for (const field of fields) resetFor(group.fields, field.id).run()
   expect(createMediaDraftStore([project]).getSnapshot()).toEqual({})
+})
+
+it('keeps a category’s project order through a rename, reload and independent reset', () => {
+  const saved = new Map<string, string>()
+  vi.stubGlobal('localStorage', {
+    getItem: (key: string) => saved.get(key) ?? null,
+    setItem: (key: string, value: string) => saved.set(key, value),
+    removeItem: (key: string) => saved.delete(key),
+  })
+  vi.stubGlobal('window', new EventTarget())
+  const projects = onePagerProjects(mosaicProjects)
+  function panel() {
+    const cards = createCardStore()
+    const notes = createNoteDraftStore(projects, {})
+    const order = devPanelFields({ cards, notes }).find(field => field.id === 'project-order')
+    if (order?.kind !== 'group') throw new Error('Missing project order')
+    const lists = order.fields.filter(field => field.kind === 'sortable-list')
+    const changes = () => settingsChanges(cards.getSnapshot(), notes.changes(notes.getSnapshot()))
+    return { notes, lists, changes, fields: order.fields }
+  }
+  const { lists, notes, changes } = panel()
+  expect(lists.map(list => list.label)).toEqual(['Product Redesigns', 'Apps & Tools', 'Websites'])
+  expect(lists[0].get().map(row => row.title)).toEqual(['FreshBooks', 'Loopio'])
+  lists[0].save(['loopio', 'radio-app'])
+  lists[0].save(['loopio', 'loopio'])
+  expect(changes()).toEqual({})
+  lists[0].save(['loopio', 'freshbooks'])
+  const key = captionKey('product-redesigns', 'category')
+  notes.change(key, 'Client **work**')
+  notes.change(captionKey('loopio', 'title'), '**Library**')
+  expect(lists[0].get()[0]).toEqual({ id: 'loopio', title: 'Library' })
+
+  const restored = panel()
+  const list = restored.lists[0]
+  expect(list.id).toBe(lists[0].id)
+  expect(list.label).toBe('Client work')
+  expect(list.get().map(row => row.id)).toEqual(['loopio', 'freshbooks'])
+  expect(restored.changes().groups).toEqual({
+    'product-redesigns': { title: 'Client **work**', projectOrder: ['loopio', 'freshbooks'] },
+  })
+  const target = portfolioTuningOptions(projects, [], undefined, restored.notes.labelSource)
+    .targets.find(item => item.id === key)
+  expect(target?.label).toBe('Client work')
+  resetFor(restored.fields, list.id).run()
+  expect(restored.changes().groups).toEqual({ 'product-redesigns': { title: 'Client **work**' } })
+  expect(panel().lists[0].get().map(row => row.id)).toEqual(['freshbooks', 'loopio'])
 })
 
 it('sorts FreshBooks by ID even when two edited titles match', () => {
@@ -451,8 +528,10 @@ it('sorts FreshBooks by ID even when two edited titles match', () => {
   expect(field.draft).toBe(false)
   const ids = project.media.map(slide => slide.id)
   expect(field.get().map(item => item.id)).toEqual(ids)
-  expect(field.get()[1].title).toBe('Missing field: Title')
-  expect(field.get()[2].title).toBe('New Client')
+  expect(field.get().map(item => item.title)).toEqual([
+    'Modernizing a Classic', 'The Design System', 'Creating a new Invoice',
+    'Creating a new Client', 'Creating a new Expense',
+  ])
   copy[slideTitleKey(project.id, ids[2])] = ''
   expect(field.get()[2].title).toBe('Missing field: Title')
   for (const id of ids.slice(0, 2)) copy[slideTitleKey(project.id, id)] = 'Invoices'
@@ -492,7 +571,10 @@ it('shares each project’s settings between its title and section Tune popups a
   const cards = createCardStore()
   const fields = devPanelFields({ cards })
   expect(fields.map(field => field.id)).toEqual(['page-sections', 'cards', 'viewer', 'sidebar-branches'])
-  const { targets } = portfolioTuningOptions(projects, [], project => projectPanelFields(project, media, cards, mount))
+  const { targets } = portfolioTuningOptions(projects, [], {
+    projectFields: project => projectPanelFields(project, media, cards, mount),
+  })
+  expect(targets.some(target => target.id.endsWith('actions/settings'))).toBe(false)
   projects.forEach((project, i) => {
     const section = targets.find(target => target.id === `projects.${project.id}.section`)
     if (!section || !('popupFields' in section) || !section.popupFields) throw new Error('Expected section popup')
@@ -549,8 +631,9 @@ it('shares each project’s settings between its title and section Tune popups a
     if (annotations.kind !== 'group' || annotations.fields[0].kind !== 'custom') throw new Error('Expected annotation editor')
     const host = {} as HTMLElement
     const { signal } = new AbortController()
-    annotations.fields[0].mount(host, signal)
-    expect(mount).toHaveBeenLastCalledWith(project.id, 'annotations', host, signal)
+    const context = { surface: 'tune' as const, focusFilter: vi.fn(), createPreviewSlot: vi.fn() }
+    annotations.fields[0].mount(host, signal, context)
+    expect(mount).toHaveBeenLastCalledWith(project.id, 'annotations', host, signal, context)
     const icons = section.popupFields[1]
     if (icons.kind !== 'choice') throw new Error('Expected project overlay icons')
     const original = projects.map(item => media.overlayIconTone(item.id))
@@ -570,9 +653,19 @@ it('keeps Design controls in sync with shipped CSS and preserves dependent spaci
     '--portfolio-logo-half': 'calc(var(--portfolio-logo-size) / 2)',
     '--portfolio-logo-size': 'var(--input-height)',
   })
+  const mobileProperties: Record<string, string> = {
+    '--input-height': '--portfolio-mobile-input-height',
+    '--portfolio-project-gap': '--portfolio-mobile-project-gap',
+    '--avatar-diameter': '--portfolio-mobile-avatar-diameter',
+  }
   for (const input of inputs) {
     if (input.kind !== 'number') continue
-    expect(portfolioTokenStyle).toHaveProperty(input.property, `${input.default}${input.unit}`)
+    const base = `${input.default}${input.unit}`
+    const mobileProperty = mobileProperties[input.property]
+    expect(portfolioTokenStyle).toHaveProperty(
+      input.property,
+      mobileProperty ? `var(${mobileProperty}, ${base})` : base,
+    )
     expect(input.default).toBeGreaterThanOrEqual(input.min)
     expect(input.default).toBeLessThanOrEqual(input.max)
     const steps = (input.default - input.min) / input.step
@@ -600,7 +693,8 @@ it('mounts the shipped Design catalog and previews a shared timing through reset
     },
   } as unknown as HTMLElement
   vi.stubGlobal('document', { documentElement: root })
-  const design = createPortfolioDesign(root)
+  const responsive = createResponsiveControls({ storagePrefix: 'test/', breakpoints: portfolioBreakpoints })
+  const design = createPortfolioDesign(root, responsive)
   try {
     const fields = devPanelFields({ cards: createCardStore(), design })
     const section = fields.find(field => field.id === 'design')
@@ -623,5 +717,6 @@ it('mounts the shipped Design catalog and previews a shared timing through reset
     expect(notify).toHaveBeenCalledTimes(2)
   } finally {
     design.dispose()
+    responsive.dispose()
   }
 })

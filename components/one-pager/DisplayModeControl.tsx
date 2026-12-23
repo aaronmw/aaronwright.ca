@@ -1,9 +1,10 @@
 'use client'
 
 import { cn } from '@/lib/cn'
-import { useId, useRef, useSyncExternalStore } from 'react'
+import { useId, useRef, useSyncExternalStore, type ReactNode } from 'react'
 import { stopNavigationEventsPropagation } from 'yet-another-react-lightbox'
 import { MosaicViewerButton } from '../mosaic/MosaicViewerButton'
+import { restoreButtonFocus } from '../portfolio/presentation/PortfolioButtonFace'
 import {
   chooseDisplayMode,
   currentDisplayMode,
@@ -13,7 +14,25 @@ import {
 } from '@/lib/displayMode'
 import styles from './DisplayModeControl.module.css'
 
-export function DisplayModeControl({ viewer = false }: { viewer?: boolean }) {
+export function ProjectToolbar({ browse, viewer = false, ready = true, children }: {
+  browse?: (button: HTMLButtonElement) => void
+  viewer?: boolean
+  ready?: boolean
+  children?: ReactNode
+}) {
+  return (
+    <div className={cn(styles.toolbar, 'flex items-center gap-stroke', !viewer && 'fixed z-4')} data-viewer={viewer || undefined}>
+      {ready && <DisplayModeControl viewer={viewer} />}
+      {ready && browse && (
+        <MosaicViewerButton action="browse-projects" data-viewer-chrome={viewer || undefined}
+          data-project-launcher="" aria-haspopup="dialog" onClick={event => browse(event.currentTarget)} />
+      )}
+      {children}
+    </div>
+  )
+}
+
+function DisplayModeControl({ viewer }: { viewer: boolean }) {
   const mode = useSyncExternalStore(
     subscribeDisplayMode,
     currentDisplayMode,
@@ -24,8 +43,7 @@ export function DisplayModeControl({ viewer = false }: { viewer?: boolean }) {
   const trigger = useRef<HTMLButtonElement | null>(null)
   return (
     <div
-      className={cn(styles.control, 'fixed z-4')}
-      data-viewer={viewer || undefined}
+      className={styles.control}
       data-viewer-chrome={viewer || undefined}
       {...stopNavigationEventsPropagation()}
     >
@@ -58,7 +76,7 @@ export function DisplayModeControl({ viewer = false }: { viewer?: boolean }) {
             onClick={() => {
               chooseDisplayMode(option)
               panel.current?.hidePopover()
-              trigger.current?.focus({ preventScroll: true })
+              restoreButtonFocus(trigger.current)
             }}
           />
         ))}

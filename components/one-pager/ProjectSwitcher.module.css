@@ -1,0 +1,46 @@
+.dialog {
+  composes: treeLayout from './ProjectDetailsDock.module.css';
+  composes: viewerControls from '../mosaic/MosaicTheme.module.css';
+  --toggle-overhang: max(0px, (var(--portfolio-logo-size) - var(--node-size)) / 2);
+  --project-menu-max-width: 600px;
+  padding: max(var(--portfolio-logo-size), env(safe-area-inset-top))
+    max(var(--portfolio-logo-size), env(safe-area-inset-right))
+    max(var(--portfolio-logo-size), env(safe-area-inset-bottom))
+    max(var(--portfolio-logo-size), env(safe-area-inset-left));
+}
+.dialog::backdrop {
+  background: transparent;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dialog:modal {
+    translate: 0 0;
+    transition: translate var(--portfolio-motion-menu) ease-out;
+    @starting-style {
+      translate: 0 -100%;
+    }
+  }
+  .dialog:modal[data-exiting] {
+    translate: 0 -100%;
+    transition-timing-function: ease-in-out;
+  }
+}
+
+/* Project menus override these defaults with the opener’s palette. */
+.dialog {
+  --one-pager-light-surface: var(--portfolio-shaded);
+  --one-pager-light-surface-ink: var(--portfolio-text);
+}
+:global(html):has(.dialog:modal) {
+  overflow: hidden;
+}
+
+/* Keep each category closer to its first project than to the preceding group. */
+.category {
+  padding-block: max(0px, var(--row-leading) - var(--below-baseline))
+    max(0px, var(--logo-stroke-width) - var(--below-baseline));
+}
+
+/* Give the entire row the width of the root toggle's hit area. */
+.tree {
+  margin-inline-start: calc(0px - var(--toggle-overhang));
+}

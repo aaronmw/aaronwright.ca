@@ -1,7 +1,7 @@
 'use client'
 
 import { useLayoutEffect } from 'react'
-import { registerPanelShortcut } from '@aaronmw/dev-panel'
+import { registerPanelShortcut, type CustomFieldContext } from '@aaronmw/dev-panel'
 import { createPortal } from 'react-dom'
 import type { ViewerAuthoring } from '../mosaic/ViewerAnnotations'
 import type { AnnotationEditorLocation, SlideAnnotation } from '../mosaic/annotations'
@@ -10,13 +10,14 @@ import type { MediaDraftStore } from './mediaDrafts'
 
 type Props = {
   host: HTMLElement
+  context: CustomFieldContext
   location: AnnotationEditorLocation
   note?: SlideAnnotation
   mediaStore: MediaDraftStore
   viewer: ViewerAuthoring
 }
 
-export function ProjectAnnotationEditor({ host, location, note, mediaStore, viewer }: Props) {
+export function ProjectAnnotationEditor({ host, context, location, note, mediaStore, viewer }: Props) {
   const { project, media } = viewer
   const target = viewer.targets[location.scope]
   const editor = useAnnotationEditor({
@@ -29,12 +30,8 @@ export function ProjectAnnotationEditor({ host, location, note, mediaStore, view
   const { drawing, leaveDrawing } = editor
   useLayoutEffect(() => {
     if (!drawing) return
-    const popup = host.closest<HTMLElement>('.dp-tuning-toolbar')
-    if (!popup) return
-    return registerPanelShortcut(() => leaveDrawing(() => {
-      popup.querySelector<HTMLInputElement>('input[type="search"]')?.focus({ preventScroll: true })
-    }), window, { panel: popup })
-  }, [drawing, host, leaveDrawing])
+    return registerPanelShortcut(() => leaveDrawing(() => context.focusFilter()), window, { panel: host })
+  }, [drawing, host, context, leaveDrawing])
   return (
     <>
       {createPortal(editor.controls, host)}

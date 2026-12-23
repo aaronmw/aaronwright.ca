@@ -1,10 +1,19 @@
 @import 'tailwindcss';
+@import '@aaronmw/dev-panel/pan-zoom.css';
 @import 'yet-another-react-lightbox/styles.css';
 @plugin "@tailwindcss/forms";
 @plugin "@tailwindcss/typography";
 
 @custom-variant rich (&:where(.portfolio-markdown *));
 @custom-variant prose-heading (&:where(.portfolio-markdown.prose *));
+
+:root:has([data-project-switch])::view-transition-group(root) {
+  animation-duration: var(--portfolio-motion-viewer-fade);
+
+  @media (prefers-reduced-motion: reduce) {
+    animation-duration: 0s;
+  }
+}
 
 @layer base {
   p {
@@ -18,6 +27,15 @@
   --one-pager-section-heading-size: clamp(var(--portfolio-section-min), var(--portfolio-section-fluid), var(--portfolio-section-max));
   --one-pager-display-heading-size: clamp(var(--portfolio-display-min), var(--portfolio-display-fluid), var(--portfolio-display-max));
   --portfolio-project-glow: radial-gradient(ellipse closest-side, white, transparent);
+}
+
+@media (max-width: 42rem) and (orientation: portrait) {
+  :root {
+    --portfolio-mobile-input-height: 37px;
+    --portfolio-mobile-project-gap: var(--portfolio-logo-size);
+    --portfolio-mobile-avatar-diameter: var(--portfolio-avatar-phone-size);
+    --portfolio-mobile-section-padding: 80px;
+  }
 }
 
 @theme {
@@ -292,6 +310,12 @@ abbr[title] {
   cursor: help;
   text-decoration: underline dashed currentColor 0.08em;
   text-underline-offset: 0.16em;
+}
+
+a[href] abbr[title] {
+  /* Keep the link's solid underline from running through the abbreviation's own line. */
+  display: inline-block;
+  cursor: pointer;
 }
 
 mark[data-unknown-acronym] {

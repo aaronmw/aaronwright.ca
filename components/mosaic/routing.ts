@@ -62,6 +62,16 @@ export function mosaicUrl(
   return `${path}${query ? `?${query}` : ''}${project?.about ? '#about' : ''}`
 }
 
+/** A visit from the homepage owns one history entry, however many projects
+ * are viewed in it. A direct link has no homepage entry to pop on close. */
+export function writeMosaicLocation(project: MosaicProject, action: 'open' | 'switch') {
+  const { history, location } = window
+  const url = mosaicUrl(project, location.search)
+  if (action === 'open') history.pushState({ ...history.state, mosaicViewer: '/work' }, '', url)
+  else history.replaceState(history.state, '', url)
+  document.title = project.pageTitle ?? project.title
+}
+
 export function legacyMosaicRedirectUrl(
   search: MosaicSearchParams,
   projects: MosaicProject[],

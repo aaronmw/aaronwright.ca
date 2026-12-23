@@ -1,4 +1,4 @@
-import { createDesignControls, type DesignControl } from '@aaronmw/dev-panel'
+import { createDesignControls, type DesignControl, type ResponsiveControls } from '@aaronmw/dev-panel'
 import {
   designSizes,
   motionProperty,
@@ -21,6 +21,7 @@ function size(
   const [value, unit] = designSizes[property]
   return {
     kind: 'number',
+    responsive: true,
     id: property.slice(2),
     property,
     label,
@@ -51,6 +52,7 @@ function colour(
 ): DesignControl {
   return {
     kind: 'color',
+    responsive: true,
     id: property.slice(2),
     label,
     property,
@@ -62,6 +64,7 @@ function timing(name: MotionName, label: string): DesignControl {
   const property = motionProperty(name)
   return {
     kind: 'number',
+    responsive: true,
     id: property.slice(2),
     property,
     label,
@@ -80,10 +83,15 @@ export const designGroups = [
     id: 'design-sizing',
     label: 'Sizing',
     fields: [
-      size('--input-height', 'Logo and controls', 45, 95, 10),
+      size('--input-height', 'Logo and controls', 37, 95, 2),
       size('--portfolio-content-width', 'Content width', 32, 140),
       size('--one-pager-card-size', 'Project card size', 20, 95),
     ],
+  },
+  {
+    id: 'avatar',
+    label: 'Avatar',
+    fields: [size('--avatar-diameter', 'Diameter', 1, 100)],
   },
   {
     id: 'design-spacing',
@@ -162,9 +170,7 @@ export const designGroups = [
       timing('link', 'Link colour'),
       timing('theme', 'Icon fade'),
       timing('state', 'State changes'),
-      timing('press', 'Button press'),
-      timing('release', 'Button release'),
-      timing('cancelPress', 'Cancelled press'),
+      timing('menu', 'Projects menu'),
       timing('headerExit', 'Header exit'),
       timing('appearancePosition', 'Appearance control movement'),
       timing('cursorTravel', 'Demo cursor travel'),
@@ -191,10 +197,44 @@ export const designGroups = [
   },
 ]
 
-export function createPortfolioDesign(root: HTMLElement) {
-  return createDesignControls({
+export function createPortfolioDesign(root: HTMLElement, responsive: ResponsiveControls) {
+  // The intro palette and React-driven animations also consume the live CSS
+  // values. Read the named inline tokens only, without a computed-style flush.
+  const initial = designGroups.flatMap(group => group.fields.map(({ property }) =>
+    [property, root.style.getPropertyValue(property)] as const))
+  const design = createDesignControls({
     root,
+    responsive,
     storagePrefix: 'portfolio.design.v1/',
     groups: designGroups,
   })
+  // Share the registered field and its reset action with the avatar's Tune popup.
+  const avatarFields = design.fields.find(group => group.id === 'design:avatar')!.fields
+  const diameter = avatarFields[0]
+  if (diameter.kind === 'number') {
+    // Preserve a saved base diameter from before this was a responsive Design control.
+    const oldKey = 'portfolio.one-pager.element-tuning.v1/' + JSON.stringify(['target', 'intro.avatar', 'base', 'diameter'])
+    try {
+      const storage = root.ownerDocument.defaultView?.localStorage
+      const raw = storage?.getItem(oldKey)
+      if (raw) {
+        const saved = JSON.parse(raw)
+        if (saved?.unit === diameter.unit && design.getChanges()['--avatar-diameter'] === undefined)
+          diameter.set(saved.value)
+        storage?.removeItem(oldKey)
+      }
+    } catch { /* Ignore malformed or unavailable drafts. */ }
+  }
+  return {
+    ...design,
+    avatarFields,
+    preview() {
+      const result: Record<string, string> = {}
+      for (const [property, original] of initial) {
+        const value = root.style.getPropertyValue(property)
+        if (value && value !== original) result[property] = value
+      }
+      return result
+    },
+  }
 }

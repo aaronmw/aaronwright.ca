@@ -30,8 +30,8 @@
 .scope {
   --mosaic-logo-size: var(--input-height);
   --viewer-spacing: var(--mosaic-logo-size);
-  --viewer-comparison-top: 48px;
-  --viewer-comparison-bottom: 48px;
+  --viewer-comparison-top: var(--mosaic-viewer-top);
+  --viewer-comparison-bottom: var(--mosaic-viewer-bottom);
   --mosaic-viewer-control-edge: var(--viewer-spacing);
   --mosaic-viewer-left: max(
     var(--mosaic-viewer-control-edge),
@@ -58,15 +58,22 @@
     --mosaic-viewer-control-edge: var(--logo-stroke-width);
     /* Fit the comparison between the toolbar and the reserved filmstrip row. */
     --viewer-comparison-top: calc(var(--mosaic-viewer-top) + var(--input-height));
-    --viewer-comparison-bottom: var(--mosaic-viewer-bottom);
   }
 }
 
-.scope :global(.portfolio-markdown a:not(:hover):not(:focus-visible)),
-.scope :global(.portfolio-prose-link:not(:hover):not(:focus-visible)) {
-  text-decoration-line: none;
+.viewerControls,
+.scope :global([data-one-pager-project]) {
+  /* Preserve the project hue on unfilled controls without using the pale selection fill as ink. */
+  --project-action-text: color-mix(in srgb, var(--portfolio-accent) 40%, var(--portfolio-text));
 }
 
+.scope :global(.portfolio-markdown a:not(:hover):not(:focus-visible)) {
+  color: var(--project-action-text, var(--portfolio-accent));
+}
+
+/* An opaque cover already handles the reveal. Paint the controls with the
+   artwork so the menu never uncovers an empty details sheet. */
+:global(body:has(> [data-project-tree]:modal)) .viewerControls[data-controls-ready='true'],
 .viewerControls[data-direct-entry][data-controls-ready='true'] {
   transition: none;
 }

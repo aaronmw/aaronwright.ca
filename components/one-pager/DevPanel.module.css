@@ -14,6 +14,9 @@
    also owns the detached footer and Tune popovers outside the main panel. */
 :global(:root):has(.panel) {
   --dp-accent: color-mix(in srgb, var(--portfolio-red-500) 75%, white);
+  --dp-hover-tracer-color: light-dark(var(--portfolio-red-600), var(--dp-accent));
+  --dp-edit-tracer-color: var(--dp-hover-tracer-color);
+  --dp-edit-tracer-width: 2px;
 }
 
 .panel {
@@ -35,57 +38,12 @@
       var(--mosaic-viewer-bottom) - var(--input-height) - var(--viewer-tools-lift, 0px) - 10px
   );
 }
-.panel:not([data-dp-sized]),
-.panel:not([data-dp-sized]) :global(.dp-panel) {
+.panel:not([data-dp-sized]) {
   max-height: var(--panel-height);
 }
 
-body:has(.panel) :global(.dp-tuning-overlay:has([data-annotation-editor][data-drawing])),
-body:has(:global([data-annotation-editor][data-drawing])) .panel {
-  visibility: hidden;
-}
-/* The editor applies only to video covers. Keep the sorter mounted when the cover changes. */
-body:has(.panel) :global(.dp-tuning-toolbar [data-field-id$='-card-video'][inert]) {
-  display: none;
-}
-/* A custom editor already starts at the child indent. Its actual fields
-   own the branches and share that inset, including disabled fieldsets. */
-:is(.panel, body:has(.panel) :global(.dp-tuning-toolbar)) :global(.dp-custom > .dp-group-fields),
-:is(.panel, body:has(.panel) :global(.dp-tuning-toolbar)) :global(.dp-custom > .dp-group-fields > fieldset.dp-group-fields) {
-  --dp-child-indent: 0px;
-}
-:is(.panel, body:has(.panel) :global(.dp-tuning-toolbar)) :global(.dp-custom:has(> .dp-group-fields))::before {
-  content: none;
-}
-
-/* A tone has one name. Its derived hex and swatch only need their content width. */
-:is(.panel, body:has(.panel) :global(.dp-tuning-toolbar)) :global([data-field-id$='-colours'] .dp-pair) {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-
-  & > :global(.dp-number) {
-    flex: 1 1 13rem;
-    grid-template-columns: minmax(0, 1fr) min(80px, 25%) 3rem;
-  }
-
-  & > :global(.dp-color) {
-    flex: 1;
-  }
-
-  /* A filter can show the swatch alone, in which case it needs its own label. */
-  & > :global(.dp-number:not([data-dp-filtered-out]) + .dp-color) {
-    display: block;
-    flex: 0 0 calc(4rem + var(--dp-panel-row-height));
-    margin-inline-start: auto;
-
-    & > :global(.dp-label) {
-      display: none;
-    }
-  }
-}
-
-/* The derived picker is disabled, but its chip previews the actual opaque colour. */
-:is(.panel, body:has(.panel) :global(.dp-tuning-toolbar)) :global([data-field-id$='-colours'] input[type='color']:disabled) {
-  opacity: 1;
+/* Hide the hosts for drawing. Shadow controls establish their own visibility. */
+body:has(:global([data-annotation-editor-surface][data-drawing])) .panel,
+body:has(.panel):has(:global([data-annotation-editor-surface][data-drawing])) :global([data-dp-surface='tune']) {
+  display: none !important;
 }

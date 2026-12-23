@@ -96,6 +96,7 @@ export function bindComparisonRange(
   onGrab?: () => void,
   onRelease?: (value: number) => void,
 ) {
+  const page = input.ownerDocument
   const lean =
     tilt && tilt.max > 0 ? createDragTilt(tilt.max, tilt.change) : undefined
   let drag: {
@@ -122,6 +123,16 @@ export function bindComparisonRange(
     lean?.release()
     if (input.hasPointerCapture(id)) input.releasePointerCapture(id)
   }
+  function finish() {
+    imagePress = null
+    if (!drag) return
+    const releasedValue = drag.lastValue
+    release()
+    if (!input.disabled) onRelease?.(releasedValue)
+  }
+  function visibilityChanged() {
+    if (page.hidden) finish()
+  }
   function down(event: PointerEvent) {
     if (input.disabled || drag || !event.isPrimary || event.button !== 0) return
     if (event.currentTarget === frame) {
@@ -139,7 +150,7 @@ export function bindComparisonRange(
   }
   function trackImagePress(event: PointerEvent) {
     if (imagePress?.pointerId !== event.pointerId) return
-    if (event.type === 'pointermove' && !input.disabled) {
+    if (event.type === 'pointermove' && event.buttons === 1 && !input.disabled) {
       if (!isMediaDrag(event.clientX - imagePress.clientX, event.clientY - imagePress.clientY)) return
       grab(event)
     }
@@ -192,18 +203,19 @@ export function bindComparisonRange(
     if (drag?.id !== event.pointerId) return
     event.stopPropagation()
     if (input.disabled) return release()
+    // A second mouse button can open a native menu and swallow the release.
+    // Only track movement while the left button alone is held.
+    if (event.pointerType === 'mouse' && event.buttons !== 1) return finish()
     drag.target = drag.position(event.clientX)
     if (!pickupFrame) paint(drag.target)
   }
   function end(event: PointerEvent) {
     if (drag?.id !== event.pointerId) return
     event.stopPropagation()
-    if (event.type === 'pointerup' && event.pointerType === 'mouse' && !input.disabled) {
+    if (event.type === 'pointerup' && event.pointerType === 'mouse' && event.button === 0 && !input.disabled) {
       paint(drag.position(event.clientX))
     }
-    const releasedValue = drag.lastValue
-    release()
-    if (event.type === 'pointerup' && !input.disabled) onRelease?.(releasedValue)
+    finish()
   }
   function key(event: KeyboardEvent) {
     lean?.reset()
@@ -218,6 +230,9 @@ export function bindComparisonRange(
   input.addEventListener('pointercancel', end)
   input.addEventListener('lostpointercapture', end)
   input.addEventListener('keydown', key)
+  page.addEventListener('contextmenu', finish, true)
+  page.addEventListener('visibilitychange', visibilityChanged)
+  page.defaultView?.addEventListener('blur', finish)
   return () => {
     release()
     lean?.destroy()
@@ -229,5 +244,8 @@ export function bindComparisonRange(
     input.removeEventListener('pointercancel', end)
     input.removeEventListener('lostpointercapture', end)
     input.removeEventListener('keydown', key)
+    page.removeEventListener('contextmenu', finish, true)
+    page.removeEventListener('visibilitychange', visibilityChanged)
+    page.defaultView?.removeEventListener('blur', finish)
   }
 }

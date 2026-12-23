@@ -29,17 +29,19 @@
   transform-style: preserve-3d;
 }
 
-.slot[data-emphasized] > .plane {
+.slot[data-flat] > .plane {
+  transform: var(--gallery-held-transform, none);
+  transition: none;
+}
+
+/* Measure the closing animation against the same pose as restored focus. */
+.slot[data-emphasized] > .plane,
+:where([data-viewer-return-focus]) .slot[data-flat] > .plane {
   transform: rotateY(
       calc(var(--card-angle) + var(--pointer-x, 0) * var(--gallery-tilt))
     )
     rotateX(calc(var(--pointer-y, 0) * var(--gallery-tilt)))
     scale(var(--gallery-hover-scale));
-}
-
-.slot[data-flat] > .plane {
-  transform: var(--gallery-held-transform, none);
-  transition: none;
 }
 
 .slot:has([data-mosaic-source-hidden]) > .plane {
@@ -150,12 +152,15 @@
   -webkit-user-drag: none;
 }
 
-/* Paint one pixel beyond the rotating face so the clip samples image pixels
-   along its perimeter, including when the video takes over from its poster. */
+/* Paint beyond fractional edges before clipping the media and badge to the frame. */
+.rectangularMedia,
+.badge {
+  --card-paint-inset: -1px;
+}
 .rectangularMedia > div {
   display: block;
   position: absolute;
-  inset: -1px;
+  inset: var(--card-paint-inset);
 }
 
 /* Posters retain full-source framing before and after activation. Video frames
@@ -221,16 +226,16 @@
 }
 
 .badge {
+  /* Clip the overpaint to the same frame as the image, including the phone bezel. */
   inset: 0 var(--frame-inline-inset, 0px);
-  transform: translateZ(1px);
+  overflow: hidden;
+  z-index: 1;
+  transition: opacity var(--gallery-duration) ease;
 }
 
 /* Dim the individual painted faces; group opacity would flatten the solid. */
 .slot[data-dimmed] :is(.face, .edge, .badge) {
   opacity: var(--gallery-inactive-opacity);
-}
-.badge {
-  transition: opacity var(--gallery-duration) ease;
 }
 
 @media (prefers-reduced-motion: reduce) {

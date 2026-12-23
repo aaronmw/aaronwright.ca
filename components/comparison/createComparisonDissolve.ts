@@ -1,6 +1,6 @@
 import { createComparisonPixelField } from './comparisonPixelField'
 import { comparisonPixelAverages } from './comparisonPixelAverages'
-import { clipComparisonSide } from './types'
+import { clipComparisonSide, drawComparisonImage } from './types'
 
 /** Progressive enhancement over the CSS comparison; no image requests or input ownership. */
 export function createComparisonDissolve(
@@ -74,13 +74,7 @@ export function createComparisonDissolve(
       const read = (image: HTMLImageElement) => {
         sampling.fillStyle = 'white'
         sampling.fillRect(0, 0, sample.width, sample.height)
-        sampling.drawImage(
-          image,
-          0,
-          0,
-          width,
-          (image.naturalHeight * width) / image.naturalWidth,
-        )
+        drawComparisonImage(sampling, image, width, height)
         return comparisonPixelAverages(
           sampling.getImageData(0, 0, sample.width, sample.height),
           field!.cellSize,
@@ -106,11 +100,11 @@ export function createComparisonDissolve(
       if (!drawing) throw new Error('Canvas unavailable')
       drawing.fillStyle = 'white'
       drawing.fillRect(0, 0, image.width, image.height)
-      drawing.drawImage(
+      drawComparisonImage(
+        drawing,
         before,
-        0,
-        0,
         image.width,
+        image.height,
         (before.naturalHeight * width * image.height) /
           (before.naturalWidth * height),
       )

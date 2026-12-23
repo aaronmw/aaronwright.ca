@@ -5,7 +5,6 @@ import { openVideoAnnotation } from '../mosaic/ViewerAnnotations'
 import { AnnotationEditorSurface } from './AnnotationEditorSurface'
 import { regionPrecision } from './annotationGeometry'
 import { isTuningPopupTarget } from './tuningTargets'
-import styles from './AnnotationEditor.module.css'
 
 type TimeFields = { start: string; end: string }
 type Draft = Omit<SlideAnnotation, 'time'> & { time?: TimeFields }
@@ -247,7 +246,7 @@ export function useAnnotationEditor({ media, scope, note, change, reveal, getVid
               onChange={event => patchDraft({ title: event.currentTarget.value })}
             />
           </label>
-          <label className={`dp-row ${styles.body}`}>
+          <label className="dp-row annotation-body">
             <span>Note (Markdown)</span>
             <textarea
               rows={3}
@@ -318,7 +317,7 @@ export function useAnnotationEditor({ media, scope, note, change, reveal, getVid
               </label>
               {draft.time &&
                 (['start', 'end'] as const).map(bound => (
-                  <div className={`dp-pair ${styles.time}`} key={bound}>
+                  <div className="dp-pair annotation-time" key={bound}>
                     <label className="dp-row">
                       <span className="dp-label">
                         {bound === 'start' ? 'Start (s)' : 'End (s)'}
@@ -345,7 +344,7 @@ export function useAnnotationEditor({ media, scope, note, change, reveal, getVid
             </>
           )}
           {error && (
-            <p className={`dp-row ${styles.error}`} role="alert">
+            <p className="dp-row annotation-error" role="alert">
               {error}
             </p>
           )}

@@ -4,7 +4,7 @@ import { cn } from '@/lib/cn'
 import { useContext, useLayoutEffect, useRef } from 'react'
 import { LightboxStateContext } from 'yet-another-react-lightbox'
 import type { MosaicMedia } from './types'
-import styles from './MosaicViewer.module.css'
+import styles from './SlideNavigationLayout.module.css'
 
 type ThumbnailBox = { left: number; width: number }
 
@@ -24,6 +24,7 @@ export function thumbnailMarkerBox(
 
 export function ActiveThumbnailMarker({ index, media }: { index: number; media: MosaicMedia[] }) {
   const ref = useRef<HTMLSpanElement>(null)
+  const lastTarget = useRef<{ index: number; left: number } | null>(null)
   const lightbox = useContext(LightboxStateContext)
   const active = lightbox?.currentIndex ?? index
   const animation = lightbox?.animation
@@ -36,7 +37,6 @@ export function ActiveThumbnailMarker({ index, media }: { index: number; media: 
     let boxes: ThumbnailBox[] = []
     let slideWidth = 0
     let frame = 0
-    let scrollTimer: number | undefined
 
     function paint() {
       frame = 0
@@ -49,25 +49,11 @@ export function ActiveThumbnailMarker({ index, media }: { index: number; media: 
       marker.style.width = `${box.width}px`
       marker.hidden = false
       const animating = carousel?.getAnimations().some(motion => motion.pending || motion.playState === 'running')
-      marker.toggleAttribute('data-moving', offset !== 0 || Boolean(animating))
       if (animating) schedulePaint()
     }
 
     function schedulePaint() {
       if (!frame) frame = requestAnimationFrame(paint)
-    }
-
-    function endScroll() {
-      window.clearTimeout(scrollTimer)
-      marker.removeAttribute('data-scrolling')
-    }
-
-    function onScroll() {
-      marker.setAttribute('data-scrolling', '')
-      if (!('onscrollend' in rail)) {
-        window.clearTimeout(scrollTimer)
-        scrollTimer = window.setTimeout(endScroll, 120)
-      }
     }
 
     function measure() {
@@ -78,6 +64,15 @@ export function ActiveThumbnailMarker({ index, media }: { index: number; media: 
         return { left: left - origin, width }
       })
       slideWidth = viewer?.clientWidth ?? 0
+      // Reuse the marker's measurements on selection and rotation. Scrolling
+      // the rail by hand must not snap it back to the current slide.
+      const box = boxes[active] ?? boxes[index]
+      const left = box.left + (box.width - rail.clientWidth) / 2
+      const previous = lastTarget.current
+      if (previous?.index !== active || previous.left !== left) {
+        rail.scrollTo({ left, behavior: previous && previous.index !== active ? 'auto' : 'instant' })
+        lastTarget.current = { index: active, left }
+      }
       schedulePaint()
     }
 
@@ -89,22 +84,17 @@ export function ActiveThumbnailMarker({ index, media }: { index: number; media: 
     // YARL writes its live swipe offset on the controller between slide changes.
     const swipe = new MutationObserver(schedulePaint)
     if (viewer) swipe.observe(viewer, { attributes: true, attributeFilter: ['style'] })
-    rail.addEventListener('scroll', onScroll, { passive: true })
-    rail.addEventListener('scrollend', endScroll)
     return () => {
       cancelAnimationFrame(frame)
-      rail.removeEventListener('scroll', onScroll)
-      rail.removeEventListener('scrollend', endScroll)
-      endScroll()
       resize.disconnect()
       swipe.disconnect()
     }
-  }, [active, animation, media])
+  }, [active, animation, index, media])
 
   return (
     <span
       ref={ref}
-      className={cn(styles.thumbnailMarker, 'pointer-events-none absolute left-0 box-content bg-portfolio-accent-decoration')}
+      className={cn(styles.thumbnailMarker, 'pointer-events-none absolute inset-y-0 left-0')}
       data-active-thumbnail-marker
       aria-hidden="true"
       hidden

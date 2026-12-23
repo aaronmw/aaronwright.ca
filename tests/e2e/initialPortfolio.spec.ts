@@ -45,7 +45,7 @@ async function sampleReload(page: Page) {
             ? card.closest<HTMLElement>('[data-one-pager-project]')?.dataset.onePagerProject : 'loading'),
           viewer: dock?.getAttribute('aria-label') ?? undefined,
           comparison: document.querySelector<HTMLElement>('.yarl__slide_current [data-image-comparison]')?.dataset.comparisonState,
-          slideTitle: dock?.querySelector('h3 button[aria-expanded]')?.textContent ?? undefined,
+          slideTitle: dock?.querySelector('h3')?.textContent ?? undefined,
           compactHeaderReady: Boolean(hero?.matches('[data-stuck]:not([data-header-entering])')),
           mainInert: main.inert,
         }
@@ -69,7 +69,7 @@ for (const view of ['hero', 'FreshBooks cover', 'FreshBooks viewer'] as const) {
       await expect(card).toBeInViewport()
     }
     const media = view === 'hero' ? page.locator('[data-one-pager-hero] img') :
-      card.locator('[data-comparison-side="after"] img')
+      (project ? page.locator('.yarl__slide_current') : card).locator('[data-comparison-side="after"] img')
     const src = await media.evaluate(image => (image as HTMLImageElement).currentSrc)
     // Hold one real decode through hydration, including on WebKit's warm image cache.
     await page.addInitScript(source => {
@@ -118,5 +118,5 @@ test('a direct project reveals the comparison fallback when an image fails', asy
   await page.goto('/work/freshbooks')
   await expect(page.locator('.yarl__slide_current [data-image-comparison]')).toHaveAttribute('data-comparison-state', 'error')
   await expect(page.locator('[data-portfolio-loading]')).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Close viewer', exact: true })).toBeEnabled()
+  await expect(page.getByRole('button', { name: 'Close this Project', exact: true })).toBeEnabled()
 })

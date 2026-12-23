@@ -4,16 +4,20 @@ import { cn } from '@/lib/cn'
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { PortfolioIcon } from '../portfolio/presentation/PortfolioIcon'
+import { MediaPlaceholder } from '../portfolio/presentation/MediaPlaceholder'
 import { MosaicViewerButton } from './MosaicViewerButton'
 import { VideoScrubber } from '../portfolio/presentation/VideoScrubber'
 import { createVideoTimelineStore } from './videoTimelineStore'
+import type { MosaicSegment } from './types'
 import styles from './MosaicViewer.module.css'
 
 export function MosaicVideoControls({
   label,
+  fadeOut,
   disabled,
 }: {
   label: string
+  fadeOut?: MosaicSegment
   disabled: boolean
 }) {
   const [root, setRoot] = useState<HTMLDivElement | null>(null)
@@ -24,8 +28,8 @@ export function MosaicVideoControls({
   const slide = root?.closest('.yarl__slide')
   const getVideo = () => slide?.querySelector('video')
   const store = useMemo(
-    () => createVideoTimelineStore(root?.closest('.yarl__slide')),
-    [root],
+    () => createVideoTimelineStore(root?.closest('.yarl__slide'), fadeOut),
+    [root, fadeOut],
   )
   const snapshot = useSyncExternalStore(
     store.subscribe,
@@ -92,7 +96,8 @@ export function MosaicVideoControls({
         if (event.key !== 'Escape') event.stopPropagation()
       }}
     >
-      {!disabled &&
+      {!disabled && videoContainer && timeline.buffering && createPortal(<MediaPlaceholder overlay />, videoContainer)}
+      {!disabled && !timeline.buffering &&
         videoContainer &&
         (timeline.ended || showFlash) &&
         createPortal(

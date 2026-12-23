@@ -1,13 +1,15 @@
 'use client'
 import { useContext, useCallback, type ComponentProps, type ReactNode } from 'react'
 import { PageAction, type RenderCopyAction } from '../../one-pager/PageCopy'
-import { ActionScope } from '../../one-pager/ActionScope'
+import { ActionScope, ActionSlideScope } from '../../one-pager/ActionScope'
 import type { ButtonFace } from '@aaronmw/dev-panel/element-tuning'
-import { actionDefaults, actionFace, actionKey, type ActionId } from './actionFaces'
+import { actionDefaults, actionFace, actionKey, slideActions, type ActionId } from './actionFaces'
 import { faceAttributes, PortfolioButtonFace } from './PortfolioButtonFace'
 
 type ButtonProps = Omit<ComponentProps<'button'>, 'children' | 'ref'> & {
   action: ActionId
+  instance?: string
+  authoredLabel?: string
   'data-viewer-chrome'?: boolean | string
   buttonRef?: (node: HTMLButtonElement | null) => void
 }
@@ -40,9 +42,12 @@ function ActionButton({
     },
     [buttonRef, editRef],
   )
-  const appearance = faceAttributes(face, label, props.className)
+  const defaultLabel = label === actionDefaults[action][0]
+  // The accessible name can include the destination while the tooltip stays short.
+  const accessibleLabel = defaultLabel && !face.showLabel ? props['aria-label'] ?? label : label
+  const appearance = faceAttributes(face, accessibleLabel, props.className)
   const content = <PortfolioButtonFace face={face} label={label} labelEditor={labelEditor}
-    leftName={actionDefaults[action][1]} rightName={action === 'next-detail' ? 'right' : undefined} />
+    leftName={actionDefaults[action][1]} rightName={actionDefaults[action][1] === 'right' ? 'right' : undefined} />
   if (labelEditor) {
     return <span {...events} {...appearance} data-viewer-chrome={props['data-viewer-chrome']}>{content}</span>
   }
@@ -58,9 +63,9 @@ function ActionButton({
         undefined
       }
       aria-label={
-        face.showLabel ? (label === actionDefaults[action][0] ? props['aria-label'] : undefined) : label
+        face.showLabel ? (defaultLabel ? props['aria-label'] : undefined) : accessibleLabel
       }
-      title={face.showLabel && label === actionDefaults[action][0] ? props.title : undefined}
+      title={face.showLabel && defaultLabel ? props.title : undefined}
       onClick={event => {
         events?.onClick?.(event)
         if (!event.defaultPrevented) onClick?.(event)
@@ -75,12 +80,13 @@ function ActionButton({
   )
 }
 
-export function PortfolioButton({ action, ...props }: ButtonProps) {
+export function PortfolioButton({ action, instance, authoredLabel, ...props }: ButtonProps) {
   const project = useContext(ActionScope)
-  const [source] = actionDefaults[action]
+  const slide = useContext(ActionSlideScope)
+  const source = authoredLabel ?? actionDefaults[action][0]
   return (
     <PageAction
-      id={actionKey(action, project)}
+      id={actionKey(action, project, instance ?? (slideActions.has(action) ? slide : undefined))}
       source={source}
     >
       {(label, events, face, labelEditor) => (

@@ -17,6 +17,14 @@
 .imageDialog {
   --viewer-media-gutter: 0px;
 }
+.root[data-image-zoomed] [data-project-viewer-stage],
+.imageDialog,
+.scrollingImage {
+  --viewer-artwork-top: 0px;
+}
+.zoomImage {
+  margin-block-start: var(--viewer-artwork-top, 0px);
+}
 .root[data-overlay-icons='light'] {
   --media-overlay-ink: var(--portfolio-neutral-50);
   --media-overlay-edge: rgb(0 0 0 / 65%);
@@ -41,11 +49,16 @@
   max-width: 100%;
   margin-block: var(--viewer-comparison-top) var(--viewer-comparison-bottom);
 }
-.root [data-project-viewer-stage] .slideNavigation {
-  position: absolute;
-}
 
-.imageDialog {
+.imageDialog,
+.imageDialog::backdrop {
+  background: transparent;
+}
+/* Keep the original visible until the fullscreen image has decoded. */
+.imageDialog:not([data-ready]) {
+  opacity: 0;
+}
+.imageBackdrop {
   background-color: var(--portfolio-surface);
   background-image: var(--portfolio-project-glow);
   background-blend-mode: overlay;
@@ -56,12 +69,35 @@
 .zoomButton[data-zoomed]:active {
   cursor: grabbing;
 }
-.zoomButton:focus-visible {
+.zoomButton:focus-visible,
+.scrollingImage:focus-visible {
   outline: 2px solid var(--media-overlay-ink);
   outline-offset: -3px;
 }
 .zoomImage:has(:global(.yarl__slide_image_loading)) > :is(button, [data-annotation-scope]) {
   visibility: hidden;
+}
+
+/* YARL measures the stage after the details dock and filmstrip take their space. */
+.scrollingImage {
+  --scroll-top: calc(var(--mosaic-viewer-top) + var(--input-height) + var(--viewer-spacing) / 2);
+  --scroll-bottom: var(--mosaic-viewer-bottom);
+  max-width: calc(100% - 2 * max(var(--viewer-media-gutter), var(--mosaic-viewer-left), var(--mosaic-viewer-right)));
+  max-height: calc(100% - var(--scroll-top) - var(--scroll-bottom));
+  margin-block: var(--scroll-top) var(--scroll-bottom);
+  overflow-anchor: none;
+}
+.withBottomControls .scrollingImage {
+  --scroll-bottom: 0px;
+}
+.imageDialog .scrollingImage {
+  max-width: 100%;
+  max-height: 100%;
+  margin-block: 0;
+}
+/* Keep the spinner or error in the visible window of a long document. */
+.scrollingImage .zoomImage:has(:global(.yarl__slide_image_loading)) {
+  position: static;
 }
 
 /* Keep horizontal slide clipping without cutting off the divider fade. */
@@ -78,9 +114,6 @@
 .root.withBottomControls :global(.yarl__container) {
   bottom: var(--slide-strip-space);
 }
-.root.withBottomControls[data-image-zoomed] :global(.yarl__container) {
-  bottom: 0;
-}
 @media (prefers-reduced-motion: no-preference) {
   .root.withBottomControls :global(.yarl__container) {
     transition: bottom var(--portfolio-motion-viewer-chrome) ease;
@@ -89,71 +122,8 @@
 .root.withBottomControls:has(.blurb) :global(.yarl__container) {
   touch-action: auto;
 }
-.bottomBar {
-  bottom: var(--slide-strip-bottom);
-  left: var(--mosaic-viewer-left);
-  right: var(--mosaic-viewer-right);
-  grid-template-columns: minmax(max-content, 1fr) minmax(0, max-content) minmax(max-content, 1fr);
-}
 .button[aria-pressed='true'] {
   box-shadow: inset 0 -3px currentColor;
-}
-.thumbnails {
-  gap: calc(var(--viewer-spacing) / 2);
-  padding: var(--thumbnail-ring-space);
-}
-.thumbnail {
-  composes: filled from '../portfolio/presentation/PortfolioButtonHover.module.css';
-  transition: background-color var(--portfolio-motion-feedback);
-}
-.thumbnailMarker {
-  inset-block: var(--thumbnail-ring-space);
-  margin: -1px;
-  border: 1px solid white;
-  outline: var(--logo-stroke-width) solid var(--portfolio-accent-decoration);
-}
-.thumbnailMarker:is([data-moving], [data-scrolling]) {
-  border-color: rgb(255 255 255 / 0);
-}
-@media (prefers-reduced-motion: no-preference) {
-  .thumbnailMarker {
-    transition: border-color var(--portfolio-motion-feedback) ease-out;
-  }
-}
-.thumbnail:focus-visible {
-  outline: 2px dashed var(--portfolio-text);
-  outline-offset: 2px;
-}
-.thumbnail[aria-current]:focus-visible {
-  outline-color: var(--viewer-action-fill);
-  outline-offset: calc(var(--logo-stroke-width) - 2px);
-}
-.thumbnail:disabled {
-  cursor: default;
-}
-.thumbnailMedia {
-  aspect-ratio: var(--thumbnail-ratio);
-  /* Fit the artwork inside the existing button, including tall comparisons. */
-  width: max(var(--input-height), calc(var(--slide-thumbnail-height) * var(--thumbnail-ratio)));
-  max-width: calc(var(--thumbnail-button-height) * var(--thumbnail-ratio));
-}
-.thumbnailMedia > img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-.bottomBar .button {
-  pointer-events: auto;
-}
-.bottomBar .button:disabled {
-  --disabled-control-fill: var(--viewer-button-fill);
-  opacity: 0.3;
-  pointer-events: none;
-}
-@media (prefers-reduced-motion: reduce) {
-  .thumbnail {
-    transition: none;
-  }
 }
 
 .root :global(.yarl__toolbar) {
@@ -163,6 +133,7 @@
 
 .root :global(.yarl__video_container) {
   position: relative;
+  --mosaic-video-top-space: var(--viewer-artwork-top, var(--viewer-spacing));
   --mosaic-video-bottom-space: calc(
     var(--mosaic-viewer-bottom) + var(--portfolio-logo-size) +
       var(--logo-stroke-width)
@@ -171,12 +142,12 @@
   flex-basis: calc(100% - var(--viewer-media-gutter) * 2);
   min-width: 0;
   max-height: calc(
-    100% - var(--viewer-spacing) - var(--mosaic-video-bottom-space)
+    100% - var(--mosaic-video-top-space) - var(--mosaic-video-bottom-space)
   );
-  margin-block: var(--viewer-spacing) var(--mosaic-video-bottom-space);
+  margin-block: var(--mosaic-video-top-space) var(--mosaic-video-bottom-space);
 }
 
-.button {
+.filledButton {
   composes: filled from '../portfolio/presentation/PortfolioButtonHover.module.css';
   --viewer-button-fill: var(--viewer-action-fill, var(--portfolio-surface-translucent));
   color: var(--viewer-action-ink, var(--portfolio-text));
@@ -185,13 +156,36 @@
     opacity var(--portfolio-motion-feedback),
     background-color var(--portfolio-motion-feedback);
 }
+.ghostButton {
+  --face-label-inset: 0px;
+  color: var(--project-action-text, var(--portfolio-text));
+  background: transparent;
+}
+.ghostButton:enabled:is(:hover, :focus-visible) {
+  color: var(--portfolio-text);
+}
+.ghostButton:enabled:hover [data-portfolio-icon] {
+  opacity: 1;
+}
+/* Align the arrow with the copy edge. Standalone arrows keep their square target. */
+.ghostButton:not([data-icon-only]) {
+  gap: calc(var(--face-slot) / 3);
+}
+.ghostButton:not([data-icon-only]) :is([data-face-slot], [data-portfolio-icon], :global(.portfolio-icon-glyph)) {
+  inline-size: max-content;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ghostButton {
+    transition: color var(--portfolio-motion-link) ease-out;
+  }
+}
 
 .button:where(:disabled) {
   opacity: 0.35;
   cursor: default;
 }
 /* Viewer chrome owns the opacity transition. */
-.root .button {
+.root .filledButton {
   transition-property: background-color;
 }
 .button:focus-visible {
@@ -214,7 +208,7 @@
 .transition {
   position: fixed;
   inset: 0;
-  z-index: 10000;
+  z-index: calc(var(--portfolio-layer-viewer) + 1);
   pointer-events: none;
   overflow: hidden;
 }
@@ -238,12 +232,6 @@
   }
   .button:focus-visible {
     outline-color: Highlight;
-  }
-  .thumbnailMarker {
-    outline-color: Highlight;
-  }
-  .thumbnail[aria-current]:focus-visible {
-    outline-color: HighlightText;
   }
 }
 
@@ -305,12 +293,13 @@
     opacity: 0;
   }
 }
-/* Leave the playback strip its full width when it occupies the bottom row. */
-.root:not(.withBottomControls):has(.videoControls) {
-  --viewer-tools-lift: calc(var(--input-height) + var(--logo-stroke-width));
+/* Both the settings launcher and its panel clear the filmstrip and scrubber. */
+.root,
+.root [data-project-viewer-stage] {
+  --viewer-tools-lift: calc(var(--slide-strip-space, 0px) + var(--playback-lift, 0px));
 }
-.withBottomControls:has([data-mosaic-dev-trigger]) .bottomBar {
-  padding-inline: calc(var(--input-height) + var(--logo-stroke-width));
+.root:has(.videoControls) {
+  --playback-lift: calc(var(--input-height) + var(--logo-stroke-width));
 }
 .root:has(.blurbLayer[data-video]) .videoControls {
   --mosaic-video-controls-left: calc(

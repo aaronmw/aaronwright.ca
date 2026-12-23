@@ -5,6 +5,7 @@ import { authoredScreenshotDescriptions } from '@/lib/portfolio'
 import {
   onePagerGroups,
   onePagerProjects,
+  orderedProjects,
   positionOnePagerProject,
 } from '@/components/one-pager/projects'
 import { readMosaicLocation, mosaicUrl } from '@/components/mosaic/routing'
@@ -54,6 +55,17 @@ describe('One-pager structure and shared presentation', () => {
         : <OnePager {...props} />)
       expect(markup.includes('data-portfolio-loading')).toBe(gated)
       expect(/<main[^>]* inert=""/.test(markup)).toBe(gated)
+      expect(markup.match(/<section[^>]*\bsnap-center\b[^>]*data-one-pager-project=/g)).toHaveLength(projects.length)
+      expect(markup).not.toMatch(/<div[^>]*\bsnap-center\b[^>]*data-gallery-slot=/)
+      expect(markup.match(/data-project-launcher/g) ?? []).toHaveLength(path === '/' ? 1 : 0)
+      if (path === '/') {
+        expect(markup).toMatch(/aria-label="Display mode"[^]*aria-label="Browse projects"/)
+        expect(markup).toContain('50vmin, 25vmin')
+        expect(markup).toMatch(/srcset="[^"]*portrait-away/i)
+        expect(markup).not.toContain('portrait-camera')
+        expect(markup.match(/data-media-placeholder/g)).toHaveLength(projects.length + 1)
+        expect(markup).not.toMatch(/<video|data-image-comparison|data-media-preview/)
+      }
       if (gated) expect(markup).toContain('data-five-by-five="snake"')
     } finally {
       route.pathname = '/'
@@ -62,44 +74,49 @@ describe('One-pager structure and shared presentation', () => {
 
   it('preserves authored types and order without mutating Gallery or Work media', () => {
     expect(onePagerGroups.map(group => group.title)).toEqual([
-      'Product redesigns',
-      'Websites',
+      'Product Redesigns',
       'Apps & Tools',
+      'Websites',
     ])
     expect(projects.map(project => project.id)).toEqual([
-      'loopio',
       'freshbooks',
-      'cycles-dot-money',
-      'informal-systems',
-      'age-dot-fund',
+      'loopio',
       'aarons-toolbox',
       'nextphrase-dot-app',
       'radio-app',
       'gift-exchanges',
+      'cycles-dot-money',
+      'informal-systems',
+      'age-dot-fund',
     ])
     expect(projects[0].media[0].comparison).toBeDefined()
-    expect(projects[5].media).toHaveLength(6)
+    expect(projects[2].media).toHaveLength(6)
     expect(
       mosaicProjects.every(
         project => project.media.length === 1 && !project.media[0].comparison,
       ),
     ).toBe(true)
   })
-  it('uses an edited category title for its nav link and cards while keeping the original anchor', () => {
+  it('keeps the original category anchor and card positions in sync after renaming and reordering', () => {
     const store = createNoteDraftStore(projects, {})
     store.change(captionKey('apps-tools', 'category'), 'Apps & **Toolz**')
+    const groups = store.projectGroups(store.getSnapshot(), {
+      'apps-tools': ['radio-app', 'aarons-toolbox', 'nextphrase-dot-app', 'gift-exchanges'],
+    })
     const markup = renderToStaticMarkup(
       <PageCopyContext.Provider value={{
-        projectGroups: store.projectGroups(store.getSnapshot()),
+        projectGroups: groups,
         text: (field, render) => render(pageCopy[field]),
         action: (_id, source, _label, render) => render(source),
       }}>
-        <OnePager {...props} />
+        <OnePager {...props} projects={orderedProjects(projects, groups)} />
       </PageCopyContext.Provider>,
     )
     expect(markup).toMatch(/<a href="#apps-tools"[^>]*>(?:(?!<\/a>).)*Apps &amp; Toolz/)
     expect(markup).toMatch(/<span id="apps-tools"[^>]*>Apps &amp; Toolz<\/span>/)
     expect(markup.match(/>Apps &amp; Toolz<\/p>/g)).toHaveLength(4)
+    expect(markup).toMatch(/id="apps-tools"[^>]*>Apps &amp; Toolz<\/span><section[^>]*data-one-pager-project="radio-app"/)
+    expect(markup.match(/data-one-pager-project="radio-app"[\s\S]*?data-gallery-slot="(\d+)"/)?.[1]).toBe('2')
   })
   it('renders a text-first semantic outline with one accessible external summary per card', () => {
     const markup = renderToStaticMarkup(<OnePager {...props} />)
@@ -109,14 +126,18 @@ describe('One-pager structure and shared presentation', () => {
     const [expanded, compact] = markup.split('data-one-pager-compact-bar="true"')
     expect(expanded.match(/<h1\b/g)).toHaveLength(1)
     expect(compact.match(/<h1\b/g)).toHaveLength(1)
+    for (const title of portfolioIdentity.role) {
+      expect(expanded).toContain(title)
+      expect(compact).toContain(title)
+    }
     expect(markup.match(/<h2\b/g)).toHaveLength(1)
-    expect(markup).toContain('>Recent Projects</h2>')
+    expect(markup).toContain('>Projects</h2>')
     expect(markup).not.toContain('aria-label="Edit ')
+    expect(markup.match(/aria-label="Project types"/g)).toHaveLength(1)
     const typeNav = markup.match(/<nav[^>]*aria-label="Project types"[^>]*>(.*?)<\/nav>/)?.[1] ?? ''
     for (const group of onePagerGroups) {
       const link = typeNav.match(new RegExp(`<a[^>]*href="#${group.id}"[^>]*>(.*?)</a>`))?.[1]
-      expect(link).toContain(group.title.replace('&', '&amp;'))
-      expect(link).toContain(`>${group.projects.length}</span>`)
+      expect(link?.replace(/<[^>]+>/g, '')).toBe(group.title.replace('&', '&amp;'))
       expect(markup).toMatch(new RegExp(`<span id="${group.id}"[^>]*>[^<]*</span><section[^>]*data-one-pager-project="${group.projects[0]}"`))
       expect(
         markup.split(`>${group.title.replace('&', '&amp;')}</p>`),
@@ -124,8 +145,9 @@ describe('One-pager structure and shared presentation', () => {
     }
     expect(markup.match(/<h3\b/g)).toHaveLength(9)
     expect(markup.match(/data-sizing="square"/g)).toHaveLength(9)
-    expect(markup.match(/tabindex="0" data-one-pager-section=""/gi)).toHaveLength(4 + projects.length)
-    expect(markup.match(/data-mosaic-project="[^"]+" tabindex="-1"/gi)).toHaveLength(projects.length)
+    expect(markup.match(/tabindex="0" data-one-pager-section=""/gi)).toHaveLength(4)
+    expect(markup.match(/tabindex="-1" data-one-pager-section=""/gi)).toHaveLength(projects.length)
+    expect(markup.match(/data-mosaic-project="[^"]+" disabled="" tabindex="-1"/gi)).toHaveLength(projects.length)
     expect(markup).not.toContain('data-mosaic-logo')
     expect(markup).not.toContain('data-mosaic-project="about')
     expect(markup.match(/data-caption-side="right"/g)).toHaveLength(5)
@@ -138,14 +160,14 @@ describe('One-pager structure and shared presentation', () => {
         markup.indexOf(`data-mosaic-project="${project.slug}"`),
       )
     }
-    expect(markup.match(/data-comparison-value="50"/g)).toHaveLength(2)
+    expect(markup).not.toContain('data-comparison-value')
     expect(markup).not.toContain('<source')
     expect(markup).not.toMatch(/<video[^>]*src=/)
     expect(markup).not.toContain('type="range"')
     expect(markup).toContain('https://www.figma.com/@aaronmw')
-    expect(markup).toContain('20+ years of')
+    expect(markup).toContain('I bring more than twenty years of experience')
     expect(markup).toMatch(
-      /<em\b[^>]*>user research, product design, rapid prototyping, architecting, developing, and iterating\.<\/em>/,
+      /<em\b[^>]*>designing<\/em>, <em\b[^>]*>developing<\/em>, and <em\b[^>]*>shipping<\/em> software\./,
     )
     for (const project of projects) {
       const row = markup.match(
@@ -182,12 +204,19 @@ describe('One-pager structure and shared presentation', () => {
         <ProjectCaption project={projects[0]} heading="h2" />
       </PageCopyContext.Provider>,
     )
-    for (const presentation of markup.split('data-one-pager-compact-bar="true"')) {
+    const [expanded, compact] = markup.split('data-one-pager-compact-bar="true"')
+    for (const presentation of [expanded, compact]) {
       expect(presentation.match(/data-edit-field="name"/g)).toHaveLength(1)
       expect(presentation.match(/data-edit-field="role"/g)).toHaveLength(1)
     }
-    expect(markup).toContain('data-portfolio-tuning="intro.hero"')
-    expect(markup).toContain('data-portfolio-tuning="intro.headline"')
+    const intro = Array.from(markup.matchAll(/data-portfolio-tuning="intro\.([^"]+)"/g), match => match[1])
+    expect(intro).toEqual(['hero', 'headline', 'avatar', 'biography'])
+    const avatar = markup.match(/data-portfolio-tuning="intro\.avatar"[^>]+/)?.[0]
+    expect(avatar).not.toContain('--avatar-diameter:')
+    expect(avatar).toContain('size-(--avatar-diameter)')
+    expect(avatar).toContain('--dp-zoom:125%')
+    expect(avatar).toContain('--dp-pan-x:76%')
+    expect(markup.match(/\bdp-pan-zoom\b/g)).toHaveLength(1)
     expect(markup).toMatch(/<h2[^>]*data-portfolio-tuning="projects.heading"/)
     for (const { id } of projects) {
       const section = markup.match(new RegExp(`<section[^>]+data-one-pager-project="${id}"[^>]*>`))?.[0]
@@ -210,11 +239,11 @@ describe('One-pager structure and shared presentation', () => {
     expect(markup).not.toContain('compact')
     expect(markup).not.toContain('--one-pager-project-text')
   })
-  it('retains Gallery overlay captions and horizontal gestures by default', () => {
+  it.each([0, 1])('loads comparison %i at the middle split and retains Gallery gestures', index => {
     const markup = renderToStaticMarkup(
       <GalleryCard
-        project={projects[0]}
-        index={0}
+        project={projects[index]}
+        index={index}
         angle={0}
         emphasized={false}
         dimmed={false}
@@ -228,8 +257,11 @@ describe('One-pager structure and shared presentation', () => {
         onOpen={() => {}}
       />,
     )
-    expect(markup).toContain(projects[0].summary)
+    expect(markup).toContain(projects[index].summary)
+    expect(markup).toContain('data-comparison-value="50"')
+    expect(markup.match(/<img[^>]+srcSet=/gi)).toHaveLength(2)
     expect(markup).toContain('data-scroll-axis="horizontal"')
+    expect(markup).toContain('snap-center')
     expect(markup).toContain('data-sizing="height"')
   })
   it('offers relevant shared editors without shelf presets or horizontal gap controls', () => {
@@ -263,22 +295,22 @@ describe('One-pager routes and return destinations', () => {
       })
     },
   )
-  it('centers the exact return card without animated travel or moving focus', () => {
-    const slots = projects.map(() => ({ scrollIntoView: vi.fn() }))
+  it('centres the whole return project without animated travel or moving focus', () => {
+    const sections = projects.map(() => ({ scrollIntoView: vi.fn() }))
     const cards = projects.map((project, index) => ({
       dataset: { mosaicProject: project.slug },
-      closest: () => slots[index],
+      closest: (selector: string) => selector === '[data-one-pager-project]' ? sections[index] : null,
     }))
     const root = { querySelectorAll: () => cards } as unknown as HTMLElement
     positionOnePagerProject(projects[6], root)
-    expect(slots[6].scrollIntoView).toHaveBeenCalledWith({
+    expect(sections[6].scrollIntoView).toHaveBeenCalledWith({
       block: 'center',
       inline: 'nearest',
       behavior: 'instant',
     })
-    expect(slots[0].scrollIntoView).not.toHaveBeenCalled()
+    expect(sections[0].scrollIntoView).not.toHaveBeenCalled()
     positionOnePagerProject({ ...projects[0], slug: 'unknown' }, root)
-    expect(slots[0].scrollIntoView).not.toHaveBeenCalled()
+    expect(sections[0].scrollIntoView).not.toHaveBeenCalled()
   })
 })
 
@@ -292,14 +324,10 @@ it('persists comparison and Notes drafts separately from Gallery', () => {
   const notesKey = 'portfolio.one-pager.notes-positions.v1'
   const drafts = createComparisonDraftStore(projects, comparisonKey)
   drafts.change('loopio', { midpoint: 'One pager', before: '', after: '' })
-  expect(
-    createComparisonDraftStore(projects, comparisonKey).getSnapshot()[0]
-      .comparisonBlurbs?.midpoint,
-  ).toBe('One pager')
-  expect(
-    createComparisonDraftStore(projects).getSnapshot()[0].comparisonBlurbs
-      ?.midpoint,
-  ).not.toBe('One pager')
+  const midpoint = (key?: string) => createComparisonDraftStore(projects, key)
+    .getSnapshot().find(project => project.id === 'loopio')!.comparisonBlurbs?.midpoint
+  expect(midpoint(comparisonKey)).toBe('One pager')
+  expect(midpoint()).not.toBe('One pager')
   createNotesPositionStore(notesKey).change('loopio', {
     vertical: 'top',
     horizontal: 'right',

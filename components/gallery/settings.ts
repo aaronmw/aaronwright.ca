@@ -1,3 +1,5 @@
+import type { CSSProperties } from 'react'
+
 export type GalleryMediaMode = 'stills' | 'segments'
 
 export const defaultPhaseTransitionSeconds = 1
@@ -23,16 +25,27 @@ export const defaultCardSettings: GallerySettings = {
   angle: 0,
   thickness: 8,
   dividerFade: 45,
-  dividerRestingTilt: 0,
+  dividerRestingTilt: -10,
   redesignHoverAnimation: true,
   hoverTravel: 20,
   hoverCycle: 2,
-  hoverRamp: 1,
-  hoverRampDown: 0.32,
+  hoverRamp: 0.2,
+  hoverRampDown: 1,
   hoverTilt: 6,
   tilt: 6,
   hoverScale: 1.04,
   inactiveOpacity: 0.22,
+}
+
+export function comparisonPreviewStyle({
+  dividerRestingTilt = defaultCardSettings.dividerRestingTilt,
+  dividerFade = defaultCardSettings.dividerFade,
+}: Partial<Pick<GallerySettings, 'dividerRestingTilt' | 'dividerFade'>>) {
+  return {
+    '--comparison-resting-skew': `${-dividerRestingTilt}deg`,
+    '--comparison-divider-fade': `${dividerFade}px`,
+    '--comparison-fade-scale': dividerFade / defaultCardSettings.dividerFade,
+  } as CSSProperties
 }
 
 export function redesignHoverRamp(duration: number, cycle: number) {

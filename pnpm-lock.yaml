@@ -62,8 +62,8 @@ importers:
         version: 3.32.2(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
     devDependencies:
       '@aaronmw/dev-panel':
-        specifier: file:.local-packages/53d3ec34a9cc/aaronmw-dev-panel-0.10.0.tgz
-        version: file:.local-packages/53d3ec34a9cc/aaronmw-dev-panel-0.10.0.tgz(tailwindcss@4.3.3)
+        specifier: file:.local-packages/7db996ce3152/aaronmw-dev-panel-0.10.0.tgz
+        version: file:.local-packages/7db996ce3152/aaronmw-dev-panel-0.10.0.tgz
       '@playwright/test':
         specifier: ^1.64.1
         version: 1.64.1
@@ -100,23 +100,33 @@ importers:
       prettier-plugin-tailwindcss:
         specifier: ^0.8.1
         version: 0.8.1(prettier@3.9.10)
+      remark-parse:
+        specifier: ^11.0.0
+        version: 11.0.0
+      remark-rehype:
+        specifier: ^11.1.2
+        version: 11.1.2
       tailwindcss:
         specifier: ^4.3.3
         version: 4.3.3
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
+      unified:
+        specifier: ^11.0.5
+        version: 11.0.5
+      unist-util-visit:
+        specifier: ^5.1.0
+        version: 5.1.0
       vitest:
         specifier: ^4.1.12
         version: 4.1.12(@types/node@26.6.5)(vite@8.2.1(@types/node@26.6.5)(jiti@2.7.0))
 
 packages:
 
-  '@aaronmw/dev-panel@file:.local-packages/53d3ec34a9cc/aaronmw-dev-panel-0.10.0.tgz':
-    resolution: {integrity: sha512-9mJuDsN6pmL2Wo/m6GbVH1eQbod4KbGm3NFJg4ufO5Xe1rtFTJL6WqrmWzdnRQAl2t3MVXnZFjBaaNyOaYCrhQ==, tarball: file:.local-packages/53d3ec34a9cc/aaronmw-dev-panel-0.10.0.tgz}
+  '@aaronmw/dev-panel@file:.local-packages/7db996ce3152/aaronmw-dev-panel-0.10.0.tgz':
+    resolution: {integrity: sha512-b7RuM2+HtbR7hOPfAdkIHE7grsyAqDbfhkKO7XpVSl23dkvsU+iEDMxqJS5A5xKBgzgyjujr/FFf7dGUoSUhyg==, tarball: file:.local-packages/7db996ce3152/aaronmw-dev-panel-0.10.0.tgz}
     version: 0.10.0
-    peerDependencies:
-      tailwindcss: ^4.0.0
 
   '@alloc/quick-lru@5.2.0':
     resolution: {integrity: sha512-UrcABB+4bUrFABwbluTIBErXwvbsU/V7TZWfmbgJfbkwiBuziS9gxdODUyuiecfdGQ85jglMW6juS3+z5TsKLw==}
@@ -1578,9 +1588,7 @@ packages:
 
 snapshots:
 
-  '@aaronmw/dev-panel@file:.local-packages/53d3ec34a9cc/aaronmw-dev-panel-0.10.0.tgz(tailwindcss@4.3.3)':
-    dependencies:
-      tailwindcss: 4.3.3
+  '@aaronmw/dev-panel@file:.local-packages/7db996ce3152/aaronmw-dev-panel-0.10.0.tgz': {}
 
   '@alloc/quick-lru@5.2.0': {}
 

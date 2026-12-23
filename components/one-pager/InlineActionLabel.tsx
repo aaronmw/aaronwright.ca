@@ -1,40 +1,39 @@
 'use client'
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react'
+import { useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react'
+import type { ButtonLabelSource } from '@aaronmw/dev-panel/element-tuning'
 import { useButtonFaceTarget } from './useButtonFaceTarget'
-import { copyEditShortcut, isCopyEditShortcut } from './copyShortcut'
+import { copyEditShortcut, isCopyEditShortcut, isPlainClick, useDeferredCopyClick } from './copyShortcut'
 import { copyCaretAtClick } from './copyCaret'
 import type { RenderCopyAction } from './PageCopy'
 import { InlineCopyEditor } from './InlineNote'
 
-function isPlainClick(event: MouseEvent<HTMLElement>) {
-  return event.button === 0 && !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey
-}
-
 /** A link must wait for the second mouse click before following its destination. */
 export function InlineActionLabel({
-  value,
   source,
   label,
-  change,
   render,
   targetId,
 }: {
   targetId: string
-  source: string
-  value: string
+  source: ButtonLabelSource
   label: string
-  change: (value: string) => void
   render: RenderCopyAction
 }) {
-  const [editing, setEditing] = useState<{ caret?: number } | null>(null)
+  const value = useSyncExternalStore(source.subscribe, source.getText, source.getText)
+  type Session = ReturnType<ButtonLabelSource['beginEdit']> & { caret?: number }
+  const [editing, setEditing] = useState<Session | null>(null)
+  function edit(event?: MouseEvent<HTMLElement>) {
+    const session = source.beginEdit()
+    setEditing({ ...session, caret: event && copyCaretAtClick(event, session.source) })
+  }
   const action = useRef<HTMLElement>(null)
   const {
     ref: bind,
     face,
     attributes,
   } = useButtonFaceTarget(targetId, () => {
-    if (action.current) setEditing({})
+    if (action.current && !editing) edit()
   })
   const actionRef = useCallback(
     (node: HTMLElement | null) => {
@@ -43,13 +42,8 @@ export function InlineActionLabel({
     },
     [bind],
   )
-  const pending = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const { cancel: clearClick, defer } = useDeferredCopyClick()
   const restoreFocus = useRef(false)
-  function clearClick() {
-    clearTimeout(pending.current)
-    pending.current = undefined
-  }
-  useEffect(() => clearClick, [])
   useLayoutEffect(() => {
     if (!editing && restoreFocus.current) {
       restoreFocus.current = false
@@ -60,10 +54,9 @@ export function InlineActionLabel({
   const editor = editing && (
     <InlineCopyEditor
       label={label}
-      source={value}
-      caret={editing.caret}
+      {...editing}
+      live={false}
       selectOnFocus
-      change={change}
       finish={focus => {
         restoreFocus.current = focus
         setEditing(null)
@@ -75,11 +68,11 @@ export function InlineActionLabel({
       (event.target instanceof Element && Boolean(event.target.closest('[data-copy-label]')))
   }
   return render(
-    value.trim() ? value : source,
+    value,
     {
       ...attributes,
       ref: actionRef,
-      'aria-keyshortcuts': copyEditShortcut,
+      'aria-keyshortcuts': `F2 ${copyEditShortcut}`,
       onMouseDown(event) {
         if (event.detail === 2 && isPlainClick(event)) clearClick()
       },
@@ -89,21 +82,23 @@ export function InlineActionLabel({
         event.preventDefault()
         if (event.detail === 1) {
           const control = event.currentTarget
-          pending.current = setTimeout(() => control.click(), 500)
+          defer(() => control.click())
         }
       },
       onDoubleClick(event) {
         if (editing || !isPlainClick(event) || !editableClick(event)) return
         event.preventDefault()
         clearClick()
-        setEditing({ caret: copyCaretAtClick(event, value) })
+        edit(event)
       },
       onKeyDown(event) {
-        if (editing || !isCopyEditShortcut(event.nativeEvent)) return
+        const f2 = event.key === 'F2' && !event.altKey && !event.metaKey && !event.ctrlKey && !event.shiftKey
+        if (editing || event.defaultPrevented || event.nativeEvent.isComposing ||
+          (!f2 && !isCopyEditShortcut(event.nativeEvent))) return
         event.preventDefault()
         event.stopPropagation()
         clearClick()
-        setEditing({})
+        edit()
       },
     },
     face,

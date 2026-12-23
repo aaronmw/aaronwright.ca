@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { gsap } from 'gsap'
-import { headerEntranceTiming, heroTextFadeTiming, observeStickyIdentity } from '@/components/one-pager/stickyIdentity'
+import { headerEntranceTiming, observeStickyIdentity } from '@/components/one-pager/stickyIdentity'
 
 const driver = vi.hoisted(() => ({ create: vi.fn() }))
 vi.mock('gsap/ScrollTrigger', () => ({ ScrollTrigger: driver }))
@@ -52,6 +52,7 @@ function header(scrollY = 0, reduced = false) {
   const properties = new Map<string, string>()
   const pageProperties = new Map<string, string>()
   const main = {
+    querySelector: (selector: string) => selector === '[data-one-pager-compact-bar]' ? bar : null,
     getAttribute: () => null,
     style: {
       setProperty: (key: string, value: string) => pageProperties.set(key, value),
@@ -59,13 +60,12 @@ function header(scrollY = 0, reduced = false) {
     },
   }
   const parts = Array.from({ length: 3 }, () => ({ '--identity-drop': 0 }))
-  const bar = { '--header-exit': 0, firstElementChild: { children: parts }, getBoundingClientRect: () => ({ height: 59 }) }
+  const bar = { '--header-exit': 0, firstElementChild: { children: parts } }
   const heading = { inert: false, style: { setProperty: vi.fn(), removeProperty: vi.fn() } }
   const hero = {
-    '--identity-opacity': 1,
     closest: () => main,
     getBoundingClientRect: () => ({ left: 32, height: 400 }),
-    querySelector: (selector: string) => selector === '[data-one-pager-compact-bar]' ? bar : heading,
+    querySelector: () => heading,
     hasAttribute: (key: string) => attributes.has(key),
     toggleAttribute: (key: string, value: boolean) => value ? attributes.add(key) : attributes.delete(key),
     removeAttribute: (key: string) => attributes.delete(key),
@@ -102,7 +102,6 @@ function header(scrollY = 0, reduced = false) {
   const cleanup = observeStickyIdentity(anchor as unknown as HTMLElement)
   return {
     hero, heading, attributes, properties, pageProperties, disconnect, cleanup,
-    opacity: () => Number(hero['--identity-opacity']),
     drops: () => parts.map(part => Number(part['--identity-drop'])),
     exitProgress: () => Number(bar['--header-exit']),
     advance(seconds: number) { gsap.globalTimeline.time(gsap.globalTimeline.time() + seconds, false) },
@@ -118,14 +117,13 @@ function header(scrollY = 0, reduced = false) {
   }
 }
 
-it('starts both animations at the shrink threshold and finishes the fade on elapsed time', () => {
+it('starts the compact header at the shrink threshold without fading the hero', () => {
   const h = header()
   expect(driver.create).toHaveBeenCalledWith(expect.objectContaining({ trigger: h.hero, start: 'top top', end: 'bottom top', scrub: 0.1 }))
   for (const scroll of [100, 200, 201]) {
     h.scroll(scroll)
     h.settle()
     expect(h.properties.get('--hero-visible-height')).toBe(`${Math.max(200, 400 - scroll)}px`)
-    expect(h.opacity()).toBe(1)
     expect(h.heading.inert).toBe(scroll > 200)
     expect(h.attributes.has('data-header-entering')).toBe(scroll > 200)
   }
@@ -136,27 +134,24 @@ it('starts both animations at the shrink threshold and finishes the fade on elap
   const first = h.drops()
   expect(first[0]).toBeLessThan(1)
   expect(first.slice(1)).toEqual([1, 1])
-  expect(h.opacity()).toBeCloseTo(0.5)
+  expect(gsap.getTweensOf(h.hero)).toHaveLength(0)
   h.scroll(225)
   h.settle()
-  expect(h.opacity()).toBeCloseTo(0.5)
   expect(h.drops()).toEqual(first)
   h.scroll(800)
   h.settle()
-  expect(h.opacity()).toBeCloseTo(0.5)
   h.setTravel(200)
-  expect(h.opacity()).toBeCloseTo(0.5)
   expect(h.drops()).toEqual(first)
-  h.elapsed(0.6)
-  expect(h.opacity()).toBe(0)
+  h.elapsed(0.3)
   expect(h.drops()[1]).toBeLessThan(1)
   expect(h.drops()[2]).toBe(1)
-  h.elapsed(1.9)
+  h.elapsed(0.9)
   expect(h.drops().slice(0, 2)).toEqual([0, 0])
   expect(h.drops()[2]).toBeGreaterThan(0)
-  h.elapsed(2)
+  h.elapsed(1)
   expect(h.drops()).toEqual([0, 0, 0])
   expect(h.attributes.has('data-header-entering')).toBe(false)
+  h.resizeBar(59)
   expect(h.pageProperties.get('--one-pager-bar-height')).toBe('59px')
   h.resizeBar(67)
   expect(h.pageProperties.get('--one-pager-bar-height')).toBe('67px')
@@ -171,7 +166,6 @@ it('starts both animations at the shrink threshold and finishes the fade on elap
 it('uses the tuned total time, cancels on return to the hero, and reads the setting again on re-entry', () => {
   const h = header()
   h.properties.set(headerEntranceTiming.property, '0.5s')
-  h.properties.set(heroTextFadeTiming.property, '0.9s')
   h.scroll(300)
   h.settle()
   h.elapsed(0.45)
@@ -180,16 +174,13 @@ it('uses the tuned total time, cancels on return to the hero, and reads the sett
   h.scroll(225)
   h.settle()
   expect(h.attributes.has('data-header-entering')).toBe(true)
-  expect(h.opacity()).toBeCloseTo(0.5)
   h.scroll(200)
   h.settle()
   expect(h.attributes.has('data-stuck')).toBe(true)
   h.advance(0.3)
   expect(h.attributes.has('data-header-entering')).toBe(false)
   expect(h.attributes.has('data-stuck')).toBe(false)
-  expect(h.opacity()).toBeCloseTo(5 / 6)
-  h.advance(0.15)
-  expect(h.opacity()).toBe(1)
+  expect(h.heading.inert).toBe(false)
   h.scroll(250)
   h.settle()
   expect(h.drops()).toEqual([1, 1, 1])
@@ -199,16 +190,13 @@ it('uses the tuned total time, cancels on return to the hero, and reads the sett
   h.scroll(0)
   h.settle()
   h.properties.set(headerEntranceTiming.property, '0s')
-  h.properties.set(heroTextFadeTiming.property, '0s')
   h.scroll(300)
   h.settle()
   expect(h.attributes.has('data-stuck')).toBe(true)
   expect(h.attributes.has('data-header-entering')).toBe(false)
   expect(h.drops()).toEqual([0, 0, 0])
-  expect(h.opacity()).toBe(0)
   h.scroll(0)
   h.settle()
-  expect(h.opacity()).toBe(1)
   h.cleanup()
 })
 
@@ -216,24 +204,20 @@ it('keeps the bar fixed through the fade and slide, and reverses a partial exit 
   const h = header()
   h.scroll(280)
   h.settle()
-  h.elapsed(0.6)
+  h.elapsed(0.45)
   const partsAtExit = h.drops()
   h.scroll(0)
   h.settle()
-  expect(h.opacity()).toBe(0)
   h.advance(0.15)
-  expect(h.opacity()).toBeCloseTo(0.375)
   expect(h.attributes.has('data-stuck')).toBe(true)
   expect(h.exitProgress()).toBeCloseTo(0.5)
   expect(h.drops()).toEqual(partsAtExit)
 
   h.scroll(280)
   h.settle()
-  expect(h.opacity()).toBeCloseTo(0.375)
   expect(h.exitProgress()).toBeCloseTo(0.5)
   expect(h.drops()).toEqual(partsAtExit)
   h.advance(0.16)
-  expect(h.opacity()).toBe(0)
   expect(h.exitProgress()).toBe(0)
   expect(h.drops()[0]).toBeLessThan(partsAtExit[0])
   h.advance(2)
@@ -250,9 +234,8 @@ it('keeps the bar fixed through the fade and slide, and reverses a partial exit 
   h.cleanup()
 })
 
-it('restores a deep scroll immediately and syncs visibility when the threshold is edited', () => {
+it('restores a deep scroll immediately and syncs the header when the threshold is edited', () => {
   const h = header(800)
-  expect(h.opacity()).toBe(0)
   expect(h.attributes.has('data-stuck')).toBe(true)
   expect(h.attributes.has('data-header-entering')).toBe(false)
   expect(h.drops()).toEqual([0, 0, 0])
@@ -261,10 +244,9 @@ it('restores a deep scroll immediately and syncs visibility when the threshold i
   expect(h.attributes.has('data-header-entering')).toBe(false)
   h.setTravel(280)
   expect(h.attributes.has('data-stuck')).toBe(true)
-  expect(h.opacity()).toBe(0)
   expect(h.properties.get('--hero-visible-height')).toBe('120px')
   h.setTravel(350)
-  expect(h.opacity()).toBe(1)
+  expect(h.attributes.has('data-stuck')).toBe(false)
   h.cleanup()
 })
 

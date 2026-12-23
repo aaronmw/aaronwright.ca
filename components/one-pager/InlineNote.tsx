@@ -6,7 +6,7 @@ import { captureCopyParagraphGaps, mountCopyEditor, type MountCopyEditorOptions 
 import { copyCaretAtClick, copyNoWrapRanges } from './copyCaret'
 import { PortfolioInlineMarkdown, PortfolioMarkdown } from '../portfolio/presentation/PortfolioText'
 import { useTuningTarget } from './tuningTargets'
-import { copyEditShortcut, isCopyEditShortcut } from './copyShortcut'
+import { copyControlSelector, copyEditShortcut, isCopyEditShortcut } from './copyShortcut'
 import styles from './InlineNote.module.css'
 
 export function InlineNote({
@@ -55,6 +55,7 @@ export function InlineNote({
   const Wrapper = inline ? 'span' : 'div'
   const Markdown = inline ? PortfolioInlineMarkdown : PortfolioMarkdown
   const previewProps = editing ? undefined : {
+    'data-inline-copy-preview': '',
     role: 'group',
     // Restore focus after editing without adding static copy to the page's Tab order.
     tabIndex: -1,
@@ -76,7 +77,7 @@ export function InlineNote({
       onDoubleClick={event => {
         if (event.defaultPrevented || event.button !== 0 || !(event.target instanceof Element)) return
         // Links and other controls inside Markdown keep their own gestures.
-        if (event.target.closest('a, button, input, textarea, select, label, summary, [contenteditable]:not([contenteditable=false]), [role=button], [role=link]')) return
+        if (event.target.closest(copyControlSelector)) return
         edit(event)
       }}
     >
@@ -103,7 +104,7 @@ export function InlineNote({
 export function InlineCopyEditor({
   as: Slot = 'span',
   ...options
-}: Omit<MountCopyEditorOptions, 'anchor' | 'live'> & { as?: 'p' | 'span' }) {
+}: Omit<MountCopyEditorOptions, 'anchor'> & { as?: 'p' | 'span' }) {
   const slot = useRef<HTMLElement | null>(null)
   const bindSlot = useCallback((node: HTMLElement | null) => { slot.current = node }, [])
   const current = useEffectEvent(() => options)
@@ -114,7 +115,7 @@ export function InlineCopyEditor({
       ...initial,
       multiline: initial.multiline ?? false,
       selectOnFocus: initial.selectOnFocus && initial.caret === undefined,
-      live: true,
+      live: initial.live ?? true,
       change: text => current().change(text),
       finish: focus => current().finish(focus),
     })

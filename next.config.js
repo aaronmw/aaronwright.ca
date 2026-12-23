@@ -8,16 +8,19 @@ const lanDevOrigins = Object.values(networkInterfaces())
   .map(({ address }) => address)
 
 function panelAliases(phase) {
-  if (phase !== PHASE_DEVELOPMENT_SERVER) return {}
-  const panel = localDevPanel(__dirname)
-  if (!panel) return {}
+  // Keep editor-only CSS as text for installation inside the panel shadow root.
+  const rules = { '*.shadow.css': { type: 'text' } }
+  const panel = phase === PHASE_DEVELOPMENT_SERVER ? localDevPanel(__dirname) : undefined
+  if (!panel) return { turbopack: { rules } }
   const { source, root, external } = panel
   return {
     turbopack: {
+      rules,
       root: __dirname,
       resolveAlias: {
         '@aaronmw/dev-panel': './' + source + '/dist/index.js',
         '@aaronmw/dev-panel/element-tuning': './' + source + '/dist/element-tuning.js',
+        '@aaronmw/dev-panel/pan-zoom.css': './' + source + '/dist/pan-zoom.css',
         '@aaronmw/dev-panel/editable-copy': './' + source + '/dist/editable-copy.js',
       },
     },

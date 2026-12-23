@@ -46,9 +46,17 @@
 
 .visitedBadge {
   height: var(--mosaic-logo-size);
-  background: var(--project-control-fill);
   color: var(--project-control-ink);
   transition: opacity calc(var(--portfolio-motion-state) * 2) ease;
+}
+
+/* Extend only the fill past fractional edges, leaving the icon and text in place. */
+.visitedBadge::before {
+  content: '';
+  position: absolute;
+  inset: var(--card-paint-inset, 0px) var(--card-paint-inset, 0px) 0 0;
+  z-index: -1;
+  background: var(--project-control-fill);
 }
 
 .visitedIcon {
