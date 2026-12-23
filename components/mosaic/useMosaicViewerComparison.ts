@@ -58,6 +58,19 @@ export function useMosaicViewerComparison({
   }
   const travel = useRef<gsap.core.Tween | null>(null)
   useLayoutEffect(() => {
+    return () => {
+      const tween = travel.current
+      travel.current = null
+      if (!tween || tween.progress() === 1) return
+      // Leaving mid-reveal isn't a grab. Don't classify a passing frame as
+      // a choice, or carry its handle offset and tilt into the next visit.
+      tween.eventCallback('onInterrupt', null)
+      tween.kill()
+      setSplit({ ...phasePosition.midpoint, state: 'midpoint' })
+    }
+  }, [mediaId])
+
+  useLayoutEffect(() => {
     const preference = matchMedia('(prefers-reduced-motion: reduce)')
     const finishIfReduced = () => {
       if (preference.matches) travel.current?.progress(1)
@@ -68,7 +81,7 @@ export function useMosaicViewerComparison({
       travel.current?.kill()
       travel.current = null
     }
-  }, [open, index])
+  }, [open])
 
   function stopPhaseTravel() {
     travel.current?.kill()
